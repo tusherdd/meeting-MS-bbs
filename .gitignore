@@ -18,8 +18,22 @@ backend/src/database/seeds/data/
 
 # OS / editor
 .DS_Store
+Thumbs.db
 *.log
 .idea/
+*.swp
+*~
+
+# v1.22.1: test / build leftovers anywhere in the repo
+playwright-report/
+test-results/
+blob-report/
+.next/
+out/
+*.tsbuildinfo
+*.tmp
+tmp/
+npm-debug.log*
 
 # Officer list with personal data (anywhere in the repo)
 officers*.csv
