@@ -5,8 +5,8 @@ Started 2026-11-29 on commit 657953c (v1.22 part 1). No real Anthropic API calls
 | Part | Status |
 |---|---|
 | 1 Frontend (typecheck, lint, unit) | done |
-| 2 Backend unit (typecheck, lint, unit) | next |
-| 3 Backend e2e | open |
+| 2 Backend unit (typecheck, lint, unit) | done |
+| 3 Backend e2e | next |
 | 4 Builds + Playwright Chromium | open |
 | 5 Playwright WebKit + release | open |
 
@@ -15,4 +15,11 @@ Started 2026-11-29 on commit 657953c (v1.22 part 1). No real Anthropic API calls
 - `npm run lint`: pass (0 problems)
 - `npm run test` (vitest): 20 files, 158 / 158 passed (incl. the new `year-range.test.ts`, `notice-fill.test.ts` 14 tests,
   `attachments.test.ts`).
+- Fixed: nothing needed.
+
+## Part 2: Backend unit — done
+- `npm run typecheck`: pass
+- `npm run lint`: pass (no auto-fixes)
+- `npm run test` (jest): 76 suites, 732 / 732 passed (v1.21 end: 733; the DOCX / macro tests were removed with
+  `docx.ts` in v1.22 part 1, `decision-file.spec.ts` now refuses every DOCX / ZIP).
 - Fixed: nothing needed.
