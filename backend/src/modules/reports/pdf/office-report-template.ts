@@ -24,9 +24,9 @@ import {
 import { NO_MEETINGS_BN, ORG_NAME_BN, withJanab } from './schedule-format';
 
 export const OFFICE_REPORT_TITLE_BN = `${ORG_NAME_BN} — অফিস রিপোর্ট`;
-export const PARTICIPANTS_NOTE_BN =
+const PARTICIPANTS_NOTE_BN =
   'আয়োজক, সভাপতি ও সদস্য — সব ভূমিকার সভা গোনা হয়েছে।';
-export const NO_VENUE_BN = 'স্থান উল্লেখ নেই';
+const NO_VENUE_BN = 'স্থান উল্লেখ নেই';
 
 const STATUS_BN: Record<MeetingStatus, string> = {
   [MeetingStatus.SCHEDULED]: 'চলমান',
@@ -60,10 +60,10 @@ const h = (v: number) => toBanglaDigits(String(Math.round(v * 100) / 100));
 const dhaka = (d: Date) => DateTime.fromJSDate(d, { zone: DHAKA_TZ });
 
 /** dd/mm/yyyy and HH:mm in Bangla digits, as on screen. */
-export function rowDateBn(d: Date): string {
+function rowDateBn(d: Date): string {
   return toBanglaDigits(dhaka(d).toFormat('dd/MM/yyyy'));
 }
-export function rowTimeBn(d: Date): string {
+function rowTimeBn(d: Date): string {
   return toBanglaDigits(dhaka(d).toFormat('HH:mm'));
 }
 function dayBn(date: string): string {

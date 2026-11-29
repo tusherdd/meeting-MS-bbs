@@ -2,7 +2,7 @@ import { In, type EntityManager } from 'typeorm';
 import { MeetingDecisionFile } from './entities/meeting-decision-file.entity';
 
 /** The minutes types the file viewer panel can show (PDF and images); a DOCX is only downloaded. */
-export const VIEWABLE_DECISION_MIMES = [
+const VIEWABLE_DECISION_MIMES = [
   'application/pdf',
   'image/jpeg',
   'image/png',

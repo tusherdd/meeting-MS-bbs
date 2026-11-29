@@ -1,7 +1,7 @@
 import { adminLinks } from "@/components/admin/admin-nav";
 import type { Messages } from "@/messages";
 
-export interface NavItem {
+interface NavItem {
   href: string;
   label: string;
   /** v1.11: shows the Pending decision count next to the label. */

@@ -5,7 +5,7 @@ import type { AccessTokenPayload } from '../guards/jwt-auth.guard';
 import { extractAccessToken } from '../guards/jwt-auth.guard';
 import type { AppRequest } from '../types/auth-user';
 
-export const THROTTLE_BY_IP_KEY = 'throttleByIp';
+const THROTTLE_BY_IP_KEY = 'throttleByIp';
 
 /**
  * Keep this route's rate limit per client IP, even for logged-in users (login, password
@@ -13,14 +13,14 @@ export const THROTTLE_BY_IP_KEY = 'throttleByIp';
  */
 export const ThrottleByIp = () => SetMetadata(THROTTLE_BY_IP_KEY, true);
 
-export interface ThrottleLimits {
+interface ThrottleLimits {
   /** Requests per minute per client IP (requests without a valid access token). */
   perIp: number;
   /** Requests per minute per logged-in user. */
   perUser: number;
 }
 
-export interface RequestIdentity {
+interface RequestIdentity {
   kind: 'user' | 'ip';
   /** Storage key part: "user:<uuid>" or "ip:<address>". */
   tracker: string;

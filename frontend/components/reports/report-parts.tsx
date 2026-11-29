@@ -15,7 +15,7 @@ import { isOrganizerOrChair, isParticipant } from "@/lib/row-actions";
 import type { DayCount, ReportMeeting, StatusCounts } from "@/lib/types";
 import { useFormat, useNames, useT } from "@/providers/locale-provider";
 
-export interface StatItem {
+interface StatItem {
   label: string;
   value: string;
   /** Red number (something needs attention). */

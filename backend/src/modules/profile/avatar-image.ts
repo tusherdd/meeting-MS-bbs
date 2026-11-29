@@ -6,9 +6,9 @@ import sharp from 'sharp';
 
 export const AVATAR_SIZE = 512;
 /** Rejects "decompression bombs" (tiny files that expand to huge images). */
-export const MAX_INPUT_PIXELS = 40_000_000;
+const MAX_INPUT_PIXELS = 40_000_000;
 
-export type AvatarInputType = 'jpeg' | 'png' | 'webp';
+type AvatarInputType = 'jpeg' | 'png' | 'webp';
 
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,

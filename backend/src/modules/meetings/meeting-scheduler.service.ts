@@ -10,7 +10,7 @@ import { ConflictEngineService } from './conflict-engine.service';
 import { MeetingStatus } from './enums/meeting-status.enum';
 
 /** Grace period before an ended meeting is completed automatically. */
-export const AUTO_COMPLETE_AFTER_MS = 60 * 60_000;
+const AUTO_COMPLETE_AFTER_MS = 60 * 60_000;
 
 /**
  * Every 15 minutes: SCHEDULED meetings that ended more than 1 hour ago become COMPLETED and

@@ -18,7 +18,6 @@ export interface ApiErrorBody {
   requestId?: string;
   [extra: string]: unknown;
 }
-export type MeetingConflictError = S["MeetingConflictErrorDto"];
 
 // Auth -------------------------------------------------------------------------------------------
 export type Me = S["MeResponseDto"];
@@ -30,7 +29,6 @@ export type ChangePasswordResponse = S["ChangePasswordResponseDto"];
 export type ForgotPasswordInput = S["ForgotPasswordDto"];
 export type ResetPasswordInput = S["ResetPasswordDto"];
 export type MessageResponse = S["MessageResponseDto"];
-export type AccessTokenResponse = S["AccessTokenResponseDto"];
 
 // Users, designations, wings, profile ------------------------------------------------------------
 export type DirectoryEntry = S["DirectoryEntryDto"];
@@ -42,7 +40,6 @@ export type CreateUserInput = S["CreateUserDto"];
 export type UpdateUserInput = S["UpdateUserDto"];
 export type Designation = S["DesignationResponseDto"];
 export type Wing = S["WingResponseDto"];
-export type WingRef = S["WingRefDto"];
 export type Profile = S["ProfileResponseDto"];
 export type UpdateProfileInput = S["UpdateProfileDto"];
 export type ChangeRequest = S["ChangeRequestResponseDto"];
@@ -62,15 +59,12 @@ export type MeetingSummary = S["MeetingSummaryDto"];
 export type MeetingDetail = S["MeetingDetailDto"];
 export type MeetingStatus = MeetingSummary["status"];
 export type MeetingRole = NonNullable<MeetingSummary["myRole"]>;
-export type Person = S["PersonDto"];
 export type Participant = S["ParticipantDto"];
 export type CreateMeetingInput = S["CreateMeetingDto"];
 export type UpdateMeetingInput = S["UpdateMeetingDto"];
 export type CheckConflictsInput = S["CheckConflictsDto"];
 export type CheckConflictsResponse = S["CheckConflictsResponseDto"];
 export type Clash = S["ClashDto"];
-export type CancelMeetingInput = S["CancelMeetingDto"];
-export type CompleteMeetingInput = S["CompleteMeetingDto"];
 export type MeetingConflict = S["MeetingConflictDto"];
 export type ConflictListItem = S["ConflictListItemDto"];
 export type ConflictMeetingRef = S["ConflictMeetingRefDto"];
@@ -84,7 +78,6 @@ export type UnreadCount = S["UnreadCountDto"];
 /** day / week / month / year; "custom" (v1.15) is a chosen date range, see lib/report-range.ts. */
 export type ReportPeriod = Exclude<S["PeriodDto"]["period"], "custom">;
 export type PersonalReport = S["PersonalReportDto"];
-export type PersonalSummary = S["PersonalSummaryDto"];
 export type OfficeReport = S["OfficeReportDto"];
 export type AdminStats = S["AdminStatsDto"];
 export type AuditLogItem = S["AuditLogItemDto"];
@@ -114,10 +107,8 @@ export type NoticeFile = S["NoticeFileDto"];
 /** v1.17: the other attachments "অন্যান্য সংযুক্তি" (SPEC.md §6.11). */
 export type MeetingAttachment = S["AttachmentDto"];
 export type AttachmentList = S["AttachmentListDto"];
-export type BlockedRole = S["BlockedRole"];
 export type DecisionSummary = S["DecisionSummaryDto"];
 export type DayCount = S["DayCountDto"];
 export type StatusCounts = S["StatusCountsDto"];
 /** v1.15 office report (SPEC.md §6.10). */
 export type OfficeMeetingRow = S["OfficeMeetingRowDto"];
-export type OfficeReportScope = S["OfficeReportScope"];

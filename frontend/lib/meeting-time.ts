@@ -5,7 +5,7 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { DHAKA_TZ } from "./time";
 
-export interface DhakaDateTime {
+interface DhakaDateTime {
   date: string; // YYYY-MM-DD
   time: string; // HH:mm (24 h)
 }
@@ -13,11 +13,11 @@ export interface DhakaDateTime {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function isValidDate(date: string): boolean {
+function isValidDate(date: string): boolean {
   return DATE_RE.test(date) && !Number.isNaN(new Date(`${date}T00:00:00Z`).getTime());
 }
 
-export function isValidTime(time: string): boolean {
+function isValidTime(time: string): boolean {
   return TIME_RE.test(time);
 }
 
@@ -37,7 +37,7 @@ export function fromIso(iso: string | Date): DhakaDateTime {
 }
 
 /** "10:30" + 90 → "12:00" (same day; capped at 23:59). */
-export function addMinutesToTime(time: string, minutes: number): string {
+function addMinutesToTime(time: string, minutes: number): string {
   if (!isValidTime(time)) return time;
   const [h, m] = time.split(":").map(Number);
   const total = Math.min(h * 60 + m + minutes, 23 * 60 + 59);

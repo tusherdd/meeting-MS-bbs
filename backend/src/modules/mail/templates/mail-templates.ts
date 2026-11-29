@@ -123,7 +123,7 @@ export function notificationEmailChangeNoticeMail(input: {
 
 // ------------------------------------------------------------------ change requests
 
-export interface ChangeSummary {
+interface ChangeSummary {
   /** e.g. "Login Email" or "পদবি" */
   typeLabel: string;
   currentValue: string;
@@ -250,7 +250,7 @@ export function genericNotificationMail(input: {
 // ------------------------------------------------------------------ guest officers (v1.5)
 
 /** What a guest officer's mail shows about the meeting (all user text unchanged). */
-export interface GuestMeetingDetails {
+interface GuestMeetingDetails {
   title: string;
   /** System text, e.g. "১ ডিসেম্বর ২০২৬ (মঙ্গলবার), সকাল ১০:৩০ – সকাল ১১:৩০" (Asia/Dhaka). */
   when: string;

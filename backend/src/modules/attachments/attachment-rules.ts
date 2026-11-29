@@ -11,7 +11,7 @@ import {
 
 export const MAX_ATTACHMENTS = 5;
 /** v1.22: 5 MB (was 10 MB). */
-export const MAX_ATTACHMENT_FILE_MB = 5;
+const MAX_ATTACHMENT_FILE_MB = 5;
 export const MAX_ATTACHMENT_FILE_BYTES = MAX_ATTACHMENT_FILE_MB * 1024 * 1024;
 export const MAX_ATTACHMENT_NAME = 150;
 

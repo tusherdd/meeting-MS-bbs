@@ -2,7 +2,7 @@
  * Audit entries keep `before` / `after` snapshots (secrets removed, phones masked by the backend).
  * For the table we show only what changed: one row per field whose value differs.
  */
-export interface FieldChange {
+interface FieldChange {
   field: string;
   before: string | null;
   after: string | null;
@@ -13,7 +13,7 @@ type Json = Record<string, unknown> | null | undefined;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 /** A short readable text for one value (objects as compact JSON). */
-export function valueText(value: unknown, formatDate: (iso: string) => string): string | null {
+function valueText(value: unknown, formatDate: (iso: string) => string): string | null {
   if (value === undefined) return null;
   if (value === null) return "null";
   if (typeof value === "string") return ISO_DATE.test(value) ? formatDate(value) : value;

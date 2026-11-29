@@ -23,7 +23,7 @@ import { BD_MOBILE_PATTERN } from '../../../common/utils/phone';
 import { IsEnglishName } from '../../../common/validators/english-name';
 
 /** Digits with optional leading +, spaces and dashes (Bangla digits are converted first). */
-export const PHONE_PATTERN = /^\+?[0-9][0-9 -]{3,}[0-9]$/;
+const PHONE_PATTERN = /^\+?[0-9][0-9 -]{3,}[0-9]$/;
 const PHONE_MESSAGE = 'সঠিক Phone নম্বর দিন (শুধু সংখ্যা, +, স্পেস বা -)।';
 const MOBILE_MESSAGE = 'সঠিক Mobile নম্বর দিন (যেমন 01712345678)।';
 

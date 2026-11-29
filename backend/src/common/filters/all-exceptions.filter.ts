@@ -18,7 +18,7 @@ import {
 } from '../i18n/translate';
 
 /** Every error response from the API has exactly this shape. */
-export interface ErrorResponseBody {
+interface ErrorResponseBody {
   statusCode: number;
   message: string | string[];
   error: string;

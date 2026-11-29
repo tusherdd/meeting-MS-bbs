@@ -24,7 +24,7 @@ function pad(n: number): string {
 }
 
 /** First calendar day of the period that contains `date`. */
-export function periodStart(period: ReportPeriod, date: string): string {
+function periodStart(period: ReportPeriod, date: string): string {
   const [y] = date.split("-").map(Number);
   switch (period) {
     case "day":
@@ -70,7 +70,7 @@ export function containsToday(period: ReportPeriod, date: string, now = new Date
   return first <= today && today <= last;
 }
 
-export interface ChartBar {
+interface ChartBar {
   key: string;
   /** "YYYY-MM-DD" (one day) or "YYYY-MM" (one month). */
   label: string;
@@ -79,7 +79,7 @@ export interface ChartBar {
 }
 
 /** Above this many days the chart shows one bar per month (365 bars would be unreadable). */
-export const CHART_MAX_DAY_BARS = 62;
+const CHART_MAX_DAY_BARS = 62;
 
 /**
  * Bars for the meetings-per-day chart over the days [first, last] (both inclusive): one bar per
@@ -115,7 +115,7 @@ export function chartBars(
 }
 
 /** Whole days from `a` to `b` ("YYYY-MM-DD"; negative when b is before a). */
-export function daysBetween(a: string, b: string): number {
+function daysBetween(a: string, b: string): number {
   const ms = (d: string) => {
     const [y, m, day] = d.split("-").map(Number);
     return Date.UTC(y, m - 1, day);

@@ -14,11 +14,11 @@ import type { Profile } from "@/lib/types";
 import { useFormat, useNames, useT } from "@/providers/locale-provider";
 
 /** Same limits as the backend (SPEC.md §8: jpeg/png/webp, MAX_UPLOAD_MB = 2). The server decides. */
-export const PHOTO_MAX_MB = 2;
+const PHOTO_MAX_MB = 2;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** Client-side check only; the backend re-checks the real type (magic bytes) and the size. */
-export function checkPhotoFile(
+function checkPhotoFile(
   file: File,
   t: Messages,
   digits: (value: number) => string,

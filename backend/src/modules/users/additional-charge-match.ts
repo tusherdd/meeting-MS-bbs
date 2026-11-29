@@ -18,7 +18,7 @@ export interface NamedRef {
   nameEn: string;
 }
 
-export interface ChargeMatch {
+interface ChargeMatch {
   designationId: string | null;
   wingId: string | null;
   needsReview: boolean;

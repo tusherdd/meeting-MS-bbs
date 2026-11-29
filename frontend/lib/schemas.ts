@@ -8,11 +8,11 @@ import type { Messages } from "@/messages";
 import { BD_MOBILE_PATTERN, PHONE_PATTERN, normalizeMobile, normalizePhone } from "./phone";
 import { ENGLISH_NAME_PATTERN } from "@/lib/display-name";
 
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_MAX_LENGTH = 128;
-export const EMAIL_MAX_LENGTH = 254;
+const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_LENGTH = 128;
+const EMAIL_MAX_LENGTH = 254;
 
-export interface PasswordRuleResult {
+interface PasswordRuleResult {
   key: "minLength" | "letter" | "digit" | "notEmail";
   ok: boolean;
 }

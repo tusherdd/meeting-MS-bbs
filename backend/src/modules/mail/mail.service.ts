@@ -7,7 +7,7 @@ import { EmailOutbox } from './entities/email-outbox.entity';
 import { EmailStatus } from './enums/email-status.enum';
 import { maskEmail, type MailContent } from './templates/mail-templates';
 
-export interface EnqueueMailInput extends MailContent {
+interface EnqueueMailInput extends MailContent {
   to: string;
 }
 

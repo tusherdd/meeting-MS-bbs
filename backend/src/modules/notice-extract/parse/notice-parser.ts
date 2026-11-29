@@ -17,7 +17,7 @@ import { warning } from './notice-warnings';
  * A field that is not found is null — never guessed.
  */
 
-export interface ParsedNotice {
+interface ParsedNotice {
   fields: ExtractedFields;
   chairText: string | null;
   participants: ParticipantLine[];
@@ -251,7 +251,7 @@ function parseDistribution(lines: string[]): ParticipantLine[] | null {
 }
 
 /** Splits, normalizes and cuts the text at "অনুলিপি". */
-export function noticeLines(raw: string): string[] {
+function noticeLines(raw: string): string[] {
   const lines = applyOcrFixes(raw).split(/\r?\n/).map(collapse).filter(Boolean);
   const cut = lines.findIndex((l) => COPY_TO.test(l));
   return cut >= 0 ? lines.slice(0, cut) : lines;

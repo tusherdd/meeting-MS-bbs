@@ -23,16 +23,13 @@ export type NoticeAiClientFactory = (opts: {
 }) => NoticeAiClient;
 
 /** Optional Nest token to replace the SDK client (tests). */
-export const NOTICE_AI_CLIENT_FACTORY = Symbol('NOTICE_AI_CLIENT_FACTORY');
+const NOTICE_AI_CLIENT_FACTORY = Symbol('NOTICE_AI_CLIENT_FACTORY');
 
 /**
  * The SDK client: no retries (a failure falls back to the local OCR at once, so the wait stays
  * within NOTICE_AI_TIMEOUT_MS) and no SDK logging (nothing about the request reaches the logs).
  */
-export const defaultAiClientFactory: NoticeAiClientFactory = ({
-  apiKey,
-  timeoutMs,
-}) =>
+const defaultAiClientFactory: NoticeAiClientFactory = ({ apiKey, timeoutMs }) =>
   new Anthropic({ apiKey, timeout: timeoutMs, maxRetries: 0, logLevel: 'off' });
 
 /** Enough for a long distribution list. */

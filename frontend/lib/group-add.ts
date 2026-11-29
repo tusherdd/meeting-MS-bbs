@@ -8,7 +8,7 @@
 import type { NameHelpers } from "./display-name";
 import type { DirectoryEntry } from "./types";
 
-export interface GroupFilter {
+interface GroupFilter {
   wingId: string;
   designationId: string;
 }

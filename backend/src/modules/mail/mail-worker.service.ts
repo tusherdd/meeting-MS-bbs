@@ -17,14 +17,14 @@ import {
 import { MAIL_TRANSPORT, type MailTransport } from './mail-transport';
 import { maskEmail } from './templates/mail-templates';
 
-export interface BatchResult {
+interface BatchResult {
   sent: number;
   retried: number;
   failed: number;
 }
 
 /** Dev-only copies of dry-run mails (git-ignored), so one-time links can be tested locally. */
-export const MAIL_PREVIEW_DIR = 'tmp/mail-preview';
+const MAIL_PREVIEW_DIR = 'tmp/mail-preview';
 const PREVIEW_MAX_AGE_MS = 24 * 3_600_000;
 
 /**

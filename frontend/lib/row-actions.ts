@@ -42,9 +42,9 @@ export interface RowMeeting {
 }
 
 /** v1.17: the one minutes item of the row menu (null = none). */
-export type MinutesAction = "upload" | "view" | "download" | null;
+type MinutesAction = "upload" | "view" | "download" | null;
 
-export interface RowActions {
+interface RowActions {
   view: boolean;
   notice: boolean;
   /** v1.17: "view" = PDF / image in the file viewer panel; "download" = DOCX; null = no notice. */

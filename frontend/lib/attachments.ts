@@ -6,14 +6,14 @@ import { z } from "zod";
 import { noticeFileProblem } from "./notice-file";
 
 export const MAX_ATTACHMENTS = 5;
-export const MAX_ATTACHMENT_NAME = 150;
+const MAX_ATTACHMENT_NAME = 150;
 
 /** The label as the backend stores it: trimmed, inner whitespace collapsed. */
 export function attachmentLabel(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
-export type AttachmentProblem = "nameTooLong" | "type" | "size" | null;
+type AttachmentProblem = "nameTooLong" | "type" | "size" | null;
 
 /** What is wrong with the typed name / chosen file (an empty name or no file is not an error yet). */
 export function attachmentProblem(name: string, file: File | null): AttachmentProblem {

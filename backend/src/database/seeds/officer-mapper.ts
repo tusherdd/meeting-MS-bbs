@@ -15,7 +15,7 @@ import type { OfficerCsvRow } from './officer-csv';
 import type { WingSeed } from './seed-data';
 import { SeedDataError } from './seed-errors';
 
-export const CHARGES_SEPARATOR = ' | ';
+const CHARGES_SEPARATOR = ' | ';
 
 export interface OfficerSeed {
   row: string;
@@ -49,7 +49,7 @@ export interface OfficerLookups {
   reservedEmails: ReadonlySet<string>;
 }
 
-export interface OfficerMappingResult {
+interface OfficerMappingResult {
   officers: OfficerSeed[];
   skipped: RowNote[];
   warnings: RowNote[];

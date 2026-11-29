@@ -19,7 +19,7 @@ import { useFormat, useT } from "@/providers/locale-provider";
 type Filter = "all" | "unread";
 
 /** In-app links only ("/meetings/…"), never an external address. */
-export function isInternalLink(link: string | null): link is string {
+function isInternalLink(link: string | null): link is string {
   return !!link && link.startsWith("/") && !link.startsWith("//");
 }
 

@@ -11,7 +11,7 @@ interface Party {
   role: Role;
 }
 
-export interface UserActions {
+interface UserActions {
   protected: boolean;
   edit: boolean;
   status: boolean;

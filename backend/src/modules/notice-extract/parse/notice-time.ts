@@ -10,9 +10,9 @@ import { DHAKA_TZ } from '../../../common/utils/time';
  */
 
 /** Default meeting duration of the form (v1.18). */
-export const DEFAULT_DURATION_MINUTES = 45;
+const DEFAULT_DURATION_MINUTES = 45;
 
-export type DayPart =
+type DayPart =
   'morning' | 'noon' | 'daytime' | 'afternoon' | 'evening' | 'night';
 
 /** Day-part words. "বেলা" = daytime (বেলা ১২.০০ = 12:00, বেলা ২.০০ = 14:00, বেলা ১১.০০ = 11:00). */
@@ -108,7 +108,7 @@ export function parseNoticeDate(text: string): string | null {
   return dt.isValid ? dt.toFormat('yyyy-MM-dd') : null;
 }
 
-export interface Clock {
+interface Clock {
   hour: number;
   minute: number;
   /** True when no day-part word was given and 1–7 o'clock was read as afternoon. */
@@ -217,7 +217,7 @@ export function defaultEndTime(
     : null;
 }
 
-export interface NoticeDateTime {
+interface NoticeDateTime {
   date: string | null;
   startTime: string | null;
   endTime: string | null;

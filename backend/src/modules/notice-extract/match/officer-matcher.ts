@@ -44,22 +44,22 @@ export interface MatchCandidate {
   wingMatch: boolean;
 }
 
-export type UnmatchedReason = 'group' | 'not-found' | 'ambiguous';
+type UnmatchedReason = 'group' | 'not-found' | 'ambiguous';
 
-export type LineMatch =
+type LineMatch =
   | { status: 'sure'; candidate: MatchCandidate }
   | { status: 'maybe'; candidates: MatchCandidate[] }
   | { status: 'unmatched'; reason: UnmatchedReason };
 
 /** A sure name match: at least this similarity … */
-export const SURE_NAME_SCORE = 0.9;
+const SURE_NAME_SCORE = 0.9;
 /** … or at least this with a matching designation. */
-export const SURE_NAME_WITH_DESIGNATION = 0.8;
+const SURE_NAME_WITH_DESIGNATION = 0.8;
 /** The best must lead the second by this much (combined score) to be sure. */
-export const SURE_MARGIN = 0.08;
+const SURE_MARGIN = 0.08;
 /** Below this a name is not offered as "maybe". */
-export const MAYBE_NAME_SCORE = 0.6;
-export const MAX_MAYBE = 3;
+const MAYBE_NAME_SCORE = 0.6;
+const MAX_MAYBE = 3;
 const DESIGNATION_BOOST = 0.1;
 const WING_BOOST = 0.05;
 /** A name found one token later than the line start (stray OCR token) counts a little less. */
@@ -109,7 +109,7 @@ const PUNCTUATION = /(?:[.,:;()[\]{}"'`‘’“”\-–—।/\\|!?]|ঃ)+/gu;
 const JOINERS = /[\u200c\u200d]/g;
 
 /** Normalized tokens of a text (see the file comment). */
-export function normalizeTokens(text: string): string[] {
+function normalizeTokens(text: string): string[] {
   const words = applyOcrFixes(text)
     .replace(JOINERS, '')
     .toLowerCase()
@@ -231,7 +231,7 @@ export function buildOfficerIndex(
 }
 
 /** Best similarity of the officer's name with the first tokens of the line (whole line, see top). */
-export function nameScore(lineTokens: string[], officerName: string[]): number {
+function nameScore(lineTokens: string[], officerName: string[]): number {
   const name = officerName.join('');
   if (!name || lineTokens.length === 0) return 0;
   let best = 0;
@@ -247,7 +247,7 @@ export function nameScore(lineTokens: string[], officerName: string[]): number {
   return best;
 }
 
-export interface MatchInput {
+interface MatchInput {
   /** The whole cleaned line (or the chair text). */
   text: string;
   /** Whether the line names a person (parser: a name after "জনাব" etc.). */

@@ -4,7 +4,7 @@ import { MAX_IMAGE_PIXELS } from '../../decisions/decision-file';
 import type { NoticeFileInput } from '../extractors/notice-extractor';
 
 /** Images are reduced so the long side is at most this (enough to read, fewer tokens). */
-export const AI_IMAGE_MAX_SIDE = 1600;
+const AI_IMAGE_MAX_SIDE = 1600;
 
 /**
  * The notice as content blocks for the AI (v1.21 part 2, SPEC.md §6.12): ONLY the notice, never
@@ -39,7 +39,7 @@ export async function noticeContentBlocks(
 }
 
 /** Long side ≤ 1600 px (never enlarged), EXIF rotation applied, JPEG. */
-export function downscaleImage(image: Buffer): Promise<Buffer> {
+function downscaleImage(image: Buffer): Promise<Buffer> {
   return sharp(image, { limitInputPixels: MAX_IMAGE_PIXELS })
     .rotate()
     .resize({

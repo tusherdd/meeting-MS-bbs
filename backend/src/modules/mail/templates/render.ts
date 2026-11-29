@@ -11,7 +11,7 @@ export interface MailContent {
   text: string;
 }
 
-export type MailBlock =
+type MailBlock =
   | { kind: 'paragraph'; text: string }
   | {
       kind: 'table';
@@ -21,7 +21,7 @@ export type MailBlock =
   | { kind: 'note'; text: string };
 
 export const MAIL_HEADER_BN = 'বাংলাদেশ পরিসংখ্যান ব্যুরো (BBS)';
-export const MAIL_HEADER_SUB_BN = 'সভা সূচি ব্যবস্থাপনা';
+const MAIL_HEADER_SUB_BN = 'সভা সূচি ব্যবস্থাপনা';
 export const MAIL_FOOTER_BN = 'এটি স্বয়ংক্রিয় বার্তা, উত্তর দেবেন না।';
 /**
  * Mail clients only use fonts installed on the reader's device (no web fonts, no unicode-range).
@@ -30,7 +30,7 @@ export const MAIL_FOOTER_BN = 'এটি স্বয়ংক্রিয় �
  * Nikosh, the same letters) and then to other Bangla fonts, while English and the digits 0–9 stay
  * in Times. With NikoshBAN first, English would use its Latin letters and 0–9 would look Bangla.
  */
-export const MAIL_FONT_FAMILY =
+const MAIL_FONT_FAMILY =
   "'Times New Roman',Times,'NikoshBAN','Nikosh','SolaimanLipi','Kalpurush','Noto Sans Bengali','Vrinda',serif";
 
 /** Only http(s) links become buttons; anything else (javascript:, data:, ...) is dropped. */

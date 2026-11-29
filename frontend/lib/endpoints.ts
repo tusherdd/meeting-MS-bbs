@@ -74,7 +74,7 @@ export interface MeetingListQuery {
   limit?: number;
 }
 
-export interface DirectoryQuery {
+interface DirectoryQuery {
   q?: string;
   wingId?: string;
   /** v1.20: main designation or a structured additional charge (SPEC.md §13.6). */
@@ -183,7 +183,7 @@ export const authApi = {
 const meetingPath = (id: string) => `/meetings/${encodeURIComponent(id)}`;
 
 /** Backend page size maximum. */
-export const MAX_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 100;
 
 export const meetingsApi = {
   today: () => api<MeetingSummary[]>("/meetings/today"),
@@ -292,7 +292,7 @@ export const attachmentsApi = {
 };
 
 // Meeting minutes (v1.11, code name "decisions") ---------------------------------------------------------------------
-export const DECISIONS_PAGE_SIZE = 20;
+const DECISIONS_PAGE_SIZE = 20;
 
 export const decisionsApi = {
   summary: () => api<DecisionSummary>("/decisions/summary"),
@@ -328,7 +328,7 @@ export interface OfficeFilter {
   role?: "ORGANIZER" | "CHAIR" | "MEMBER";
 }
 
-export const REPORT_PAGE_SIZE = 20;
+const REPORT_PAGE_SIZE = 20;
 
 export const reportsApi = {
   me: (period: ReportPeriod, date: string) =>

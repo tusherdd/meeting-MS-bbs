@@ -13,7 +13,7 @@ export function safeNextPath(next: string | null | undefined): string {
 }
 
 /** Why the user is sent to /login (shown as a Bangla note there). */
-export type LoginReason = "expired";
+type LoginReason = "expired";
 
 export function loginUrlFor(path: string, reason?: LoginReason): string {
   const url = `/login?next=${encodeURIComponent(path)}`;

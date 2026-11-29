@@ -15,14 +15,14 @@ const STORED_NAME = /^[0-9a-f-]{36}\.(pdf|docx|jpg|png)$/;
  * "সভার নোটিশ" (v1.13) in its own subfolder <root>/notices/<meetingId>/ and the other attachments
  * "অন্যান্য সংযুক্তি" (v1.17) in <root>/attachments/<meetingId>/.
  */
-export type FileArea = 'decisions' | 'notices' | 'attachments';
+type FileArea = 'decisions' | 'notices' | 'attachments';
 const AREA_FOLDER: Record<Exclude<FileArea, 'decisions'>, string> = {
   notices: 'notices',
   attachments: 'attachments',
 };
 
 /** True when `inner` is `outer` or lies inside it. */
-export function isInside(outer: string, inner: string): boolean {
+function isInside(outer: string, inner: string): boolean {
   const rel = relative(outer, inner);
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }

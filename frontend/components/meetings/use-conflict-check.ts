@@ -22,7 +22,7 @@ interface Input {
   enabled: boolean;
 }
 
-export const CHECK_DEBOUNCE_MS = 600;
+const CHECK_DEBOUNCE_MS = 600;
 /** The title does not influence clashes; the dry run only needs a valid one. */
 const CHECK_TITLE = "কনকারেন্ট সভা যাচাই";
 

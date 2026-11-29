@@ -11,7 +11,7 @@ import { useT } from "@/providers/locale-provider";
  * reset-password pages (large, above the form). Never in PDFs, mails or other pages.
  * `data-brand-logo` lets e2e/no-icons.spec.ts check exactly these places.
  */
-export const LOGO_SRC = "/brand/bbs-logo.png";
+const LOGO_SRC = "/brand/bbs-logo.png";
 
 /**
  * next/image without its inline `style="color:transparent"`: the production CSP (style-src with a

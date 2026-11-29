@@ -4,7 +4,7 @@ import type { ExtractWarning } from '../notice-extract.types';
  * Warnings of the notice extraction (v1.21, SPEC.md §6.12). Data for the form, not API errors:
  * `code` is stable (clients may translate it), `message` is Bangla (CLAUDE.md: user text in Bangla).
  */
-export const NOTICE_WARNINGS = {
+const NOTICE_WARNINGS = {
   TITLE_NOT_FOUND: 'নোটিশে সভার শিরোনাম পাওয়া যায়নি।',
   DATE_NOT_FOUND: 'নোটিশে সভার তারিখ পাওয়া যায়নি।',
   TIME_NOT_FOUND: 'নোটিশে সভার সময় পাওয়া যায়নি।',
@@ -23,7 +23,7 @@ export const NOTICE_WARNINGS = {
     'একই কর্মকর্তা বিতরণ তালিকায় একাধিকবার আছেন; একবার রাখা হয়েছে।',
 } as const;
 
-export type NoticeWarningCode = keyof typeof NOTICE_WARNINGS;
+type NoticeWarningCode = keyof typeof NOTICE_WARNINGS;
 
 export function warning(code: NoticeWarningCode): ExtractWarning {
   return { code, message: NOTICE_WARNINGS[code] };

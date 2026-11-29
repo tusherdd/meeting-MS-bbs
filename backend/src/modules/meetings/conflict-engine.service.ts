@@ -28,7 +28,7 @@ export interface LoadedMeeting extends ExistingMeeting {
   organizerWingEn: string | null;
 }
 
-export interface ResolvedConflict {
+interface ResolvedConflict {
   id: string;
   higherMeetingId: string;
   lowerMeetingId: string;

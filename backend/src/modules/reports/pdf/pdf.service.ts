@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import type { Browser } from 'puppeteer';
 
-export const MAX_CONCURRENT_RENDERS = 2;
-export const RENDER_TIMEOUT_MS = 30_000;
+const MAX_CONCURRENT_RENDERS = 2;
+const RENDER_TIMEOUT_MS = 30_000;
 
 /** Small counting semaphore: at most `max` renders run at the same time; the rest wait. */
 export class Semaphore {

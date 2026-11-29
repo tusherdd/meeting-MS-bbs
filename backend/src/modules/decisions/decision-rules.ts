@@ -15,7 +15,7 @@ export enum DecisionStatus {
   COMPLETE = 'COMPLETE',
 }
 
-export interface DecisionMeeting {
+interface DecisionMeeting {
   status: MeetingStatus;
   startAt: Date;
   /** v1.19: minutes must be uploaded for this meeting (default true). */
@@ -54,7 +54,7 @@ export interface DecisionViewer {
 }
 
 /** Why an upload is refused (null = allowed). */
-export type UploadBlock = 'forbidden' | 'cancelled' | 'notStarted' | 'tooMany';
+type UploadBlock = 'forbidden' | 'cancelled' | 'notStarted' | 'tooMany';
 
 export function uploadBlock(
   meeting: DecisionMeeting,

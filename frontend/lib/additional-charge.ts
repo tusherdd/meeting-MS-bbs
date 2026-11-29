@@ -11,7 +11,7 @@ interface Named {
   nameEn?: string | null;
 }
 
-export interface ChargeView {
+interface ChargeView {
   designation: Named | null;
   wing: Named | null;
   note: string | null;

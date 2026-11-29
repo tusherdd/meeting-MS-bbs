@@ -31,7 +31,7 @@ import {
   type WingSeed,
 } from './seed-data';
 
-export interface SeedInput {
+interface SeedInput {
   csvRows: readonly OfficerCsvRow[];
   superAdminEmail: string;
   superAdminPassword: string;
