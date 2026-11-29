@@ -86,8 +86,9 @@ export interface DirectoryQuery {
 export const queryKeys = {
   me: ["auth", "me"] as const,
   meetingsToday: ["meetings", "today"] as const,
+  /** v1.22: paged ("আরও দেখুন"), so the cached data is react-query's InfiniteData. */
   meetingsRange: (from: string, to: string, status?: MeetingStatus) =>
-    ["meetings", "range", from, to, status ?? "ALL"] as const,
+    ["meetings", "range", from, to, status ?? "ALL", "pages"] as const,
   meetingsList: (query: MeetingListQuery) => ["meetings", "list", query] as const,
   meeting: (id: string) => ["meetings", "detail", id] as const,
   myConflicts: ["conflicts", "mine", "PENDING"] as const,

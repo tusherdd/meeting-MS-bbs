@@ -245,6 +245,18 @@ export function NoticeFill({
                         {f.choose(person(c))}
                       </Button>
                     ))}
+                    {/* v1.22: a likely match may still be someone from outside → guest chair. */}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        if (plan.chair.kind !== "maybe") return;
+                        onGuest(plan.chair, true);
+                        setChairOpen(false);
+                      }}
+                    >
+                      {f.addAsGuest}
+                    </Button>
                     <Button variant="secondary" size="sm" onClick={() => setChairOpen(false)}>
                       {f.dismiss}
                     </Button>
@@ -301,6 +313,17 @@ export function NoticeFill({
                           {f.addCandidate(person(c))}
                         </Button>
                       ))}
+                      {/* v1.22: prefill the guest fields and drop the line, as for "মেলেনি". */}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          onGuest(m, false);
+                          setMaybe((list) => list.filter((x) => x.line !== m.line));
+                        }}
+                      >
+                        {f.addAsGuest}
+                      </Button>
                       <Button
                         variant="secondary"
                         size="sm"

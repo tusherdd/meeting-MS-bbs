@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import type { DataSource, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/types/auth-user';
@@ -10,6 +11,7 @@ import type { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/enums/audit-action.enum';
 import type { DecisionStorageService } from '../decisions/decision-storage.service';
 import { docm, docx } from '../decisions/docx.fixture-spec';
+import { DECISION_MESSAGES } from '../decisions/decisions.messages';
 import { MeetingParticipant } from '../meetings/entities/meeting-participant.entity';
 import type { Meeting } from '../meetings/entities/meeting.entity';
 import { MeetingStatus } from '../meetings/enums/meeting-status.enum';
@@ -88,7 +90,7 @@ function setup(status = MeetingStatus.SCHEDULED, existing = false) {
   };
   const storage = {
     save: jest.fn(() =>
-      Promise.resolve('cccccccc-cccc-4ccc-8ccc-cccccccccccc.docx'),
+      Promise.resolve('cccccccc-cccc-4ccc-8ccc-cccccccccccc.pdf'),
     ),
     remove: jest.fn(() => Promise.resolve()),
     open: jest.fn(() => 'stream'),
@@ -136,16 +138,10 @@ describe('NoticesService (SPEC.md §6.8, v1.13)', () => {
     );
   });
 
-  it('the organizer uploads a DOCX: stored in the notices area, audited as UPLOADED', async () => {
+  it('the organizer uploads a PDF: stored in the notices area, audited as UPLOADED', async () => {
     const { service, storage, audit } = setup();
-    const bytes = docx();
-    const dto = await service.upload(
-      actor('org'),
-      ID,
-      { originalname: 'notice.docx', size: bytes.length, buffer: bytes },
-      null,
-    );
-    expect(storage.save).toHaveBeenCalledWith(ID, bytes, '.docx', 'notices');
+    const dto = await service.upload(actor('org'), ID, pdf, null);
+    expect(storage.save).toHaveBeenCalledWith(ID, PDF, '.pdf', 'notices');
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({
         action: AuditAction.MEETING_NOTICE_UPLOADED,
@@ -200,17 +196,33 @@ describe('NoticesService (SPEC.md §6.8, v1.13)', () => {
     });
   });
 
-  it('a macro-enabled Word file is refused with its name', async () => {
+  it('v1.22: a DOCX or DOCM is refused with the type message; nothing stored', async () => {
     const { service, storage } = setup();
-    const bytes = docm();
+    for (const bytes of [docx(), docm()]) {
+      await expect(
+        service.upload(
+          actor('org'),
+          ID,
+          { originalname: 'notice.docx', size: bytes.length, buffer: bytes },
+          null,
+        ),
+      ).rejects.toThrow(new BadRequestException(DECISION_MESSAGES.badType));
+    }
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+
+  it('v1.22: a file over 5 MB is refused (413) before its bytes are read', async () => {
+    const { service, storage } = setup();
+    const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     await expect(
       service.upload(
         actor('org'),
         ID,
-        { originalname: 'notice.docm', size: bytes.length, buffer: bytes },
+        { originalname: 'big.pdf', size: big.length, buffer: big },
         null,
       ),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(new PayloadTooLargeException(NOTICE_MESSAGES.tooLarge));
+    expect(NOTICE_MESSAGES.tooLarge).toBe('ফাইল সর্বোচ্চ ৫ MB হতে পারে।');
     expect(storage.save).not.toHaveBeenCalled();
   });
 });

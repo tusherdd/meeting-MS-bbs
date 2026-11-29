@@ -5,6 +5,7 @@ import {
   cancelMeetingAs,
   createMeetingAs,
   dhakaDate,
+  dhakaIso,
   pageAs,
   uniqueTitle,
 } from "./support/helpers";
@@ -38,6 +39,15 @@ test("dashboard lists today's meeting created through the API", async ({ browser
     await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible();
     await page.getByRole("tab", { name: "এই মাস" }).click();
     await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible();
+    // v1.22: "এই বছর" comes after "এই মাস" and lists today's meeting too.
+    await expect(page.getByRole("tab")).toHaveText(["আজ", "এই সপ্তাহ", "এই মাস", "এই বছর"]);
+    await page.getByRole("tab", { name: "এই বছর" }).click();
+    await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible();
+
+    // v1.22: the today summary has no "মোট ঘণ্টা" card (the report pages keep their hours).
+    const summary = page.getByRole("region", { name: "আজকের Summary" });
+    await expect(summary).toContainText("মোট সভা");
+    await expect(summary).not.toContainText("মোট ঘণ্টা");
 
     // Phone width: the sidebar becomes a menu button with a drawer.
     await page.setViewportSize({ width: 390, height: 800 });
@@ -124,12 +134,93 @@ test("dashboard status filter: default চলমান, each button, kept across
     await expect(button("চলমান")).toHaveAttribute("aria-pressed", "true");
     await expectRows([open.title], [done.title, gone.title]);
 
+    // v1.22: "এই বছর" works with the filter too.
+    await page.getByRole("tab", { name: "এই বছর" }).click();
+    await expect(button("চলমান")).toHaveAttribute("aria-pressed", "true");
+    await expectRows([open.title], [done.title, gone.title]);
+    await button("সম্পন্ন").click();
+    await expectRows([done.title], [open.title, gone.title]);
+    await button("চলমান").click();
+
     await page.getByRole("tab", { name: "আজ" }).click();
     await expect(button("চলমান")).toHaveAttribute("aria-pressed", "true");
     await expectRows([open.title], [done.title, gone.title]);
   } finally {
     await cancelMeetingAs(page, open.id);
     await cancelMeetingAs(page, gone.id);
+    await page.context().close();
+  }
+});
+
+/**
+ * v1.22 (SPEC.md §13.20): "এই বছর" loads in pages of 50 with "আরও দেখুন". The year list is mocked
+ * with 60 meetings, so the test does not depend on the officer's real meetings.
+ */
+test("dashboard: এই বছর pages with আরও দেখুন", async ({ browser }) => {
+  const page = await pageAs(browser, "officer");
+  const year = Number(dhakaDate(0).slice(0, 4));
+  const yearFrom = dhakaIso(`${year}-01-01`, "00:00");
+  const yearTo = dhakaIso(`${year + 1}-01-01`, "00:00");
+  const TOTAL = 60;
+  const meeting = (i: number) => ({
+    id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    title: `বছরের সভা ${i}`,
+    startAt: dhakaIso(`${year}-01-02`, `10:${String(i % 60).padStart(2, "0")}`),
+    endAt: dhakaIso(`${year}-01-02`, "11:30"),
+    room: "কক্ষ ১",
+    onlineLink: null,
+    status: "SCHEDULED",
+    priority: 5,
+    organizer: {
+      id: "00000000-0000-4000-8000-000000000999",
+      nameBn: "আয়োজক",
+      nameEn: "Organizer",
+      designation: null,
+      wing: null,
+    },
+    myRole: "MEMBER",
+    decisionFileCount: 0,
+    decisionStatus: null,
+    minutesRequired: true,
+    hasNotice: false,
+    noticeMime: null,
+    decisionViewable: false,
+  });
+  const pages: number[] = [];
+  await page.route("**/api/v1/meetings?*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("from") !== yearFrom || url.searchParams.get("to") !== yearTo)
+      return route.fallback();
+    const p = Number(url.searchParams.get("page") ?? "1");
+    const limit = Number(url.searchParams.get("limit"));
+    pages.push(p);
+    const all = Array.from({ length: TOTAL }, (_, i) => meeting(i + 1));
+    return route.fulfill({
+      json: {
+        items: all.slice((p - 1) * limit, p * limit),
+        total: TOTAL,
+        page: p,
+        limit,
+        totalPages: Math.ceil(TOTAL / limit),
+      },
+    });
+  });
+
+  try {
+    await page.goto("/dashboard");
+    await page
+      .getByRole("group", { name: "সভার অবস্থা" })
+      .getByRole("button", { name: "সকল", exact: true })
+      .click();
+    await page.getByRole("tab", { name: "এই বছর" }).click();
+    const rows = page.getByRole("row").filter({ hasText: "বছরের সভা" });
+    await expect(rows).toHaveCount(50);
+    const more = page.getByRole("button", { name: "আরও দেখুন" });
+    await more.click();
+    await expect(rows).toHaveCount(TOTAL);
+    await expect(more).toHaveCount(0);
+    expect(pages).toEqual([1, 2]);
+  } finally {
     await page.context().close();
   }
 });

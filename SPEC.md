@@ -45,7 +45,7 @@ There is no separate database project: TypeORM entities, migrations and seeds ar
 | Scheduling | `@nestjs/schedule` (outbox worker every minute, daily outbox cleanup, meeting auto-complete every 15 min); off when `SCHEDULER_ENABLED=false`. A job never crashes the app or blocks other jobs; a temporary DB connection error is logged once as a short WARN and retried on the next tick (`common/scheduling/scheduled-job.ts`) |
 | Tests | Jest unit tests (mocks) + e2e tests on a separate database `DB_NAME_TEST` (`backend/.env.test`) |
 | PDF | Puppeteer (HTML → PDF) — required so Bangla text shapes correctly; fonts embedded from `backend/assets/fonts/`: **NikoshBAN** for Bangla, **Tinos** for English (no internet fonts, §13.10) |
-| OCR (v1.21) | `tesseract.js` (WASM, `ben`+`eng` traineddata in `backend/assets/tessdata/`, Apache-2.0), `pdfjs-dist` (legacy Node build), `@napi-rs/canvas` (render fallback), `mammoth` (DOCX text) — npm only, no system tools (§6.12) |
+| OCR (v1.21) | `tesseract.js` (WASM, `ben`+`eng` traineddata in `backend/assets/tessdata/`, Apache-2.0), `pdfjs-dist` (legacy Node build), `@napi-rs/canvas` (render fallback) — npm only (v1.22: `mammoth` / DOCX removed), no system tools (§6.12) |
 | AI notice reading (v1.21 part 2, optional) | `@anthropic-ai/sdk` (structured output), `zod` (reply validation) — §6.12, §6.13 |
 | Frontend | Next.js (App Router), TypeScript, Tailwind CSS |
 | Timezone | Store `timestamptz` (UTC). Display and compute "today/week/month" in `Asia/Dhaka`. |
@@ -384,17 +384,20 @@ pure rules in `notice-rules.ts`, `notices.service.ts`, `notices.controller.ts`.
   (old row deleted, new row inserted, old bytes removed after the commit).
 - **Storage:** like the minutes (§6.9): `DECISION_UPLOAD_DIR/notices/<meetingId>/<random uuid>.<ext>`, folders 0700,
   files 0600, never served statically; a hard delete of the meeting removes the folder.
-- **Files:** PDF, **DOCX**, JPEG, PNG — decided by the bytes with the same checker as the minutes (`decision-file.ts`,
-  `docx.ts`): a DOCX is a ZIP containing `[Content_Types].xml` and `word/document.xml` whose main part is a Word document;
-  **macro-enabled** files are refused (`vbaProject.bin` / `vbaData.xml`, or a `macroEnabled` / VBA content type);
-  legacy `.doc` (OLE) and everything else are refused. Max **10 MB**. Images are re-encoded without EXIF. Original
-  name sanitized; SHA-256 stored. Same upload rate limit as the minutes (30 per user per hour).
+- **Files (v1.22, owner request 2026-11-29):** **only PDF, JPEG and PNG**, max **5 MB** — decided by the bytes with the
+  same checker as the minutes (`decision-file.ts`, magic bytes + size). DOCX (accepted v1.13–v1.21), DOCM, every other ZIP,
+  legacy `.doc` (OLE) and everything else → 400 `DECISION_FILE_BAD_TYPE` "শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।" / "Only
+  PDF, JPG or PNG files are allowed."; over 5 MB → 413 `DECISION_FILE_TOO_LARGE` "ফাইল সর্বোচ্চ ৫ MB হতে পারে।" / "The
+  file can be at most 5 MB." (the same two messages for the notice, the other attachments, the minutes and the notice
+  extraction; `docx.ts`, the macro check and `DECISION_FILE_MACRO`, `NOTICE_FILE_TOO_LARGE`, `ATTACHMENT_FILE_TOO_LARGE`
+  were removed). **DOCX files stored before v1.22 stay downloadable** (always as an attachment, below). Images are
+  re-encoded without EXIF. Original name sanitized; SHA-256 stored. Same upload rate limit as the minutes (30 per user per hour).
 - **Permissions:** upload, replace and remove — **only the meeting's organizer** (not the chair, not admins unless they
   organize it): 403 `NOTICE_CHANGE_FORBIDDEN`. **Cancelled** meetings are frozen: 409 `NOTICE_CANCELLED` (upload,
   replace and remove). Download — the meeting's people and admins (others 403 `NOTICE_FORBIDDEN`, unknown meeting
   404), **also for cancelled meetings** when a file exists; no file → 404 `NOTICE_NOT_FOUND`.
 - **Download:** `GET /meetings/:id/notice`. v1.17: the **type alone** decides the disposition — PDF and images are
-  always `inline` (for the file viewer panel, §13.22), a **DOCX is always an attachment**; `?inline=true` is still
+  always `inline` (for the file viewer panel, §13.22), a **DOCX (stored before v1.22) is always an attachment**; `?inline=true` is still
   accepted (old links) but has no effect. `Content-Disposition` with an ASCII fallback + UTF-8 name (a fully Bangla
   name falls back to `meeting-notice.<ext>`, `fileDisposition()` in `decision-file.ts`), `X-Content-Type-Options: nosniff`,
   `Cache-Control: private, no-store`.
@@ -405,7 +408,7 @@ pure rules in `notice-rules.ts`, `notices.service.ts`, `notices.controller.ts`.
   (`{ originalName, mime, size, uploadedAt, uploadedBy, canManage }` or null) on `GET /meetings/:id`.
 - **UI:** the meeting form field, the row menu item (§13.6, §13.18) and (v1.17) the "সভার নোটিশ" row of the meeting
   detail page with "দেখুন" / "View" (file viewer panel) or, for a DOCX, "ডাউনলোড" / "Download" (§13.22).
-- Tests: `decision-file.spec.ts` (DOCX), `notice-rules.spec.ts`, `notices.service.spec.ts`, `test/notices.e2e-spec.ts`,
+- Tests: `decision-file.spec.ts` (v1.22: every DOCX / ZIP refused), `notice-rules.spec.ts`, `notices.service.spec.ts`, `test/notices.e2e-spec.ts`,
   `frontend/tests/unit/row-actions.test.ts`, `frontend/e2e/v113.spec.ts`.
 
 ### 6.9 Meeting minutes "সভা কার্যবিবরণী" (v1.11 as "সভা সিদ্ধান্ত", renamed v1.13; owner decisions 2026-11-17 / 2026-11-19)
@@ -438,20 +441,20 @@ pure rules in `decision-rules.ts` and `decision-file.ts` (unit-tested), `decisio
   0600. A separate variable from `UPLOAD_DIR` (owner decision 2026-11-17), because `UPLOAD_DIR` is served
   statically at `/uploads` for profile photos; decision files are **never** served statically and the API refuses to
   start when one folder lies inside the other. A hard delete of a meeting removes its folder.
-- **Files:** PDF, DOCX (v1.13, same checks and macro refusal as §6.8), JPEG and PNG only, decided by the **bytes** (magic bytes; a PDF must also end with `%%EOF`;
-  images must decode as the same format), never by the extension or the client's type. At most **10 MB** per file
+- **Files:** PDF, JPEG and PNG only (v1.22: no new DOCX, §6.8 — old DOCX minutes stay downloadable), decided by the **bytes** (magic bytes; a PDF must also end with `%%EOF`;
+  images must decode as the same format), never by the extension or the client's type. At most **5 MB** per file (v1.22; 10 MB before)
   and **10 files** per meeting. Images are re-encoded without metadata (EXIF/GPS removed, orientation applied).
   The original name is sanitized (last path segment, no control / bidi / reserved characters, max 150 + extension of
   the detected type); SHA-256 is stored. Uploads are rate-limited (30 requests per user per hour). Refusals have a
-  clear message in the request language (`DECISION_*` codes, e.g. a fake PDF → 400 `DECISION_FILE_BAD_TYPE`).
+  clear message in the request language (`DECISION_*` codes, e.g. a fake PDF or a DOCX → 400 `DECISION_FILE_BAD_TYPE`).
 - **Permissions:** upload, view and download — the organizer, the internal chair and the members (officers);
   admins may view and download but **not upload**; guests have no login. Anyone else **403**; unknown meeting 404.
   Upload only **after the start time** (409 `DECISION_NOT_STARTED`) and never for cancelled meetings (409
   `DECISION_CANCELLED`). **Delete:** the uploader, the organizer or the chair (others 403).
 - **Download:** through the authenticated endpoint only, `Content-Disposition` with an ASCII fallback and the UTF-8
   name (fully Bangla name → `meeting-minutes.<ext>`, v1.17), `X-Content-Type-Options: nosniff`, `Cache-Control: private,
-  no-store`. v1.17: PDF and images are always `inline` (shown in the file viewer panel, §13.22), a DOCX is always an
-  attachment (v1.13); `?inline=true` is accepted but no longer needed. A macro-enabled Word file → 400 `DECISION_FILE_MACRO`.
+  no-store`. v1.17: PDF and images are always `inline` (shown in the file viewer panel, §13.22), an old DOCX is always an
+  attachment (v1.13); `?inline=true` is accepted but no longer needed.
 - **Audit:** `MEETING_DECISION_UPLOADED` (per file: name, type, size, hash) and `MEETING_DECISION_DELETED`.
 - **Notification:** after an upload the organizer and the chair (never the uploader) get a **bell** notice (no mail,
   `MEETING_DECISION_UPLOADED`): title `সভা কার্যবিবরণী: [শিরোনাম]`, body `"[শিরোনাম]" সভার কার্যবিবরণী আপলোড করা হয়েছে।`
@@ -515,14 +518,14 @@ Besides the notice, the organizer can add up to five more files to a meeting, ea
   `originalName` (sanitized), `storedName` (random), `mime`, `size`, `sha256`, `uploadedById` (RESTRICT), timestamps.
 - **Storage:** `DECISION_UPLOAD_DIR/attachments/<meetingId>/<random uuid>.<ext>` (folders 0700, files 0600), never served
   statically; a hard delete of the meeting removes the folder.
-- **Files:** exactly the notice rules (§6.8): PDF, DOCX (no macros, legacy `.doc` refused), JPEG / PNG (re-encoded without
-  EXIF), decided by the bytes; max **10 MB** each; at most **5 per meeting** (the 6th → 409 `ATTACHMENT_TOO_MANY`
+- **Files:** exactly the notice rules (§6.8, v1.22): PDF, JPEG / PNG only (re-encoded without EXIF), decided by the bytes;
+  max **5 MB** each; at most **5 per meeting** (the 6th → 409 `ATTACHMENT_TOO_MANY`
   "সর্বোচ্চ ৫টি সংযুক্তি যোগ করা যায়।", counted under a lock of the meeting row). Same upload rate limit (30 per user per hour).
 - **Permissions:** add and remove — **only the organizer** (not the chair, not admins unless they organize it): 403
   `ATTACHMENT_CHANGE_FORBIDDEN`; never on a **cancelled** meeting: 409 `ATTACHMENT_CANCELLED`. List and download — the same
   people as the notice (its people, admins, office report viewers in scope; others 403 `ATTACHMENT_FORBIDDEN`, unknown
   meeting 404), also for cancelled meetings. Unknown attachment → 404 `ATTACHMENT_NOT_FOUND`.
-- **Download:** `GET /meetings/:id/attachments/:attachmentId` — PDF / images `inline`, a DOCX always an `attachment`
+- **Download:** `GET /meetings/:id/attachments/:attachmentId` — PDF / images `inline`, an old DOCX (before v1.22) always an `attachment`
   (`fileDisposition()`, fallback name `meeting-attachment.<ext>`), `nosniff`, `Cache-Control: private, no-store`.
 - **Audit:** `MEETING_ATTACHMENT_ADDED` (after: label, file name, type, size, hash) and `MEETING_ATTACHMENT_REMOVED` (before).
 - **UI:** the form section below the notice field (§13.6) and the list on the meeting detail page (§13.22). Not in the
@@ -537,8 +540,8 @@ the form UI. Module `modules/notice-extract/`.
 - **Endpoint:** `POST /meetings/notice-extract` (multipart `file`) → 200 with the result. Used before the meeting exists.
   Every officer and admin, **not SUPER_ADMIN** (403, the "cannot organize" message). **Nothing is stored:** the file is
   checked and read in memory (multer memory storage, no temp file), dropped after the request; no meeting is created.
-- **Files:** exactly the notice upload rules (§6.8, `processDecisionFile`): PDF, DOCX (no macros, no legacy `.doc`),
-  JPEG / PNG (re-encoded without EXIF), decided by the bytes, max **10 MB**.
+- **Files:** exactly the notice upload rules (§6.8, `processDecisionFile`, v1.22): PDF, JPEG / PNG only (re-encoded without
+  EXIF), decided by the bytes, max **5 MB**. No DOCX (v1.22: the DOCX text reader `mammoth` was removed).
 - **Rate limit:** 20 per user per day (`@Throttle`, in-memory throttler store: a restart resets it).
 - **Audit:** `NOTICE_EXTRACTED` — `after: { method, success, durationMs }` only; never the text, the fields or the
   file name. When the setting is AI (part 2) also `configuredMethod, fallback, cached, aiLatencyMs, inputTokens,
@@ -550,7 +553,7 @@ the form UI. Module `modules/notice-extract/`.
 - **AI extractor** (v1.21 part 2, `extractors/ai-extractor.ts`, `ai/`): official SDK `@anthropic-ai/sdk`, model
   `NOTICE_AI_MODEL` (default `claude-haiku-5-5`), timeout `NOTICE_AI_TIMEOUT_MS` (default 30 000 ms), no SDK retries, SDK
   logging off. Sends **only the notice** (`ai/ai-input.ts`): PDF as a document block; JPEG / PNG downscaled so the long side
-  is ≤ 1600 px (JPEG); DOCX as its text (`mammoth`). The system prompt (`ai/notice-ai-schema.ts`) describes the one fixed
+  is ≤ 1600 px (JPEG). The system prompt (`ai/notice-ai-schema.ts`) describes the one fixed
   format with the same fields and rules as the parser (header, memo number, top-right date, signature block and
   everything from "অনুলিপি" ignored; the same time rules) and asks for strict JSON through structured output: `title, date,
   startTime, endTime, startTimeAssumedAfternoon, venue, agenda, chairText, distribution[{ name, designation, wingOrOffice,
@@ -564,7 +567,7 @@ the form UI. Module `modules/notice-extract/`.
     restart): the same file is never sent twice. The 20/day per-user limit applies to both methods.
   - **Privacy:** with AI on, the notice content goes to Anthropic (SECURITY.md); the admin needs office approval. The key is
     only in `.env`.
-- **Text (OcrExtractor):** DOCX → text (`mammoth`). PDF → the text layer (`pdfjs-dist`); when it has too little real
+- **Text (OcrExtractor):** PDF → the text layer (`pdfjs-dist`); when it has too little real
   Bangla Unicode (`text-quality.ts`: < 80 Bangla letters, < 40 % Bangla among letters, or no "সভা" — image-only scans,
   Bijoy/SutonnyMJ text) page 1 (and 2) are OCR'd: the page's largest embedded image (≥ 0.5 MP, from the operator list,
   decoded by pdfjs, PNG via sharp — CamScanner PDFs) or, only when there is none, the page rendered with
@@ -610,7 +613,7 @@ the form UI. Module `modules/notice-extract/`.
   unmatched }, warnings: [{ code, message }] }` (`method`: `OCR` or `AI`, the one that actually read the notice;
   `dto/notice-extract.dto.ts`; warning messages in Bangla,
   `parse/notice-warnings.ts`). A file that cannot be read at all → 422 `NOTICE_EXTRACT_FAILED`.
-- **Time and memory notes:** a text-layer PDF or DOCX takes well under a second; a scanned page about 5–20 s on a laptop
+- **Time and memory notes:** a text-layer PDF takes well under a second; a scanned page about 5–20 s on a laptop
   (first job + ~2 s to load the language data). nginx gives this route `proxy_read_timeout 180s` (README §4.7).
 - Tests (unit): `notice-parser.spec.ts` (the real notice's OCR text, anonymized), `notice-time.spec.ts`,
   `ocr-fixes.spec.ts`, `officer-matcher.spec.ts` (sure / maybe / unmatched / group / comma name / no-name lines / chair /
@@ -744,16 +747,16 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | GET | `/meetings` | 👤 | My meetings by range (`from`, `to`, `status`, `role=organizer|participant`, page). Admin may pass `scope=all`. |
 | GET | `/meetings/:id` | 👤 | Detail (organizer, participants, admins only); people with designation and wing; guest officers |
 | POST | `/meetings/check-conflicts` | 👤 | Dry run of the conflict engine |
-| POST | `/meetings/notice-extract` | 👤 (not SUPER_ADMIN) | Read a notice (multipart `file`) → form fields + matched officers; nothing stored; 20/day (v1.21, §6.12) |
+| POST | `/meetings/notice-extract` | 👤 (not SUPER_ADMIN) | Read a notice (multipart `file`: PDF / JPEG / PNG, max 5 MB, v1.22) → form fields + matched officers; nothing stored; 20/day (v1.21, §6.12) |
 | POST | `/meetings` | 👤 | Create (409 on blocking conflict: lead rule, §6.4) |
 | PATCH | `/meetings/:id` | 👤 | Update (organizer, internal chair or admin; re-runs conflict engine; lead rule on time or chair change) |
 | POST | `/meetings/:id/cancel` | 👤 | Cancel with reason (organizer, internal chair or admin) |
-| POST | `/meetings/:id/notice` | 👤 | Upload or replace the meeting notice (multipart `file`; organizer only; not cancelled), §6.8 |
-| GET | `/meetings/:id/notice` | 👤 | The notice: PDF / images inline, DOCX attachment (v1.17); its people and admins, also cancelled |
+| POST | `/meetings/:id/notice` | 👤 | Upload or replace the meeting notice (multipart `file`: PDF / JPEG / PNG, max 5 MB, v1.22; organizer only; not cancelled), §6.8 |
+| GET | `/meetings/:id/notice` | 👤 | The notice: PDF / images inline, an old DOCX as attachment (v1.17; no new DOCX since v1.22); its people and admins, also cancelled |
 | DELETE | `/meetings/:id/notice` | 👤 | Remove the notice (organizer only; not cancelled) |
 | GET | `/meetings/:id/attachments` | 👤 | Other attachments (v1.17, §6.11): `items`, `canManage`, `max`; notice viewers |
 | POST | `/meetings/:id/attachments` | 👤 | Add one (multipart `name` + `file`; organizer only; not cancelled; max 5) |
-| GET | `/meetings/:id/attachments/:attachmentId` | 👤 | One attachment: PDF / images inline, DOCX attachment |
+| GET | `/meetings/:id/attachments/:attachmentId` | 👤 | One attachment: PDF / images inline, an old DOCX as attachment |
 | DELETE | `/meetings/:id/attachments/:attachmentId` | 👤 | Remove one (organizer only; not cancelled) |
 | POST | `/meetings/:id/complete` | 👤 | Mark completed, save notes/minutes |
 | DELETE | `/meetings/:id` | 🛡 | Hard delete (admin only) |
@@ -765,7 +768,7 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | GET | `/decisions?as=lead\|member&status=PENDING\|COMPLETE` | 👤 | Meetings by decision status (members: Pending only) |
 | GET | `/meetings/:id/decision` | 👤 | Status, files, what I may do (its people and admins; others 403) |
 | POST | `/meetings/:id/decision/files` | 👤 | Upload (multipart `files`; organizer, chair, members; after the start; not cancelled) |
-| GET | `/meetings/:id/decision/files/:fileId` | 👤 | One file: PDF / images inline, DOCX attachment (v1.17) |
+| GET | `/meetings/:id/decision/files/:fileId` | 👤 | One file: PDF / images inline, an old DOCX as attachment (v1.17) |
 | DELETE | `/meetings/:id/decision/files/:fileId` | 👤 | Delete (uploader, organizer or chair) |
 
 ### Conflicts
@@ -829,10 +832,10 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
    required everywhere and must meet the password rule; it is allowed in production (owner decision
    2026-11-09), where startup logs one warning line "Default officer password is enabled" (never the value).
 9. Uploads: size limit, mime + magic-byte check, random file names, stored outside `src/`, served read-only.
-   Meeting minutes files (v1.11, §6.9), the meeting notice (v1.13, §6.8) and the other attachments (v1.17, §6.11): magic bytes only (DOCX: ZIP structure
-   checked, macro-enabled files and legacy .doc refused), image metadata stripped, private folder
+   Meeting minutes files (v1.11, §6.9), the meeting notice (v1.13, §6.8) and the other attachments (v1.17, §6.11): magic bytes only (v1.22: PDF, JPEG, PNG,
+   max 5 MB; DOCX / DOCM / .doc refused), image metadata stripped, private folder
    (`DECISION_UPLOAD_DIR`, notices in `notices/`, other attachments in `attachments/` (v1.17, §6.11), never static), only through the authenticated download with
-   `nosniff`; DOCX always as an attachment; PDF / images inline (v1.17), shown only through a Blob URL of the
+   `nosniff`; an old DOCX (before v1.22) always as an attachment; PDF / images inline (v1.17), shown only through a Blob URL of the
    session-fetched bytes (§13.22). The notice extraction (v1.21, §6.12) uses the same checks but keeps the file in
    memory only and never stores it.
 10. Authorization checked in services (organizer, internal chair or admin for meeting edit/cancel; organizer/admin
@@ -1005,6 +1008,13 @@ Part 3 of 3 (2026-11-25, no tag): the form UI — the notice field moved to the 
 পূরণ করুন" with the summary box, the yellow "নোটিশ থেকে" markers and the review of the chair and the distribution list
 (sure / সম্ভাব্য মিল / মেলেনি, guest prefill) (§13.6). Frontend only; no migration, no API change.
 
+Release **v1.22** part 1 (2026-11-29, no tag): (1) the dashboard "মোট ঘণ্টা" card removed (reports keep their hours,
+§13.20); (2) "অতিথি হিসেবে যোগ করুন" also on the "সম্ভাব্য মিল" lines of the notice fill, participants and chair (§13.6);
+(3) the dashboard tab "এই বছর" with "আরও দেখুন" paging (§13.20); (4) meeting file uploads (notice, other attachments,
+minutes, notice extraction) only PDF / JPG / PNG, max 5 MB, checked on the server (magic bytes + size) and in the UI;
+old DOCX files stay downloadable; DOCX text extraction and the `mammoth` dependency removed (§6.8, §6.9, §6.11, §6.12).
+No migration. Removed message codes: `DECISION_FILE_MACRO`, `NOTICE_FILE_TOO_LARGE`, `ATTACHMENT_FILE_TOO_LARGE`.
+
 ## 13. Frontend (`frontend/`)
 
 ### 13.1 Stack
@@ -1042,7 +1052,7 @@ frontend/
 |---|---|---|
 | `/login`, `/forgot-password`, `/reset-password?token=`, `/set-password?token=`, `/verify-email?token=` | public | F1 |
 | `/change-password` | app (voluntary; forced only for the SUPER_ADMIN while `mustChangePassword`) | F1 |
-| `/dashboard` (default after login): today's meetings, week/month tabs with the status filter সকল / চলমান / সম্পন্ন (v1.15, §13.20), today's summary (total, organized, attended, hours — the conflict card was removed in v1.5), pending-conflict warning | app | F1 |
+| `/dashboard` (default after login): today's meetings, week/month/year tabs (year since v1.22, paged with "আরও দেখুন") with the status filter সকল / চলমান / সম্পন্ন (v1.15, §13.20), today's summary (total, organized, attended — the conflict card was removed in v1.5, the hours card in v1.22), pending-conflict warning | app | F1 |
 | `/meetings` (filters, admin "সকল সভা"), `/meetings/new?start=&end=`, `/meetings/:id`, `/meetings/:id/edit` | app | F2 |
 | `/conflicts` (pending, resolved, admin all), `/notifications` | app | F2 |
 | `/reports?period=&date=&page=` | app | F3 |
@@ -1151,7 +1161,7 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
   never "required" in `lib/required-fields.ts`). Owner's wording: "আপলোড" in Bangla here (like the row menu).
 - **Meeting notice field (v1.13, §6.8)** `components/meetings/notice-field.tsx` — since v1.21 part 3 the **first field of
   the form, above the title** (the chair editing never sees it, so the form starts with the title): label "সভার নোটিশ" / "Meeting notice",
-  hint "PDF, DOCX, JPG বা PNG; সর্বোচ্চ ১০ MB" / "PDF, DOCX, JPG or PNG; max 10 MB"; not required, so it
+  hint "PDF, JPG বা PNG; সর্বোচ্চ ৫ MB" / "PDF, JPG or PNG; max 5 MB" (v1.22; until v1.21 also DOCX and 10 MB); not required, so it
   shows no mark (§13.6a). Shown **only to the organizer** (not to a chair or an admin editing). Create: the file is
   uploaded right after the meeting is saved; if that fails the meeting stays saved, a red toast explains why and the
   edit page opens to retry. Edit: the current file (name, size) with "Replace" (upload at once) and "Remove"
@@ -1173,12 +1183,19 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
     through `lib/format.ts`), then the warnings in plain language by code (`noticeFill.warnings`, the server's text
     for an unknown code), e.g. AI_FALLBACK and TIME_ASSUMED_AFTERNOON.
   - **Chair:** sure → added to the participants and selected; maybe → a small chooser with the candidates ("… —
-    সভাপতি করুন") or "বাদ দিন"; unmatched → "অতিথি হিসেবে যোগ করুন" fills name + designation of the guest-officer
+    সভাপতি করুন"), "অতিথি হিসেবে যোগ করুন" (v1.22, below) or "বাদ দিন"; unmatched → "অতিথি হিসেবে যোগ করুন" fills name + designation of the guest-officer
     fields (the email is still typed; focus moves there) with the ticked checkbox "এই অতিথি কর্মকর্তাকে সভাপতি করুন" —
     the guest becomes the chair once added.
   - **Participants:** sure → added (no repeats, never the organizer, at most 200); "সম্ভাব্য মিল": each line's raw
-    text with up to 3 candidates — a click adds one — or "বাদ দিন"; "মেলেনি": the raw text (group lines also show the
-    reason) with "অতিথি হিসেবে যোগ করুন" (prefills the guest fields) or "বাদ দিন".
+    text with up to 3 candidates — a click adds one —, "অতিথি হিসেবে যোগ করুন" / "Add as guest" (v1.22) or "বাদ দিন";
+    "মেলেনি": the raw text (group lines also show the reason) with "অতিথি হিসেবে যোগ করুন" (prefills the guest fields)
+    or "বাদ দিন".
+  - **"অতিথি হিসেবে যোগ করুন" on a "সম্ভাব্য মিল" line (v1.22, owner request 2026-11-29):** for the participants AND the
+    chair, next to the candidates and "বাদ দিন". It works like the "মেলেনি" button: it prefills the guest-officer fields
+    with the parsed name and designation of the line (`name` / `designation` of the response; the raw text as the name
+    when there is none), moves the focus to the Email field (the email is still required) and removes the line from
+    the "সম্ভাব্য মিল" list. For the chair it also ticks "এই অতিথি কর্মকর্তাকে সভাপতি করুন" (the guest becomes the chair
+    once added) and closes the chair chooser. Tests: `tests/unit/notice-fill.test.ts`, `e2e/v121-notice-fill.spec.ts`.
   - The concurrent-meeting check runs as usual after the fill. The file is still uploaded as the meeting's notice on
     save (create) or at once (edit), as before.
   - **Errors:** 422 or an empty result → "নোটিশ থেকে পড়া যায়নি, হাতে পূরণ করুন।"; 429 → "আজকের সীমা শেষ, কাল আবার চেষ্টা
@@ -1187,7 +1204,9 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
   checkbox; v1.21 part 3 moved only the notice field to the top),
   only for the organizer (create, and edit while `canManage`; the chair and admins never see it): "অন্যান্য সংযুক্তি" /
   "Other attachments", a "ফাইলের নাম" / "File name" input, a file picker and "যোগ করুন" / "Add" — enabled only when both
-  are valid (`lib/attachments.ts`). The list shows name, file name and "বাদ দিন" / "Remove". At 5 files Add is disabled
+  are valid (`lib/attachments.ts`; v1.22: PDF / JPG / PNG, max 5 MB, hint "PDF, JPG বা PNG; সর্বোচ্চ ৫ MB" / "PDF, JPG or
+  PNG; max 5 MB", the notice field's two messages; the minutes page uses the same texts with the file name). The list
+  shows name, file name and "বাদ দিন" / "Remove". The profile photo rules (§13.7) are unchanged. At 5 files Add is disabled
   with "সর্বোচ্চ ৫টি সংযুক্তি যোগ করা যায়।" / "You can add up to 5 attachments." No "ঐচ্ছিক" / "optional". Create: the
   list is kept in the form and uploaded right after the meeting (and its notice) is saved, one request each; a failure
   keeps the meeting, shows a red toast and opens the edit page. Edit: Add and Remove are immediate (no confirmation).
@@ -1692,20 +1711,30 @@ toasts), no animation beyond short colour transitions on hover / focus, and no i
 - Tests: `tests/unit/row-actions.test.ts`, `tests/unit/format.test.ts`, `tests/unit/messages.test.ts`, `e2e/v111.spec.ts`, `e2e/no-icons.spec.ts` (`/decisions`).
 
 ### 13.20 Dashboard status filter (v1.15, owner decision 2026-11-20)
-- Directly under the period tabs "আজ / এই সপ্তাহ / এই মাস" (inside the tab panel, above the table) three
+- Directly under the period tabs "আজ / এই সপ্তাহ / এই মাস / এই বছর" (v1.22; inside the tab panel, above the table) three
   buttons in this order: "সকল" / "All" (every meeting of the period, cancelled too), "চলমান" / "Pending"
   (status SCHEDULED), "সম্পন্ন" / "Complete" (status COMPLETED). No counts, no icons.
 - "চলমান" is selected when the dashboard opens. The choice is kept when the period tab changes; the two work
   together (e.g. "এই সপ্তাহ" + "চলমান").
 - A `role="group"` named "সভার অবস্থা" / "Meeting status"; each button has `aria-pressed`; the selected one is
   filled green (theme token), the others outlined.
-- Week / month: the filter goes to the server (`GET /meetings?status=SCHEDULED|COMPLETED`, query key
+- Week / month / year (v1.22): the filter goes to the server (`GET /meetings?status=SCHEDULED|COMPLETED`, query key
   `meetingsRange(from, to, status)`); today: `GET /meetings/today` has no status parameter, so the list is
   filtered in the browser. Logic in `lib/dashboard-filter.ts`.
 - No match: the table's usual empty state of the tab ("আজ আপনার কোনো সভা নেই।" …).
 - Texts: `dashboard.filterLabel`, `dashboard.filters.*` in `messages/en.ts` / `bn.ts`. "চলমান" / "Pending" is also the
   SCHEDULED status label everywhere (`meeting.status.SCHEDULED`, §13.12).
-- Tests: `tests/unit/dashboard-filter.test.ts`, `e2e/dashboard.spec.ts`.
+- **"এই বছর" / "This year" (v1.22, owner request 2026-11-29):** a fourth period tab after "এই মাস": 1 January 00:00 to
+  the next 1 January 00:00 of the current Asia/Dhaka year (`yearRange()` in `lib/time.ts`). It works with the status
+  filter like the other tabs (server-side `status`). Week, month and year are loaded page by page
+  (`useInfiniteQuery`, `GET /meetings?from=&to=&status=&page=&limit=`; 100 rows per page for week / month, **50** for
+  the year): while more pages exist, "আরও দেখুন" / "Show more" (`dashboard.loadMore`) under the list adds the next page,
+  so a full year opens fast. Empty year: "এই বছরে আপনার কোনো সভা নেই।" / "You have no meetings this year.". No API change.
+- **Today's summary (v1.22):** the "মোট ঘণ্টা" / "Total hours" card was removed from the dashboard (three cards: মোট সভা,
+  আয়োজিত, অংশগ্রহণ). `summary.totalHours` of `GET /reports/me` stays: "আমার রিপোর্ট" and the office report keep their
+  hours card and column.
+- Tests: `tests/unit/dashboard-filter.test.ts`, `tests/unit/year-range.test.ts` (v1.22), `tests/unit/messages.test.ts`,
+  `e2e/dashboard.spec.ts` (v1.22: the year tab, the filter with it, paging with "আরও দেখুন", no hours card).
 
 ### 13.21 Office report page "অফিস রিপোর্ট" (v1.15, owner decision 2026-11-20)
 `app/(app)/office-report/page.tsx`, `components/reports/office-report-view.tsx` (samples: `docs/samples/office-report/`).
@@ -1749,7 +1778,7 @@ the minutes page file list.
 - **No inline PDF:** iPhone / iPad (incl. iPadOS reporting a Mac) and browsers with `navigator.pdfViewerEnabled === false`
   show "এই ফোনে এখানে দেখা যাচ্ছে না।" / "This file can't be shown here on this device." with "নতুন ট্যাবে খুলুন" /
   "Open in new tab" and "ডাউনলোড" / "Download".
-- **DOCX** is never shown in the panel: it is a direct download labelled "ডাউনলোড" / "Download" ("নোটিশ ডাউনলোড" in the
+- **DOCX** (only files stored before v1.22; new DOCX uploads are refused, §6.8) is never shown in the panel: it is a direct download labelled "ডাউনলোড" / "Download" ("নোটিশ ডাউনলোড" in the
   row menu).
 - **Backend:** PDF / images `inline`, DOCX always `attachment`, safe file names, `nosniff`, every permission and scope
   check unchanged (§6.8, §6.9, §6.6); `noticeMime` on list rows decides the row menu label.

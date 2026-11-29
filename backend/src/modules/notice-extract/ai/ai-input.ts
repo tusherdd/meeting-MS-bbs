@@ -1,5 +1,4 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import mammoth from 'mammoth';
 import sharp from 'sharp';
 import { MAX_IMAGE_PIXELS } from '../../decisions/decision-file';
 import type { NoticeFileInput } from '../extractors/notice-extractor';
@@ -7,16 +6,9 @@ import type { NoticeFileInput } from '../extractors/notice-extractor';
 /** Images are reduced so the long side is at most this (enough to read, fewer tokens). */
 export const AI_IMAGE_MAX_SIDE = 1600;
 
-export class AiInputEmptyError extends Error {
-  constructor() {
-    super('Notice has no text');
-    this.name = 'AiInputEmptyError';
-  }
-}
-
 /**
  * The notice as content blocks for the AI (v1.21 part 2, SPEC.md §6.12): ONLY the notice, never
- * the officer list. PDF → document block; JPEG / PNG → downscaled JPEG image block; DOCX → its text.
+ * the officer list. PDF → document block; JPEG / PNG → downscaled JPEG image block (v1.22: no DOCX).
  */
 export async function noticeContentBlocks(
   file: NoticeFileInput,
@@ -32,11 +24,6 @@ export async function noticeContentBlocks(
         },
       },
     ];
-  }
-  if (file.type === 'docx') {
-    const { value } = await mammoth.extractRawText({ buffer: file.content });
-    if (!value.trim()) throw new AiInputEmptyError();
-    return [{ type: 'text', text: `<notice>\n${value}\n</notice>` }];
   }
   const image = await downscaleImage(file.content);
   return [

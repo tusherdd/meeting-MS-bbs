@@ -5,7 +5,8 @@
 import { MeetingStatus } from '../meetings/enums/meeting-status.enum';
 import { ParticipantRole } from '../meetings/enums/participant-role.enum';
 
-export const MAX_DECISION_FILE_MB = 10;
+/** v1.22: 5 MB (was 10 MB). */
+export const MAX_DECISION_FILE_MB = 5;
 export const MAX_DECISION_FILE_BYTES = MAX_DECISION_FILE_MB * 1024 * 1024;
 export const MAX_DECISION_FILES = 10;
 

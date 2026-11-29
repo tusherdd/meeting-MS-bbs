@@ -17,7 +17,7 @@ import { NoticesService } from './notices.service';
     TypeOrmModule.forFeature([Meeting, MeetingNoticeFile]),
     DecisionStorageModule,
     OfficeScopeModule,
-    // In memory first: nothing unchecked touches the disk (one file, max 10 MB).
+    // In memory first: nothing unchecked touches the disk (one file, max 5 MB).
     MulterModule.register({
       storage: memoryStorage(),
       limits: { fileSize: MAX_NOTICE_FILE_BYTES, files: 1, fields: 5 },

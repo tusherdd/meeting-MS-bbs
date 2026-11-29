@@ -13,10 +13,11 @@ import { noticeFileProblem } from "@/lib/notice-file";
 import type { NoticeFile } from "@/lib/types";
 import { useFormat, useT } from "@/providers/locale-provider";
 
-/** v1.13: what the browser may offer in the file dialog (the backend decides by the bytes). */
-export const NOTICE_ACCEPT =
-  ".pdf,.docx,.jpg,.jpeg,.png,application/pdf," +
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png";
+/**
+ * What the browser may offer in the file dialog (the backend decides by the bytes).
+ * v1.22: PDF, JPG, PNG only (no DOCX).
+ */
+export const NOTICE_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 const inputClass =
   "mt-2 block w-full text-sm text-slate-800 file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-800 hover:file:bg-slate-50";

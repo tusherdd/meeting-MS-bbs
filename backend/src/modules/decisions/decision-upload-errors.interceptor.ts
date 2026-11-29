@@ -12,7 +12,7 @@ import { DECISION_MESSAGES as MSG } from './decisions.messages';
 
 /**
  * Put BEFORE FilesInterceptor: turns multer's English errors into the decision messages
- * (file larger than 10 MB → 413; more than 10 files or a wrong field → 400).
+ * (file larger than 5 MB → 413; more than 10 files or a wrong field → 400).
  */
 @Injectable()
 export class DecisionUploadErrorsInterceptor implements NestInterceptor {

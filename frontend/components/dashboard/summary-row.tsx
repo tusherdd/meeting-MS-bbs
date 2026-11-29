@@ -7,10 +7,13 @@ import { queryKeys, reportsApi } from "@/lib/endpoints";
 import { dhakaToday } from "@/lib/time";
 import { useFormat, useT } from "@/providers/locale-provider";
 
-/** Small numbers for today, from GET /reports/me?period=day. */
+/**
+ * Small numbers for today, from GET /reports/me?period=day. v1.22: no "মোট ঘণ্টা" card any more
+ * (the report pages keep their hours).
+ */
 export function SummaryRow() {
   const t = useT();
-  const { formatHours, formatNumber } = useFormat();
+  const { formatNumber } = useFormat();
   const date = dhakaToday();
   const report = useQuery({
     queryKey: queryKeys.myReport("day", date),
@@ -25,13 +28,12 @@ export function SummaryRow() {
     { label: t.dashboard.summary.total, value: s && formatNumber(s.totalMeetings) },
     { label: t.dashboard.summary.organized, value: s && formatNumber(s.organized) },
     { label: t.dashboard.summary.attended, value: s && formatNumber(s.attended) },
-    { label: t.dashboard.summary.hours, value: s && formatHours(s.totalHours) },
   ];
 
   return (
     <section aria-label={t.dashboard.summaryTitle}>
       <h2 className="sr-only">{t.dashboard.summaryTitle}</h2>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy={report.isPending}>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-busy={report.isPending}>
         {items.map((item) => (
           <div
             key={item.label}

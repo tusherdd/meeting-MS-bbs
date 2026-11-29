@@ -149,7 +149,7 @@ erDiagram
         uuid uploadedById FK
         varchar originalName "sanitized, max 200"
         varchar storedName "random uuid + extension"
-        varchar mime "PDF | DOCX (v1.13) | JPEG | PNG; max 100"
+        varchar mime "PDF | JPEG | PNG; DOCX only in rows from v1.13–v1.21; max 100"
         int size "bytes"
         char sha256 "hex"
     }
@@ -158,7 +158,7 @@ erDiagram
         uuid uploadedById FK "the organizer"
         varchar originalName "sanitized, max 200"
         varchar storedName "random uuid + extension"
-        varchar mime "PDF | DOCX | JPEG | PNG"
+        varchar mime "PDF | JPEG | PNG; DOCX only in rows before v1.22"
         int size "bytes"
         char sha256 "hex"
     }
@@ -167,7 +167,7 @@ erDiagram
         varchar name "label typed by the organizer, trimmed, normalizeBangla, max 150"
         varchar originalName "sanitized, max 200"
         varchar storedName "random uuid + extension"
-        varchar mime "PDF | DOCX | JPEG | PNG"
+        varchar mime "PDF | JPEG | PNG; DOCX only in rows before v1.22"
         int size "bytes"
         char sha256 "hex"
         uuid uploadedById FK "the organizer"

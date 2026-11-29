@@ -98,8 +98,8 @@ describe('v1.19: minutes not required (minutesRequired = false)', () => {
 });
 
 describe('limits', () => {
-  it('10 MB per file, 10 files per meeting', () => {
-    expect(MAX_DECISION_FILE_BYTES).toBe(10 * 1024 * 1024);
+  it('v1.22: 5 MB per file, 10 files per meeting', () => {
+    expect(MAX_DECISION_FILE_BYTES).toBe(5 * 1024 * 1024);
     expect(MAX_DECISION_FILES).toBe(10);
     expect(
       uploadBlock(started, as(ParticipantRole.MEMBER), 9, 1, now),

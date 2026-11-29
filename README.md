@@ -94,7 +94,7 @@ Dev mode on a small machine (8 GB RAM):
 
 ### Reading notices (OCR, v1.21) — no system packages
 
-`POST /meetings/notice-extract` reads PDF / DOCX / JPEG / PNG notices with npm packages only, the same on macOS
+`POST /meetings/notice-extract` reads PDF / JPEG / PNG notices (v1.22: no DOCX) with npm packages only, the same on macOS
 and Ubuntu: **no** Homebrew / apt `tesseract` or `poppler` is needed.
 
 | What | Package | Note |
@@ -103,7 +103,6 @@ and Ubuntu: **no** Homebrew / apt `tesseract` or `poppler` is needed.
 | Language data | in the repo: `backend/assets/tessdata/` | `ben.traineddata.gz` (1.4 MB) + `eng.traineddata.gz` (3.0 MB), Apache-2.0, see its README; loaded from disk, never downloaded |
 | PDF | `pdfjs-dist` (legacy Node build) | text layer; for scans the embedded page image (no rendering) |
 | PDF render (only when needed) | `@napi-rs/canvas` (prebuilt binary) | pages without a scanned image, e.g. Bijoy-font PDFs |
-| DOCX | `mammoth` | text only |
 
 The file stays in memory and is dropped after the request; nothing is stored, no meeting is created.
 At most 20 extractions per user per day.
@@ -212,15 +211,15 @@ cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
 The API refuses to start with unsafe production settings (weak secrets, http URLs, localhost in CORS,
 `MAIL_DRY_RUN` not set, Swagger without basic auth).
 
-**Meeting minutes and notice files (v1.11 / v1.13, `DECISION_UPLOAD_DIR`).** Private files (PDF, DOCX, JPEG, PNG; notices in `notices/`): they are only
+**Meeting minutes and notice files (v1.11 / v1.13, `DECISION_UPLOAD_DIR`).** Private files (PDF, JPEG, PNG, max 5 MB each since v1.22; DOCX files uploaded before v1.22 stay downloadable; notices in `notices/`): they are only
 sent through the logged-in API, never by nginx or as static files.
 - Put the folder on **persistent storage** (not a temporary or container-only disk) and **include it in the
   backups** (§4.8). It must not be inside `UPLOAD_DIR` (the API refuses to start otherwise).
 - Make it **writable only by the app user**:
   `sudo install -d -o bbsmeeting -g bbsmeeting -m 700 /opt/bbs-meeting/decisions` (the API also creates
   folders with mode 700 and files with mode 600).
-- nginx `client_max_body_size` must be **at least `12m`** (one file of up to 10 MB per request, plus form
-  overhead; §4.7).
+- nginx `client_max_body_size` must be **at least `12m`** (one file of up to 5 MB per request since v1.22,
+  plus form overhead; 12m leaves room; §4.7).
 
 ### 4.5 Migrations and seed
 
@@ -292,7 +291,7 @@ server {
     server_name meeting.bbs.gov.bd;
     # certbot fills in ssl_certificate / ssl_certificate_key
 
-    client_max_body_size 12m;              # minutes / notice files (10 MB each, one per request) + overhead
+    client_max_body_size 12m;              # minutes / notice files (5 MB each since v1.22, one per request) + overhead
 
     location /api/v1/ {
         proxy_pass http://127.0.0.1:4000;

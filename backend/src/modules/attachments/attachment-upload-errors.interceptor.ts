@@ -12,7 +12,7 @@ import { ATTACHMENT_MESSAGES as MSG } from './attachments.messages';
 
 /**
  * Put BEFORE FileInterceptor: turns multer's English errors into the attachment messages
- * (file larger than 10 MB → 413; more than one file or a wrong field name → 400).
+ * (file larger than 5 MB → 413; more than one file or a wrong field name → 400).
  */
 @Injectable()
 export class AttachmentUploadErrorsInterceptor implements NestInterceptor {

@@ -1,9 +1,12 @@
 /**
  * Release v1.21 e2e on the TEST database:
  * - POST /meetings/notice-extract (SPEC.md §6.12): SUPER_ADMIN 403; the notice file rules (wrong type,
- *   macro, no file → 400); a DOCX notice in the one fixed format → the parsed fields, the chair and the
- *   distribution list matched against our officers (the "অনুলিপি" list ignored); nothing stored; audit with
- *   method / success / duration only; 20 per user per day (the 21st → 429, per user).
+ *   DOCX / DOCM since v1.22, no file → 400; over 5 MB → 413); a notice in the one fixed format → the
+ *   parsed fields, the chair and the distribution list matched against our officers (the "অনুলিপি" list
+ *   ignored); nothing stored; audit with method / success / duration only; 20 per user per day (the
+ *   21st → 429, per user).
+ * v1.22: DOCX is no longer accepted, so the notice is sent as a PNG and the OCR engine is replaced by a
+ * stub that "reads" the notice text (tesseract itself is covered by ocr-engine.service.spec.ts).
  * - GET / PATCH /admin/settings (§6.13): default OCR, AI refused without ANTHROPIC_API_KEY, officers 403.
  * No AI call is ever made: the key is forced empty below, so the setting stays OCR.
  * Own users and designations (domain e2e-v121.test), so it never touches the other e2e files.
@@ -27,14 +30,16 @@ import { hashPassword } from '../src/common/utils/password';
 import type { EnvVars } from '../src/config/env.validation';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { AuditAction } from '../src/modules/audit/enums/audit-action.enum';
+import sharp from 'sharp';
 import {
   docm,
-  docxFromLines,
+  docx,
   renamedExe,
 } from '../src/modules/decisions/docx.fixture-spec';
 import { Designation } from '../src/modules/designations/entities/designation.entity';
 import { Meeting } from '../src/modules/meetings/entities/meeting.entity';
 import type { NoticeExtractResponseDto } from '../src/modules/notice-extract/dto/notice-extract.dto';
+import { OcrEngineService } from '../src/modules/notice-extract/ocr/ocr-engine.service';
 import { AppSetting } from '../src/modules/settings/entities/app-setting.entity';
 import { User } from '../src/modules/users/entities/user.entity';
 import { UserRole } from '../src/modules/users/enums/user-role.enum';
@@ -44,6 +49,7 @@ const PASSWORD = 'E2ePass1234';
 const DOMAIN = 'e2e-v121.test';
 const DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PNG_TYPE = 'image/png';
 
 // YYA is stored as YA + NUKTA (SPEC.md §13.13): built from code points.
 const Y = 'য়';
@@ -79,7 +85,8 @@ const NOTICE_LINES = [
   `১. জনাব ${NAMES.copy}, পরিচালক, বিবিএস, ঢাকা।`,
   '২. অফিস কপি।',
 ];
-const NOTICE = docxFromLines(NOTICE_LINES);
+/** What the stubbed OCR engine "reads" from every image. */
+const NOTICE_TEXT = NOTICE_LINES.join('\n');
 
 type Who =
   'org' | 'heavy' | 'admin' | 'super' | 'chair' | 'member' | 'copy' | 'other';
@@ -89,14 +96,16 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
   let ds: DataSource;
   const ids = {} as Record<Who, string>;
   const tokens: Partial<Record<Who, string>> = {};
+  /** The notice as a small PNG (its text comes from the OCR stub). */
+  let NOTICE: Buffer;
 
   const http = () => request(app.getHttpServer());
   const as = (who: Who) => ({ Authorization: `Bearer ${tokens[who]}` });
   const extract = (
     who: Who,
     bytes: Buffer,
-    name = 'নোটিশ.docx',
-    type = DOCX_TYPE,
+    name = 'নোটিশ.png',
+    type = PNG_TYPE,
   ) =>
     http()
       .post(`${API}/meetings/notice-extract`)
@@ -106,6 +115,11 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
   beforeAll(async () => {
     // No AI in tests (no real Anthropic call, ever): the key is empty whatever .env says.
     process.env.ANTHROPIC_API_KEY = '';
+    NOTICE = await sharp({
+      create: { width: 400, height: 560, channels: 3, background: '#ffffff' },
+    })
+      .png()
+      .toBuffer();
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -137,6 +151,9 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
           };
         },
       })
+      // No tesseract in e2e: the stub returns the notice text for every image.
+      .overrideProvider(OcrEngineService)
+      .useValue({ recognize: () => Promise.resolve(NOTICE_TEXT) })
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -199,21 +216,36 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
       );
     });
 
-    it('a file of the wrong type is rejected by its bytes (400), also when named .docx', async () => {
+    it('a file of the wrong type is rejected by its bytes (400), also when named .png', async () => {
       const txt = await extract(
         'org',
         Buffer.from('শুধু লেখা, কোনো নোটিশ ফাইল ন' + Y),
         'notice.txt',
         'text/plain',
       ).expect(400);
-      expect((txt.body as { message: string }).message).toContain(
-        'শুধু PDF, DOCX, JPEG অথবা PNG',
+      expect((txt.body as { message: string }).message).toBe(
+        'শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।',
       );
-      await extract('org', renamedExe(), 'notice.docx').expect(400);
+      await extract('org', renamedExe(), 'notice.png').expect(400);
     });
 
-    it('a macro-enabled Word file (400) and no file at all (400)', async () => {
-      await extract('org', docm(), 'notice.docx').expect(400);
+    it('v1.22: a DOCX or DOCM (400), over 5 MB (413) and no file at all (400)', async () => {
+      for (const bytes of [docx(), docm()]) {
+        const res = await extract(
+          'org',
+          bytes,
+          'notice.docx',
+          DOCX_TYPE,
+        ).expect(400);
+        expect((res.body as { code: string }).code).toBe(
+          'DECISION_FILE_BAD_TYPE',
+        );
+      }
+      const big = Buffer.concat([NOTICE, Buffer.alloc(5 * 1024 * 1024)]);
+      const res = await extract('org', big).expect(413);
+      expect((res.body as { message: string }).message).toBe(
+        'ফাইল সর্বোচ্চ ৫ MB হতে পারে।',
+      );
       await http()
         .post(`${API}/meetings/notice-extract`)
         .set(as('org'))
@@ -221,7 +253,7 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
     });
   });
 
-  describe('a DOCX notice in our fixed format', () => {
+  describe('a notice in our fixed format (PNG, text from the OCR stub)', () => {
     let body: NoticeExtractResponseDto;
     let meetingsBefore: number;
 
@@ -231,7 +263,7 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
         .body as NoticeExtractResponseDto;
     });
 
-    it('reads the form fields with the local OCR method (text of the DOCX)', () => {
+    it('reads the form fields with the local OCR method', () => {
       expect(body.method).toBe('OCR');
       expect(body.fields).toEqual({
         title: 'পরীক্ষামূলক তথ্য ব্যবস্থাপনা প্রকল্পের সভা',
@@ -285,7 +317,7 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
         'success',
       ]);
       expect(entry.after).toMatchObject({ method: 'OCR', success: true });
-      expect(JSON.stringify(entry)).not.toContain('নোটিশ.docx');
+      expect(JSON.stringify(entry)).not.toContain('নোটিশ.png');
       expect(JSON.stringify(entry)).not.toContain('সম্মেলন কক্ষ');
     });
   });

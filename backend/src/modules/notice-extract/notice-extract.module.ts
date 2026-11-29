@@ -19,7 +19,7 @@ import { SettingsModule } from '../settings/settings.module';
 @Module({
   imports: [
     SettingsModule,
-    // In memory only: the notice is never written to the disk (one file, max 10 MB).
+    // In memory only: the notice is never written to the disk (one file, max 5 MB).
     MulterModule.register({
       storage: memoryStorage(),
       limits: { fileSize: MAX_NOTICE_FILE_BYTES, files: 1, fields: 5 },

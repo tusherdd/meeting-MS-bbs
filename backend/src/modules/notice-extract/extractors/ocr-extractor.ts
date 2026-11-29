@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import mammoth from 'mammoth';
 import type { ExtractWarning, NoticeExtraction } from '../notice-extract.types';
 import { OcrEngineService } from '../ocr/ocr-engine.service';
 import { parseNotice } from '../parse/notice-parser';
@@ -9,13 +8,13 @@ import { hasUsableBanglaText } from '../text/text-quality';
 import type { NoticeExtractor, NoticeFileInput } from './notice-extractor';
 
 /** Where the text came from (only for the caller's diagnostics, never stored). */
-export type TextSource = 'DOCX' | 'PDF_TEXT' | 'OCR';
+export type TextSource = 'PDF_TEXT' | 'OCR';
 
 /**
  * The local extractor (v1.21, SPEC.md §6.12): no network, no system tools.
- * - DOCX: the text (mammoth);
  * - PDF: the text layer if it holds real Bangla text, otherwise OCR of page 1 (and 2);
  * - JPEG / PNG: OCR.
+ * (v1.22: DOCX notices are refused at upload, so there is no DOCX text reader any more.)
  * Then the fixed-format parser. The text is never logged or stored.
  */
 @Injectable()
@@ -41,10 +40,6 @@ export class OcrExtractor implements NoticeExtractor {
   private async readText(
     file: NoticeFileInput,
   ): Promise<{ text: string; source: TextSource; warnings: ExtractWarning[] }> {
-    if (file.type === 'docx') {
-      const result = await mammoth.extractRawText({ buffer: file.content });
-      return { text: result.value, source: 'DOCX', warnings: [] };
-    }
     if (file.type === 'pdf') {
       const layer = await readPdfText(file.content);
       if (hasUsableBanglaText(layer.text))

@@ -12,7 +12,7 @@ import { NOTICE_MESSAGES as MSG } from './notices.messages';
 
 /**
  * Put BEFORE FileInterceptor: turns multer's English errors into the notice messages
- * (file larger than 10 MB → 413; more than one file or a wrong field name → 400).
+ * (file larger than 5 MB → 413; more than one file or a wrong field name → 400).
  */
 @Injectable()
 export class NoticeUploadErrorsInterceptor implements NestInterceptor {

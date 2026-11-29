@@ -8,7 +8,8 @@ export const ATTACHMENT_MESSAGES = {
   cancelled: 'বাতিল সভায় সংযুক্তি যোগ করা বা বাদ দেওয়া যাবে না।',
   /** Same text (and catalog entry NOTICE_FILE_MISSING) as the notice: the field is `file` too. */
   fileMissing: NOTICE_MESSAGES.fileMissing,
-  tooLarge: 'প্রতিটি সংযুক্তি সর্বোচ্চ ১০ MB হতে পারে।',
+  /** v1.22: the one size message of every meeting file upload (catalog DECISION_FILE_TOO_LARGE). */
+  tooLarge: NOTICE_MESSAGES.tooLarge,
   tooMany: 'সর্বোচ্চ ৫টি সংযুক্তি যোগ করা যায়।',
   notFound: 'সংযুক্তিটি পাওয়া যায়নি।',
   nameRequired: 'ফাইলের নাম লিখুন।',

@@ -11,7 +11,6 @@ import {
   processDecisionFile,
   sanitizeFileName,
 } from './decision-file';
-import { checkDocx } from './docx';
 import {
   docm,
   docx,
@@ -171,33 +170,20 @@ describe('file names', () => {
   });
 });
 
-describe('DOCX by the bytes (v1.13)', () => {
-  it('a valid DOCX is accepted, stored unchanged, with the DOCX type and extension', async () => {
-    const bytes = docx();
-    expect(checkDocx(bytes)).toBe('docx');
-    expect(detectDecisionType(bytes)).toBe('docx');
-    const result = await processDecisionFile(bytes);
-    expect(result).toMatchObject({
-      type: 'docx',
-      mime: DOCX_MIME,
-      extension: '.docx',
-    });
-    expect(result.content.equals(bytes)).toBe(true);
-    expect(result.sha256).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it('a macro-enabled file (DOCM) is rejected as "macro"', async () => {
-    expect(checkDocx(docm())).toBe('macro');
-    await expect(processDecisionFile(docm())).rejects.toEqual(
-      new DecisionFileError('macro'),
-    );
-  });
-
-  it('a DOCX with a hidden vbaProject.bin is rejected as "macro"', async () => {
-    expect(checkDocx(docxWithVba())).toBe('macro');
-    await expect(processDecisionFile(docxWithVba())).rejects.toEqual(
-      new DecisionFileError('macro'),
-    );
+describe('v1.22: no DOCX upload any more (only PDF, JPEG, PNG)', () => {
+  it('every Word / ZIP file is refused as the wrong type: DOCX, DOCM, hidden VBA, plain or cut ZIP', async () => {
+    for (const bytes of [
+      docx(),
+      docm(),
+      docxWithVba(),
+      plainZip(),
+      docx().subarray(0, 60),
+    ]) {
+      expect(detectDecisionType(bytes)).toBeNull();
+      await expect(processDecisionFile(bytes)).rejects.toEqual(
+        new DecisionFileError('type'),
+      );
+    }
   });
 
   it('legacy .doc (OLE) is rejected as the wrong type', async () => {
@@ -214,19 +200,7 @@ describe('DOCX by the bytes (v1.13)', () => {
     );
   });
 
-  it('a ZIP that is not a Word file is the wrong type; a cut-off ZIP is unreadable', async () => {
-    expect(checkDocx(plainZip())).toBe('notDocx');
-    await expect(processDecisionFile(plainZip())).rejects.toEqual(
-      new DecisionFileError('type'),
-    );
-    const cut = docx().subarray(0, 60);
-    expect(checkDocx(cut)).toBe('broken');
-    await expect(processDecisionFile(cut)).rejects.toEqual(
-      new DecisionFileError('unreadable'),
-    );
-  });
-
-  it('only PDF and images may open inline; a DOCX is always downloaded', () => {
+  it('only PDF and images may open inline; an old stored DOCX is always downloaded', () => {
     expect(mayOpenInline('application/pdf')).toBe(true);
     expect(mayOpenInline('image/jpeg')).toBe(true);
     expect(mayOpenInline('image/png')).toBe(true);

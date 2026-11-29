@@ -3836,7 +3836,7 @@
     },
     "/api/v1/meetings/{id}/decision/files": {
       "post": {
-        "description": "PDF, DOCX (no macros; v1.13), JPEG or PNG only, checked by their bytes; max 10 MB each, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.",
+        "description": "PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB each, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.",
         "operationId": "DecisionsController_upload",
         "parameters": [
           {
@@ -3893,7 +3893,7 @@
             "description": "Meeting cancelled or not started yet"
           },
           "413": {
-            "description": "A file is larger than 10 MB"
+            "description": "A file is larger than 5 MB"
           }
         },
         "security": [
@@ -3995,7 +3995,7 @@
             "bearer": []
           }
         ],
-        "summary": "Download or show one minutes file (PDF / image inline, DOCX attachment)",
+        "summary": "Download or show one minutes file (PDF / image inline, an old DOCX as attachment)",
         "tags": [
           "Meeting minutes"
         ]
@@ -4059,7 +4059,7 @@
     },
     "/api/v1/meetings/{id}/notice": {
       "post": {
-        "description": "One file per meeting: a new upload replaces the old one. PDF, DOCX (no macros), JPEG or PNG, checked by the bytes (legacy .doc and everything else refused); max 10 MB; image metadata removed. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_NOTICE_UPLOADED / MEETING_NOTICE_REPLACED).",
+        "description": "One file per meeting: a new upload replaces the old one. PDF, JPEG or PNG, checked by the bytes (v1.22: DOCX, .doc and everything else refused); max 5 MB; image metadata removed. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_NOTICE_UPLOADED / MEETING_NOTICE_REPLACED).",
         "operationId": "NoticesController_upload",
         "parameters": [
           {
@@ -4107,7 +4107,7 @@
             }
           },
           "400": {
-            "description": "No file, wrong type, macro-enabled Word file, unreadable"
+            "description": "No file, wrong type (anything but PDF, JPEG, PNG), unreadable"
           },
           "403": {
             "description": "Not the organizer"
@@ -4119,7 +4119,7 @@
             "description": "Meeting cancelled"
           },
           "413": {
-            "description": "File larger than 10 MB"
+            "description": "File larger than 5 MB"
           }
         },
         "security": [
@@ -4211,7 +4211,7 @@
             "bearer": []
           }
         ],
-        "summary": "Download or show the meeting notice (PDF / image inline, DOCX attachment)",
+        "summary": "Download or show the meeting notice (PDF / image inline, an old DOCX as attachment)",
         "tags": [
           "Meeting notice"
         ]
@@ -4270,7 +4270,7 @@
     },
     "/api/v1/meetings/notice-extract": {
       "post": {
-        "description": "For the create and edit forms. Same file rules as the notice upload (PDF, DOCX without macros, JPEG, PNG; checked by the bytes; max 10 MB). The file is processed in memory and dropped; no meeting is created. PDF: the text layer, or OCR of page 1 (and 2) when it holds no real Bangla text (scans, Bijoy fonts); images: OCR (local tesseract.js, ben+eng). When the admin setting noticeExtractionMethod is AI (v1.21 part 2), ONLY the notice is sent to Anthropic (strict JSON); on any AI error the local OCR is used and warnings contain AI_FALLBACK; `method` says which one read it. The same file is not sent twice within an hour (cache by sha256). Officers are matched on the server (active officers only, never SUPER_ADMIN; the officer list is never sent anywhere). Fields not found are null. Every officer and admin, not SUPER_ADMIN. 20 per user per day. Audited (NOTICE_EXTRACTED: method, success, duration, AI latency and token counts).",
+        "description": "For the create and edit forms. Same file rules as the notice upload (PDF, JPEG, PNG; checked by the bytes; max 5 MB; v1.22: no DOCX). The file is processed in memory and dropped; no meeting is created. PDF: the text layer, or OCR of page 1 (and 2) when it holds no real Bangla text (scans, Bijoy fonts); images: OCR (local tesseract.js, ben+eng). When the admin setting noticeExtractionMethod is AI (v1.21 part 2), ONLY the notice is sent to Anthropic (strict JSON); on any AI error the local OCR is used and warnings contain AI_FALLBACK; `method` says which one read it. The same file is not sent twice within an hour (cache by sha256). Officers are matched on the server (active officers only, never SUPER_ADMIN; the officer list is never sent anywhere). Fields not found are null. Every officer and admin, not SUPER_ADMIN. 20 per user per day. Audited (NOTICE_EXTRACTED: method, success, duration, AI latency and token counts).",
         "operationId": "NoticeExtractController_extract",
         "parameters": [
           {
@@ -4310,13 +4310,13 @@
             }
           },
           "400": {
-            "description": "No file, wrong type, macro-enabled Word file, unreadable"
+            "description": "No file, wrong type (anything but PDF, JPEG, PNG), unreadable"
           },
           "403": {
             "description": "SUPER_ADMIN (system account)"
           },
           "413": {
-            "description": "File larger than 10 MB"
+            "description": "File larger than 5 MB"
           },
           "422": {
             "description": "The file could not be read (e.g. a broken PDF)"
@@ -4498,7 +4498,7 @@
         ]
       },
       "post": {
-        "description": "Multipart fields `name` (label, required, max 150) and `file`. PDF, DOCX (no macros), JPEG or PNG, checked by the bytes; max 10 MB; image metadata removed; at most 5 per meeting. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_ATTACHMENT_ADDED).",
+        "description": "Multipart fields `name` (label, required, max 150) and `file`. PDF, JPEG or PNG (v1.22: no DOCX), checked by the bytes; max 5 MB; image metadata removed; at most 5 per meeting. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_ATTACHMENT_ADDED).",
         "operationId": "AttachmentsController_upload",
         "parameters": [
           {
@@ -4546,7 +4546,7 @@
             }
           },
           "400": {
-            "description": "No name or file, wrong type, macro-enabled Word file, unreadable"
+            "description": "No name or file, wrong type (anything but PDF, JPEG, PNG), unreadable"
           },
           "403": {
             "description": "Not the organizer"
@@ -4558,7 +4558,7 @@
             "description": "Meeting cancelled, or already 5 attachments"
           },
           "413": {
-            "description": "File larger than 10 MB"
+            "description": "File larger than 5 MB"
           }
         },
         "security": [
@@ -4650,7 +4650,7 @@
             "bearer": []
           }
         ],
-        "summary": "Download or show one attachment (PDF / image inline, DOCX attachment)",
+        "summary": "Download or show one attachment (PDF / image inline, an old DOCX as attachment)",
         "tags": [
           "Meeting attachments"
         ]
@@ -8161,7 +8161,7 @@
           "mime": {
             "type": "string",
             "example": "application/pdf",
-            "description": "Detected from the bytes: application/pdf, the DOCX type, image/jpeg or image/png"
+            "description": "Detected from the bytes: application/pdf, image/jpeg or image/png (the DOCX type only for files stored before v1.22)"
           },
           "size": {
             "type": "number",
@@ -8792,7 +8792,7 @@
               "type": "string",
               "format": "binary"
             },
-            "description": "PDF, JPEG or PNG (checked by their bytes), max 10 MB each, max 10 per meeting. Image metadata (EXIF) is removed."
+            "description": "PDF, JPEG or PNG (checked by their bytes), max 5 MB each, max 10 per meeting. Image metadata (EXIF) is removed."
           }
         },
         "required": [
@@ -8805,7 +8805,7 @@
           "file": {
             "type": "string",
             "format": "binary",
-            "description": "One PDF, DOCX (no macros), JPEG or PNG file, max 10 MB"
+            "description": "One PDF, JPEG or PNG file, max 5 MB (v1.22: no DOCX)"
           }
         },
         "required": [
@@ -8818,7 +8818,7 @@
           "file": {
             "type": "string",
             "format": "binary",
-            "description": "The notice: PDF, DOCX (no macros), JPEG or PNG, max 10 MB (same rules as the notice upload)."
+            "description": "The notice: PDF, JPEG or PNG, max 5 MB (same rules as the notice upload; v1.22: no DOCX)."
           }
         },
         "required": [
@@ -9287,7 +9287,7 @@
           "mime": {
             "type": "string",
             "example": "application/pdf",
-            "description": "Detected from the bytes: application/pdf, the DOCX type, image/jpeg or image/png"
+            "description": "Detected from the bytes: application/pdf, image/jpeg or image/png (the DOCX type only for files stored before v1.22)"
           },
           "size": {
             "type": "number",
@@ -9347,7 +9347,7 @@
           "file": {
             "type": "string",
             "format": "binary",
-            "description": "One PDF, DOCX (no macros), JPEG or PNG file, max 10 MB"
+            "description": "One PDF, JPEG or PNG file, max 5 MB (v1.22: no DOCX)"
           }
         },
         "required": [

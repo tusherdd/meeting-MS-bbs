@@ -2,7 +2,7 @@
  * Release v1.13 e2e on the TEST database:
  * - the uploaded meeting notice "সভার নোটিশ" (SPEC.md §6.8): only the organizer uploads, replaces
  *   and removes (chair, member and admin 403); the meeting's people and admins download (others
- *   403), also after a cancel; PDF may open inline, DOCX is always an attachment; audited; private
+ *   403), also after a cancel; PDF may open inline, an old DOCX (v1.22: no new DOCX) is always an attachment; audited; private
  *   storage in DECISION_UPLOAD_DIR/notices/<meetingId>/;
  * - the lead rule for the internal chair (§6.4): a chair who organizes or chairs another
  *   overlapping SCHEDULED meeting blocks create and an edit that changes only the chair; being
@@ -12,6 +12,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DateTime } from 'luxon';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -258,9 +259,8 @@ describe('v1.13: meeting notice upload and the chair lead rule (e2e)', () => {
       await download('stranger', id).expect(403);
     });
 
-    it('the organizer replaces it with a DOCX: old bytes gone, audited as REPLACED, DOCX always an attachment', async () => {
-      const bytes = docx();
-      await upload('org', id, 'notice.docx', bytes, DOCX_TYPE).expect(201);
+    it('the organizer replaces it with a new PDF: old bytes gone, audited as REPLACED', async () => {
+      await upload('org', id, 'notice-2.pdf', PDF).expect(201);
       expect(existsSync(join(storageRoot, 'notices', id, firstStored))).toBe(
         false,
       );
@@ -269,19 +269,48 @@ describe('v1.13: meeting notice upload and the chair lead rule (e2e)', () => {
       ).toBe(1);
       const [entry] = await audits(AuditAction.MEETING_NOTICE_REPLACED, id);
       expect(entry.actorId).toBe(ids.org);
+    });
+
+    it('v1.22: a DOCX or DOCM is refused as the wrong type (400); over 5 MB → 413', async () => {
+      for (const [name, bytes] of [
+        ['notice.docx', docx()],
+        ['n.docm', docm()],
+      ] as const) {
+        const res = await upload('org', id, name, bytes, DOCX_TYPE).expect(400);
+        expect((res.body as { code: string }).code).toBe(
+          'DECISION_FILE_BAD_TYPE',
+        );
+      }
+      const big = Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)]);
+      const res = await upload('org', id, 'big.pdf', big)
+        .set('Accept-Language', 'en')
+        .expect(413);
+      expect((res.body as { message: string }).message).toBe(
+        'The file can be at most 5 MB.',
+      );
+    });
+
+    it('v1.22: a DOCX notice stored before v1.22 is still downloaded, always as an attachment', async () => {
+      const bytes = docx();
+      const storedName = await app
+        .get(DecisionStorageService)
+        .save(id, bytes, '.docx', 'notices');
+      await ds.getRepository(MeetingNoticeFile).update(
+        { meetingId: id },
+        {
+          originalName: 'notice.docx',
+          storedName,
+          mime: DOCX_TYPE,
+          size: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+        },
+      );
       const res = await download('member', id, true).expect(200);
       expect(res.headers['content-type']).toBe(DOCX_TYPE);
       expect(res.headers['content-disposition']).toMatch(/^attachment;/);
       const plainDocx = await download('member', id).expect(200);
       expect(plainDocx.headers['content-disposition']).toMatch(/^attachment;/);
       expect((res.body as Buffer).equals(bytes)).toBe(true);
-    });
-
-    it('a macro-enabled Word file is refused (400)', async () => {
-      const res = await upload('org', id, 'n.docm', docm(), DOCX_TYPE).expect(
-        400,
-      );
-      expect((res.body as { code: string }).code).toBe('DECISION_FILE_MACRO');
     });
 
     it('the chair cannot remove it (403); the organizer can (204, audited); then 404', async () => {

@@ -44,7 +44,7 @@ export class MeetingNoticeFile extends BaseEntity {
   @Column({ type: 'varchar', length: 64 })
   storedName!: string;
 
-  /** Detected from the bytes: PDF, DOCX, JPEG or PNG. */
+  /** Detected from the bytes: PDF, JPEG or PNG (DOCX only for files stored before v1.22). */
   @Column({ type: 'varchar', length: 100 })
   mime!: string;
 

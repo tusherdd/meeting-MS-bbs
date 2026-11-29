@@ -1,6 +1,7 @@
 /**
  * Release v1.11 e2e (SPEC.md §6.9) on the TEST database: meeting minutes ("সভা কার্যবিবরণী", named
- * "decisions" in v1.11). v1.13: DOCX minutes (always an attachment), macro / legacy .doc refused.
+ * "decisions" in v1.11). v1.22: only PDF / JPEG / PNG up to 5 MB (DOCX, DOCM, .doc refused); a DOCX stored
+ * before v1.22 is still downloaded as an attachment.
  * Upload, download (attachment / inline, safe headers), delete (→ Pending again), the lists and
  * counts, and every refusal: non-participants, admins uploading, before the start, cancelled,
  * fake files. Own users, designations, wing and days (90+). Files go to DECISION_UPLOAD_DIR
@@ -9,6 +10,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DateTime } from 'luxon';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -315,7 +317,7 @@ describe('v1.11: meeting decisions (e2e)', () => {
         .set('Accept-Language', 'en')
         .expect(400);
       expect((en.body as { message: string }).message).toBe(
-        'The file "fake.pdf" was not accepted: only PDF, DOCX, JPEG or PNG files can be uploaded.',
+        'Only PDF, JPG or PNG files are allowed.',
       );
     });
 
@@ -367,7 +369,7 @@ describe('v1.11: meeting decisions (e2e)', () => {
     });
   });
 
-  describe('v1.13: DOCX minutes', () => {
+  describe('v1.22: no new DOCX minutes; old DOCX files stay downloadable', () => {
     const DOCX_TYPE =
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     let id: string;
@@ -376,50 +378,53 @@ describe('v1.11: meeting decisions (e2e)', () => {
       id = await meeting(95, 'DOCX কার্যবিবরণী সভা');
     });
 
-    it('a DOCX is accepted and always downloaded as an attachment (even with ?inline=true)', async () => {
+    it('a DOCX, a DOCM and a legacy .doc are refused as the wrong type (400)', async () => {
+      for (const [name, bytes, type] of [
+        ['minutes.docx', docx(), DOCX_TYPE],
+        ['minutes.docm', docm(), DOCX_TYPE],
+        ['old.doc', legacyDoc(), 'application/msword'],
+      ] as const) {
+        const res = await upload('member', id, name, bytes, type).expect(400);
+        expect((res.body as { code: string }).code).toBe(
+          'DECISION_FILE_BAD_TYPE',
+        );
+      }
+      expect(
+        await ds.getRepository(MeetingDecisionFile).countBy({ meetingId: id }),
+      ).toBe(0);
+    });
+
+    it('a file over 5 MB is refused (413, the size message)', async () => {
+      const big = Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)]);
+      const res = await upload('member', id, 'big.pdf', big).expect(413);
+      expect((res.body as { message: string }).message).toBe(
+        'ফাইল সর্বোচ্চ ৫ MB হতে পারে।',
+      );
+    });
+
+    it('a DOCX stored before v1.22 is still downloaded as an attachment (even with ?inline=true)', async () => {
       const bytes = docx();
-      const res = await upload(
-        'member',
-        id,
-        'minutes.docx',
-        bytes,
-        DOCX_TYPE,
-      ).expect(201);
-      const file = (res.body as Detail).files[0];
-      expect(file).toMatchObject({
+      const storedName = await app
+        .get(DecisionStorageService)
+        .save(id, bytes, '.docx');
+      const row = await ds.getRepository(MeetingDecisionFile).save({
+        meetingId: id,
+        uploadedById: ids.member,
         originalName: 'minutes.docx',
+        storedName,
         mime: DOCX_TYPE,
         size: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
       });
       const dl = await binary(
         http()
-          .get(`${base(id)}/files/${file.id}?inline=true`)
+          .get(`${base(id)}/files/${row.id}?inline=true`)
           .set(as('chair')),
       ).expect(200);
       expect(dl.headers['content-type']).toBe(DOCX_TYPE);
       expect(dl.headers['content-disposition']).toMatch(/^attachment;/);
       expect(dl.headers['x-content-type-options']).toBe('nosniff');
       expect((dl.body as Buffer).equals(bytes)).toBe(true);
-    });
-
-    it('a macro-enabled Word file is refused (400, macro message)', async () => {
-      const res = await upload('member', id, 'minutes.docm', docm(), DOCX_TYPE)
-        .set('Accept-Language', 'en')
-        .expect(400);
-      expect((res.body as { code: string }).code).toBe('DECISION_FILE_MACRO');
-    });
-
-    it('a legacy .doc is refused as the wrong type (400)', async () => {
-      const res = await upload(
-        'member',
-        id,
-        'old.doc',
-        legacyDoc(),
-        'application/msword',
-      ).expect(400);
-      expect((res.body as { code: string }).code).toBe(
-        'DECISION_FILE_BAD_TYPE',
-      );
     });
   });
 

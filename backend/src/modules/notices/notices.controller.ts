@@ -64,19 +64,20 @@ export class NoticesController {
   @ApiOperation({
     summary: 'Upload or replace the meeting notice (organizer only)',
     description:
-      'One file per meeting: a new upload replaces the old one. PDF, DOCX (no macros), JPEG or PNG, ' +
-      'checked by the bytes (legacy .doc and everything else refused); max 10 MB; image metadata removed. ' +
+      'One file per meeting: a new upload replaces the old one. PDF, JPEG or PNG, ' +
+      'checked by the bytes (v1.22: DOCX, .doc and everything else refused); max 5 MB; image metadata removed. ' +
       'Only the organizer (not the chair, not admins); not for cancelled meetings. Audited ' +
       '(MEETING_NOTICE_UPLOADED / MEETING_NOTICE_REPLACED).',
   })
   @ApiCreatedResponse({ type: NoticeFileDto })
   @ApiBadRequestResponse({
-    description: 'No file, wrong type, macro-enabled Word file, unreadable',
+    description:
+      'No file, wrong type (anything but PDF, JPEG, PNG), unreadable',
   })
   @ApiForbiddenResponse({ description: 'Not the organizer' })
   @ApiNotFoundResponse({ description: 'Meeting not found' })
   @ApiConflictResponse({ description: 'Meeting cancelled' })
-  @ApiPayloadTooLargeResponse({ description: 'File larger than 10 MB' })
+  @ApiPayloadTooLargeResponse({ description: 'File larger than 5 MB' })
   upload(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIdPipe) id: string,
@@ -89,7 +90,7 @@ export class NoticesController {
   @Get()
   @ApiOperation({
     summary:
-      'Download or show the meeting notice (PDF / image inline, DOCX attachment)',
+      'Download or show the meeting notice (PDF / image inline, an old DOCX as attachment)',
     description:
       "The meeting's people and admins, also for cancelled meetings. v1.17: PDF and images are always sent inline " +
       '(for the in-app viewer), a DOCX is always an attachment; ?inline is accepted but no longer needed. ' +

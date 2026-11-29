@@ -218,11 +218,7 @@ export class DecisionsService {
       } catch (err) {
         if (err instanceof DecisionFileError) {
           throw new BadRequestException(
-            err.reason === 'type'
-              ? MSG.badType(shownName)
-              : err.reason === 'macro'
-                ? MSG.macro(shownName)
-                : MSG.unreadable(shownName),
+            err.reason === 'type' ? MSG.badType : MSG.unreadable(shownName),
           );
         }
         throw err;

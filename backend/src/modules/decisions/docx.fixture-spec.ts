@@ -1,6 +1,7 @@
 /**
  * Test fixtures (not a test suite, never built: the name ends in "spec.ts" but not ".spec.ts"):
- * tiny ZIP / DOCX / DOCM files built in memory, for the unit and e2e tests of v1.13.
+ * tiny ZIP / DOCX / DOCM files built in memory, for the unit and e2e tests (v1.13; since v1.22 every
+ * one of them must be REFUSED by the upload checks: only PDF, JPEG and PNG are accepted).
  */
 import { crc32, deflateRawSync } from 'node:zlib';
 
@@ -83,30 +84,6 @@ export function docx(): Buffer {
       deflate: true,
     },
     { name: 'word/document.xml', content: DOCUMENT, deflate: true },
-  ]);
-}
-
-const xmlEscape = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/** A valid DOCX with one paragraph per line (v1.21: a notice in the fixed format). */
-export function docxFromLines(lines: string[]): Buffer {
-  const body = lines
-    .map(
-      (l) =>
-        `<w:p><w:r><w:t xml:space="preserve">${xmlEscape(l)}</w:t></w:r></w:p>`,
-    )
-    .join('');
-  const document =
-    '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    `<w:body>${body}</w:body></w:document>`;
-  return buildZip([
-    {
-      name: '[Content_Types].xml',
-      content: contentTypes(DOCX_MAIN),
-      deflate: true,
-    },
-    { name: 'word/document.xml', content: document, deflate: true },
   ]);
 }
 

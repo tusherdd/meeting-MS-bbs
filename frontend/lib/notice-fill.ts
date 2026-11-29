@@ -4,11 +4,7 @@
  * the rules are unit-tested (tests/unit/notice-fill.test.ts).
  */
 import { isApiError } from "./api";
-import type {
-  NoticeExtractResult,
-  NoticeMatchedOfficer,
-  NoticeUnmatchedReason,
-} from "./types";
+import type { NoticeExtractResult, NoticeMatchedOfficer, NoticeUnmatchedReason } from "./types";
 
 /** A person as the participant chips need it (same shape as components/meetings/people.ts). */
 export interface FillPerson {
@@ -27,7 +23,14 @@ export type FillField = (typeof FILL_FIELDS)[number];
 export type ChairPlan =
   | { kind: "none" }
   | { kind: "sure"; person: FillPerson; text: string }
-  | { kind: "maybe"; text: string; candidates: FillPerson[] }
+  | {
+      kind: "maybe";
+      text: string;
+      /** v1.22: the parsed name / designation, for "অতিথি হিসেবে যোগ করুন". */
+      name: string | null;
+      designation: string | null;
+      candidates: FillPerson[];
+    }
   | {
       kind: "unmatched";
       text: string;
@@ -39,6 +42,9 @@ export type ChairPlan =
 export interface MaybeLine {
   line: number;
   text: string;
+  /** v1.22: the parsed name / designation, for "অতিথি হিসেবে যোগ করুন". */
+  name: string | null;
+  designation: string | null;
   candidates: FillPerson[];
 }
 
@@ -123,6 +129,8 @@ export function planFill(
     chair = {
       kind: "maybe",
       text: c.text,
+      name: c.name,
+      designation: c.designation,
       candidates: c.candidates.map((m) => officerToPerson(m.officer)),
     };
   } else if (c) {
@@ -148,6 +156,8 @@ export function planFill(
     maybe: maybe.map((m) => ({
       line: m.line,
       text: m.text,
+      name: m.name,
+      designation: m.designation,
       candidates: m.candidates.slice(0, 3).map((x) => officerToPerson(x.officer)),
     })),
     unmatched: unmatched.map((u) => ({
