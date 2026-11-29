@@ -4,37 +4,35 @@
  * (no disk access), unit-tested directly.
  *
  * - The type comes ONLY from the bytes ("magic bytes"); the client's file name and Content-Type
- *   are ignored. Allowed: PDF, DOCX (v1.13), JPEG, PNG. Legacy .doc (OLE) and everything else
- *   is refused.
+ *   are ignored. Allowed for new uploads (v1.22): PDF, JPEG, PNG. DOCX (accepted v1.13–v1.21),
+ *   legacy .doc and everything else is refused; DOCX files stored before v1.22 stay downloadable.
  * - PDF: must start with "%PDF-" and end with an "%%EOF" marker (in the last 2 KB).
- * - DOCX: a ZIP with [Content_Types].xml and word/document.xml, no macros (docx.ts).
  * - JPEG / PNG: sharp must decode the image as that same format (stops polyglots), then it is
  *   re-encoded without metadata (EXIF, GPS, comments are dropped; orientation is applied first).
  */
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { normalizeBangla } from '../../common/utils/bangla';
-import { checkDocx, looksLikeZip } from './docx';
 
-export type DecisionFileType = 'pdf' | 'docx' | 'jpeg' | 'png';
+/** The types a NEW upload may have (v1.22: no DOCX any more). */
+export type DecisionFileType = 'pdf' | 'jpeg' | 'png';
 
+/** Only for DOCX files stored before v1.22: still downloaded (never shown inline). */
 export const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 export const DECISION_MIME: Record<DecisionFileType, string> = {
   pdf: 'application/pdf',
-  docx: DOCX_MIME,
   jpeg: 'image/jpeg',
   png: 'image/png',
 };
 const EXTENSION: Record<DecisionFileType, string> = {
   pdf: '.pdf',
-  docx: '.docx',
   jpeg: '.jpg',
   png: '.png',
 };
 
-/** Only PDF and images may be shown inline; a DOCX is always downloaded (v1.13). */
+/** Only PDF and images may be shown inline; an old DOCX is always downloaded (v1.13). */
 export function mayOpenInline(mime: string): boolean {
   return (
     mime === 'application/pdf' || mime === 'image/jpeg' || mime === 'image/png'
@@ -60,13 +58,12 @@ export function detectDecisionType(buffer: Buffer): DecisionFileType | null {
     return 'jpeg';
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE))
     return 'png';
-  // Only a ZIP can be a DOCX; checkDocx decides whether it really is one.
-  if (looksLikeZip(buffer)) return 'docx';
+  // v1.22: a ZIP (DOCX, DOCM, …) and everything else is refused.
   return null;
 }
 
 export class DecisionFileError extends Error {
-  constructor(readonly reason: 'type' | 'unreadable' | 'macro') {
+  constructor(readonly reason: 'type' | 'unreadable') {
     super(reason);
   }
 }
@@ -94,12 +91,6 @@ export async function processDecisionFile(
   let content: Buffer;
   if (type === 'pdf') {
     if (!hasPdfEnd(input)) throw new DecisionFileError('unreadable');
-    content = input;
-  } else if (type === 'docx') {
-    const check = checkDocx(input);
-    if (check === 'macro') throw new DecisionFileError('macro');
-    if (check === 'notDocx') throw new DecisionFileError('type');
-    if (check === 'broken') throw new DecisionFileError('unreadable');
     content = input;
   } else {
     const options = {
@@ -213,8 +204,8 @@ export function contentDisposition(
 
 /**
  * v1.17 (SPEC.md §6.8, §6.9): the disposition follows the file type only — PDF and images are
- * always `inline` (the in-app viewer and a direct link can show them), a DOCX is always an
- * `attachment`. The old `?inline=true` parameter is still accepted but no longer needed.
+ * always `inline` (the in-app viewer and a direct link can show them), a DOCX (stored before
+ * v1.22) is always an `attachment`. The old `?inline=true` parameter is still accepted but no longer needed.
  */
 export function fileDisposition(
   name: string,

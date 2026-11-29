@@ -158,14 +158,14 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 | GET | `/decisions` | 👤 | Meetings by decision status | `page` (query), `limit` (query), `status` (query), `as` (query) | 200 |
 | GET | `/meetings/:id/decision` | 👤 | Decision of a meeting: status, files and what I may do | — | 200, 403, 404 |
 | POST | `/meetings/:id/decision/files` | 👤 | Upload decision files (organizer, chair, members; after the start) | `files`*, (multipart) | 201, 400, 403, 409, 413 |
-| GET | `/meetings/:id/decision/files/:fileId` | 👤 | Download or show one minutes file (PDF / image inline, DOCX attachment) | `inline` (query) | 200, 403, 404 |
+| GET | `/meetings/:id/decision/files/:fileId` | 👤 | Download or show one minutes file (PDF / image inline, an old DOCX as attachment) | `inline` (query) | 200, 403, 404 |
 | DELETE | `/meetings/:id/decision/files/:fileId` | 👤 | Delete a decision file (uploader, organizer or chair) | — | 204, 403, 404 |
 
 ## Meeting notice
 
 | Method | Path | Access | Purpose | Main request fields | Responses |
 |---|---|---|---|---|---|
-| GET | `/meetings/:id/notice` | 👤 | Download or show the meeting notice (PDF / image inline, DOCX attachment) | `inline` (query) | 200, 403, 404 |
+| GET | `/meetings/:id/notice` | 👤 | Download or show the meeting notice (PDF / image inline, an old DOCX as attachment) | `inline` (query) | 200, 403, 404 |
 | POST | `/meetings/:id/notice` | 👤 | Upload or replace the meeting notice (organizer only) | `file`*, (multipart) | 201, 400, 403, 404, 409, 413 |
 | DELETE | `/meetings/:id/notice` | 👤 | Remove the meeting notice (organizer only) | — | 204, 403, 404, 409 |
 | POST | `/meetings/notice-extract` | 👤 | Read a meeting notice and return the form fields (nothing is stored) | `file`*, (multipart) | 200, 400, 403, 413, 422, 429 |
@@ -176,12 +176,12 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 |---|---|---|---|---|---|
 | GET | `/meetings/:id/attachments` | 👤 | List the other attachments of a meeting | — | 200, 403, 404 |
 | POST | `/meetings/:id/attachments` | 👤 | Add an attachment (organizer only) | `name`*, `file`*, (multipart) | 201, 400, 403, 404, 409, 413 |
-| GET | `/meetings/:id/attachments/:attachmentId` | 👤 | Download or show one attachment (PDF / image inline, DOCX attachment) | — | 200, 403, 404 |
+| GET | `/meetings/:id/attachments/:attachmentId` | 👤 | Download or show one attachment (PDF / image inline, an old DOCX as attachment) | — | 200, 403, 404 |
 | DELETE | `/meetings/:id/attachments/:attachmentId` | 👤 | Remove an attachment (organizer only) | — | 204, 403, 404, 409 |
 
 ## Message codes
 
-241 codes from `backend/src/common/i18n/message-catalog.ts`. `{name}` = a value filled in at run time.
+238 codes from `backend/src/common/i18n/message-catalog.ts`. `{name}` = a value filled in at run time.
 
 | Code | English | Bangla |
 |---|---|---|
@@ -312,10 +312,9 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 | `DECISION_NOT_STARTED` | Minutes cannot be uploaded before the meeting starts. | সভা শুরু হওয়ার আগে কার্যবিবরণী Upload করা যাবে না। |
 | `DECISION_CANCELLED` | Minutes cannot be uploaded for a cancelled meeting. | বাতিল সভার কার্যবিবরণী Upload করা যাবে না। |
 | `DECISION_FILE_MISSING` | Select at least one file (field name: files). | অন্তত একটি ফাইল নির্বাচন করুন (ফিল্ডের নাম: files)। |
-| `DECISION_FILE_BAD_TYPE` | The file "{name}" was not accepted: only PDF, DOCX, JPEG or PNG files can be uploaded. | "{name}" ফাইলটি গ্রহণ করা যায়নি: শুধু PDF, DOCX, JPEG অথবা PNG ফাইল Upload করা যাবে। |
-| `DECISION_FILE_UNREADABLE` | The file "{name}" could not be read: it is damaged or not a real PDF, DOCX or image. | "{name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF, DOCX বা ছবি নয়। |
-| `DECISION_FILE_MACRO` | The file "{name}" was not accepted: Word files with macros cannot be uploaded. | "{name}" ফাইলটি গ্রহণ করা যায়নি: Macro-যুক্ত Word ফাইল Upload করা যাবে না। |
-| `DECISION_FILE_TOO_LARGE` | Each file can be at most 10 MB. | প্রতিটি ফাইল সর্বোচ্চ ১০ MB হতে পারে। |
+| `DECISION_FILE_BAD_TYPE` | Only PDF, JPG or PNG files are allowed. | শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে। |
+| `DECISION_FILE_UNREADABLE` | The file "{name}" could not be read: it is damaged or not a real PDF or image. | "{name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF বা ছবি নয়। |
+| `DECISION_FILE_TOO_LARGE` | The file can be at most 5 MB. | ফাইল সর্বোচ্চ ৫ MB হতে পারে। |
 | `DECISION_TOO_MANY_FILES` | A meeting can have at most 10 minutes files. | একটি সভায় সর্বোচ্চ ১০টি কার্যবিবরণী ফাইল রাখা যায়। |
 | `DECISION_FILE_NOT_FOUND` | The minutes file was not found. | কার্যবিবরণী ফাইলটি পাওয়া যায়নি। |
 | `DECISION_DELETE_FORBIDDEN` | Only the person who uploaded the file, the organizer or the president of the meeting can delete it. | শুধু ফাইলটি যিনি Upload করেছেন, সভার আয়োজক অথবা সভাপতি এটি মুছতে পারেন। |
@@ -323,7 +322,6 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 | `NOTICE_CHANGE_FORBIDDEN` | Only the organizer of the meeting can upload, replace or remove its notice. | শুধু সভার আয়োজক সভার নোটিশ Upload, পরিবর্তন বা মুছে ফেলতে পারেন। |
 | `NOTICE_CANCELLED` | The notice of a cancelled meeting cannot be uploaded, replaced or removed. | বাতিল সভার নোটিশ Upload, পরিবর্তন বা মুছে ফেলা যাবে না। |
 | `NOTICE_FILE_MISSING` | Select a file (field name: file). | একটি ফাইল নির্বাচন করুন (ফিল্ডের নাম: file)। |
-| `NOTICE_FILE_TOO_LARGE` | The meeting notice file can be at most 10 MB. | সভার নোটিশ ফাইল সর্বোচ্চ ১০ MB হতে পারে। |
 | `NOTICE_NOT_FOUND` | This meeting has no notice file. | এই সভার কোনো নোটিশ ফাইল নেই। |
 | `SETTINGS_METHOD_INVALID` | The notice reading method must be OCR or AI. | নোটিশ পড়ার পদ্ধতি OCR অথবা AI হতে হবে। |
 | `SETTINGS_AI_UNAVAILABLE` | The API key is not set. | API key সেট করা নেই। |
@@ -331,7 +329,6 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 | `ATTACHMENT_FORBIDDEN` | Only the officers of this meeting or an administrator can see its attachments. | শুধু সভার সংশ্লিষ্ট কর্মকর্তা অথবা প্রশাসক এই সভার সংযুক্তি দেখতে পারেন। |
 | `ATTACHMENT_CHANGE_FORBIDDEN` | Only the organizer of the meeting can add or remove attachments. | শুধু সভার আয়োজক সংযুক্তি যোগ করতে বা বাদ দিতে পারেন। |
 | `ATTACHMENT_CANCELLED` | Attachments of a cancelled meeting cannot be added or removed. | বাতিল সভায় সংযুক্তি যোগ করা বা বাদ দেওয়া যাবে না। |
-| `ATTACHMENT_FILE_TOO_LARGE` | Each attachment can be at most 10 MB. | প্রতিটি সংযুক্তি সর্বোচ্চ ১০ MB হতে পারে। |
 | `ATTACHMENT_TOO_MANY` | You can add up to 5 attachments. | সর্বোচ্চ ৫টি সংযুক্তি যোগ করা যায়। |
 | `ATTACHMENT_NOT_FOUND` | The attachment was not found. | সংযুক্তিটি পাওয়া যায়নি। |
 | `ATTACHMENT_NAME_REQUIRED` | Enter a file name. | ফাইলের নাম লিখুন। |

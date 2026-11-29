@@ -23,11 +23,10 @@ import { useFormat, useNames, useT } from "@/providers/locale-provider";
 import { DecisionBadge } from "./decision-badge";
 
 /** Client-side pre-check only (the server checks the bytes); by extension or browser type. */
-const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-// v1.13: DOCX too (the backend checks the bytes and refuses macros).
-const ACCEPT = `.pdf,.docx,.jpg,.jpeg,.png,application/pdf,${DOCX_TYPE},image/jpeg,image/png`;
-const ALLOWED_TYPES = ["application/pdf", DOCX_TYPE, "image/jpeg", "image/png"];
-const ALLOWED_EXTENSIONS = /\.(pdf|docx|jpe?g|png)$/i;
+// v1.22: PDF, JPG, PNG only — no new DOCX (old DOCX files stay downloadable; the backend checks the bytes).
+const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
+const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+const ALLOWED_EXTENSIONS = /\.(pdf|jpe?g|png)$/i;
 
 interface Progress {
   name: string;

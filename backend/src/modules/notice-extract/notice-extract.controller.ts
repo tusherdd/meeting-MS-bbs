@@ -54,8 +54,8 @@ export class NoticeExtractController {
     summary:
       'Read a meeting notice and return the form fields (nothing is stored)',
     description:
-      'For the create and edit forms. Same file rules as the notice upload (PDF, DOCX without macros, ' +
-      'JPEG, PNG; checked by the bytes; max 10 MB). The file is processed in memory and dropped; no ' +
+      'For the create and edit forms. Same file rules as the notice upload (PDF, JPEG, PNG; ' +
+      'checked by the bytes; max 5 MB; v1.22: no DOCX). The file is processed in memory and dropped; no ' +
       'meeting is created. PDF: the text layer, or OCR of page 1 (and 2) when it holds no real Bangla text ' +
       '(scans, Bijoy fonts); images: OCR (local tesseract.js, ben+eng). When the admin setting ' +
       'noticeExtractionMethod is AI (v1.21 part 2), ONLY the notice is sent to Anthropic (strict JSON); on any AI ' +
@@ -67,10 +67,11 @@ export class NoticeExtractController {
   })
   @ApiOkResponse({ type: NoticeExtractResponseDto })
   @ApiBadRequestResponse({
-    description: 'No file, wrong type, macro-enabled Word file, unreadable',
+    description:
+      'No file, wrong type (anything but PDF, JPEG, PNG), unreadable',
   })
   @ApiForbiddenResponse({ description: 'SUPER_ADMIN (system account)' })
-  @ApiPayloadTooLargeResponse({ description: 'File larger than 10 MB' })
+  @ApiPayloadTooLargeResponse({ description: 'File larger than 5 MB' })
   @ApiUnprocessableEntityResponse({
     description: 'The file could not be read (e.g. a broken PDF)',
   })

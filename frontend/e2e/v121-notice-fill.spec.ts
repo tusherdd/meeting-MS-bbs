@@ -236,3 +236,85 @@ test("asks before replacing, cancels, and shows the limit and failure messages",
     await org.context().close();
   }
 });
+
+/**
+ * v1.22 (SPEC.md §13.6): "অতিথি হিসেবে যোগ করুন" also on the "সম্ভাব্য মিল" lines — participants and
+ * the chair. It prefills the guest fields (name, designation), focuses Email and removes the line;
+ * for the chair it also ticks "এই অতিথি কর্মকর্তাকে সভাপতি করুন".
+ */
+test("v1.22: add a likely match as a guest (participant line and chair)", async ({ browser }) => {
+  const org = await pageAs(browser, "dd1");
+  const o = await ids(org);
+  await org.route(EXTRACT, (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        method: "OCR",
+        fields: {
+          title: "অতিথির সভা",
+          date: dhakaDate(62),
+          startTime: "10:00",
+          endTime: "10:45",
+          venue: null,
+          agenda: null,
+        },
+        chair: {
+          status: "maybe",
+          text: "জনাব বাইরের সভাপতি, যুগ্মসচিব",
+          name: "বাইরের সভাপতি",
+          designation: "যুগ্মসচিব",
+          match: null,
+          candidates: [cand(o.dg)],
+          reason: null,
+        },
+        participants: {
+          sure: [],
+          maybe: [
+            { ...line(1, "জনাব বাইরের সদস্য, উপসচিব", "বাইরের সদস্য"), candidates: [cand(o.so)] },
+          ],
+          unmatched: [],
+        },
+        warnings: [],
+      }),
+    }),
+  );
+
+  try {
+    await org.goto("/meetings/new");
+    await org.getByTestId("notice-field").getByLabel(bn.notice.label).setInputFiles(notice);
+    await org.getByRole("button", { name: bn.noticeFill.button }).click();
+
+    // Participant line: candidates, "অতিথি হিসেবে যোগ করুন" and "বাদ দিন" side by side.
+    const maybe = org.getByTestId("notice-fill-maybe");
+    const item = maybe.getByRole("listitem").filter({ hasText: "বাইরের সদস্য" });
+    await expect(item.getByRole("button", { name: new RegExp(nameOf("so")) })).toBeVisible();
+    await expect(item.getByRole("button", { name: bn.noticeFill.dismiss })).toBeVisible();
+    await item.getByRole("button", { name: bn.noticeFill.addAsGuest }).click();
+    await expect(org.locator("#guest-name")).toHaveValue("বাইরের সদস্য");
+    await expect(org.locator("#guest-designation")).toHaveValue("উপসচিব");
+    await expect(org.locator("#guest-email")).toHaveValue("");
+    await expect(org.locator("#guest-email")).toBeFocused();
+    await expect(maybe).toHaveCount(0); // the line is gone (its list too)
+    await expect(org.getByLabel(bn.noticeFill.guestAsChair)).toHaveCount(0);
+
+    // Chair: the same button prefills the guest fields AND ticks "make this guest the chair".
+    const chair = org.getByTestId("notice-fill-chair");
+    await chair.getByRole("button", { name: bn.noticeFill.addAsGuest }).click();
+    await expect(org.locator("#guest-name")).toHaveValue("বাইরের সভাপতি");
+    await expect(org.locator("#guest-designation")).toHaveValue("যুগ্মসচিব");
+    await expect(org.locator("#guest-email")).toBeFocused();
+    await expect(org.getByLabel(bn.noticeFill.guestAsChair)).toBeChecked();
+    await expect(chair).toHaveCount(0);
+
+    // Email typed → added as a guest and selected as the chair.
+    await org.locator("#guest-email").fill("bairer.sovapoti@example.com");
+    await org.locator("#guest-email").press("Enter"); // Enter adds the guest (SPEC.md §13.6)
+    await expect(org.getByRole("combobox", { name: bn.meetingForm.chair })).toHaveValue(
+      "guest:bairer.sovapoti@example.com",
+    );
+    await expect(org).toHaveURL(/\/meetings\/new/);
+  } finally {
+    await org.context().close();
+  }
+});

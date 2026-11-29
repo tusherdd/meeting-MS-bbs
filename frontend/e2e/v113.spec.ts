@@ -12,12 +12,16 @@ import {
 
 /**
  * v1.13 (SPEC.md §6.8, §13.6, §13.18): the uploaded meeting notice "সভার নোটিশ".
- * The organizer (dd1) creates a meeting with the form and attaches a DOCX notice; a member (so)
- * downloads it from the three-dot row menu ("সভার নোটিশ" appears only because a file exists).
- * A DOCX is always a download (never opened in the browser). One far-away day, so no other
- * test meeting is in the way.
+ * The organizer (dd1) creates a meeting with the form and attaches a PDF notice; a member (so)
+ * finds it in the three-dot row menu ("নোটিশ দেখুন" appears only because a file exists).
+ * v1.22: a DOCX (or a file over 5 MB) is refused in the form with the decided messages.
+ * One far-away day, so no other test meeting is in the way.
  */
-const DOCX_NAME = "sova-notice.docx";
+const PDF_NAME = "sova-notice.pdf";
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+  "latin1",
+);
 
 async function openRowMenu(page: Page, date: string, title: string) {
   await page.goto(`/reports?period=day&date=${date}`);
@@ -48,11 +52,25 @@ test("the organizer creates a meeting with a notice; a member downloads it from 
     await expect(field).toContainText(bn.notice.label);
     await expect(field).toContainText(bn.notice.hint);
     await expect(field).not.toContainText("ঐচ্ছিক");
-    await org.getByLabel(bn.notice.label).setInputFiles({
-      name: DOCX_NAME,
+    expect(bn.notice.hint).toBe("PDF, JPG বা PNG; সর্বোচ্চ ৫ MB");
+
+    // v1.22: a DOCX is refused in the browser ...
+    const input = org.getByLabel(bn.notice.label);
+    await input.setInputFiles({
+      name: "sova-notice.docx",
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       buffer: tinyDocx(),
     });
+    await expect(field).toContainText("শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।");
+    // ... and so is a file over 5 MB.
+    await input.setInputFiles({
+      name: "big.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)]),
+    });
+    await expect(field).toContainText("ফাইল সর্বোচ্চ ৫ MB হতে পারে।");
+
+    await input.setInputFiles({ name: PDF_NAME, mimeType: "application/pdf", buffer: PDF });
 
     await org.getByRole("button", { name: bn.meetingForm.create }).click();
     await expect(org).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/);
@@ -61,18 +79,16 @@ test("the organizer creates a meeting with a notice; a member downloads it from 
 
     // The edit page shows the current file with Replace and Remove.
     await org.goto(`/meetings/${id}/edit`);
-    await expect(org.getByTestId("notice-field")).toContainText(DOCX_NAME);
+    await expect(org.getByTestId("notice-field")).toContainText(PDF_NAME);
     await expect(org.getByRole("button", { name: bn.notice.replace })).toBeVisible();
     await expect(org.getByRole("button", { name: bn.notice.remove })).toBeVisible();
 
-    // The member: a DOCX notice is "নোটিশ ডাউনলোড" in the row menu (v1.17) → downloaded directly.
+    // The member: a PDF notice is "নোটিশ দেখুন" in the row menu (v1.17) → the file viewer panel.
     await openRowMenu(member, date, title);
     const items = (await member.getByRole("menuitem").allInnerTexts()).map((s) => s.trim());
-    expect(items).toEqual([bn.rowMenu.view, bn.rowMenu.downloadNotice]);
-    const download = member.waitForEvent("download");
-    await member.getByRole("menuitem", { name: bn.rowMenu.downloadNotice }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toBe(DOCX_NAME);
+    expect(items).toEqual([bn.rowMenu.view, bn.rowMenu.viewNotice]);
+    await member.getByRole("menuitem", { name: bn.rowMenu.viewNotice }).click();
+    await expect(member.getByRole("dialog")).toBeVisible();
   } finally {
     if (id) await cancelMeetingAs(org, id);
     await Promise.all([org, member].map((p) => p.context().close()));

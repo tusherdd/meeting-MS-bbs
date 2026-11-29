@@ -6,13 +6,13 @@ import { toBoolean } from '../../../common/dto/transforms';
 import { MeetingSummaryDto } from '../../meetings/dto/meeting-response.dto';
 import { DecisionStatus } from '../decision-rules';
 
-/** v1.11 (SPEC.md §6.9): `files` = up to 10 PDF / JPEG / PNG files, at most 10 MB each. */
+/** v1.11 (SPEC.md §6.9): `files` = up to 10 PDF / JPEG / PNG files, at most 5 MB each (v1.22). */
 export class DecisionUploadDto {
   @ApiProperty({
     type: 'array',
     items: { type: 'string', format: 'binary' },
     description:
-      'PDF, JPEG or PNG (checked by their bytes), max 10 MB each, max 10 per meeting. Image metadata (EXIF) is removed.',
+      'PDF, JPEG or PNG (checked by their bytes), max 5 MB each, max 10 per meeting. Image metadata (EXIF) is removed.',
   })
   files!: unknown[];
 }

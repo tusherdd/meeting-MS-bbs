@@ -154,7 +154,7 @@ describe('DecisionsService permissions', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('a fake PDF is rejected with its name in the message; nothing is stored', async () => {
+  it('a fake PDF is rejected with the v1.22 type message; nothing is stored', async () => {
     const { service, storage } = setup(meeting());
     const fake = {
       originalname: 'fake.pdf',
@@ -164,9 +164,7 @@ describe('DecisionsService permissions', () => {
     await expect(
       service.upload(actor('mem'), ID, [fake], null),
     ).rejects.toThrow(
-      new BadRequestException(
-        '"fake.pdf" ফাইলটি গ্রহণ করা যায়নি: শুধু PDF, DOCX, JPEG অথবা PNG ফাইল Upload করা যাবে।',
-      ),
+      new BadRequestException('শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।'),
     );
     expect(storage.save).not.toHaveBeenCalled();
   });

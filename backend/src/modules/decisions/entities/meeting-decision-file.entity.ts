@@ -43,7 +43,7 @@ export class MeetingDecisionFile extends BaseEntity {
   @Column({ type: 'varchar', length: 64 })
   storedName!: string;
 
-  /** Detected from the bytes: PDF, DOCX (v1.13; its type is 71 characters long), JPEG or PNG. */
+  /** Detected from the bytes: PDF, JPEG or PNG; DOCX (v1.13–v1.21, its type is 71 characters long) only in old rows. */
   @Column({ type: 'varchar', length: 100 })
   mime!: string;
 

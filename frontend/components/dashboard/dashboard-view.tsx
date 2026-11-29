@@ -1,10 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { ErrorAlert } from "@/components/ui/alert";
-import { LinkButton } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingBlock } from "@/components/ui/spinner";
@@ -17,7 +17,7 @@ import {
   type DashboardFilter,
 } from "@/lib/dashboard-filter";
 import { meetingsApi, queryKeys } from "@/lib/endpoints";
-import { monthRange, weekRange, type DateRange } from "@/lib/time";
+import { monthRange, weekRange, yearRange, type DateRange } from "@/lib/time";
 import type { MeetingSummary } from "@/lib/types";
 import { useFormat, useNames, useT } from "@/providers/locale-provider";
 import { useCurrentUser } from "@/providers/auth-provider";
@@ -25,37 +25,72 @@ import { ConflictWarning } from "./conflict-warning";
 import { MeetingList } from "./meeting-list";
 import { SummaryRow } from "./summary-row";
 
-type Tab = "today" | "week" | "month";
-const TABS: Tab[] = ["today", "week", "month"];
-/** Week / month lists: one page of up to 100 meetings (backend maximum). */
-const RANGE_LIMIT = 100;
+type Tab = "today" | "week" | "month" | "year";
+const TABS: Tab[] = ["today", "week", "month", "year"];
+type RangeTab = Exclude<Tab, "today">;
+/**
+ * Rows per page of a period list (backend maximum 100). v1.22: a year comes in smaller pages
+ * with "আরও দেখুন", so even a full year opens fast.
+ */
+const PAGE_SIZE: Record<RangeTab, number> = { week: 100, month: 100, year: 50 };
+
+function rangeOf(tab: Tab): DateRange | null {
+  if (tab === "week") return weekRange();
+  if (tab === "month") return monthRange();
+  if (tab === "year") return yearRange();
+  return null;
+}
 
 /**
- * Today: GET /meetings/today has no status parameter → filtered here. Week / month: the status
- * filter goes to the server (GET /meetings?status=…), so the 100-row page holds only matches.
+ * Today: GET /meetings/today has no status parameter → filtered here. Week / month / year: the
+ * status filter goes to the server (GET /meetings?status=…), page by page (v1.22: "আরও দেখুন").
  */
 function useTabMeetings(tab: Tab, range: DateRange | null, filter: DashboardFilter) {
   const status = statusOfFilter(filter);
+  const limit = tab === "today" ? PAGE_SIZE.week : PAGE_SIZE[tab];
   const today = useQuery({
     queryKey: queryKeys.meetingsToday,
     queryFn: meetingsApi.today,
     enabled: tab === "today",
     select: (list: MeetingSummary[]) => filterMeetings(list, filter),
   });
-  const ranged = useQuery({
-    queryKey: queryKeys.meetingsRange(range?.from ?? "", range?.to ?? "", status),
-    queryFn: async (): Promise<MeetingSummary[]> =>
-      (
-        await meetingsApi.list({
-          from: range!.from,
-          to: range!.to,
-          limit: RANGE_LIMIT,
-          ...(status ? { status } : {}),
-        })
-      ).items,
+  const ranged = useInfiniteQuery({
+    queryKey: [...queryKeys.meetingsRange(range?.from ?? "", range?.to ?? "", status), limit],
+    queryFn: ({ pageParam }) =>
+      meetingsApi.list({
+        from: range!.from,
+        to: range!.to,
+        page: pageParam,
+        limit,
+        ...(status ? { status } : {}),
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
     enabled: tab !== "today" && range !== null,
   });
-  return tab === "today" ? today : ranged;
+  const rangedItems = useMemo(() => ranged.data?.pages.flatMap((p) => p.items), [ranged.data]);
+
+  if (tab === "today")
+    return {
+      data: today.data,
+      isPending: today.isPending,
+      isError: today.isError,
+      error: today.error,
+      refetch: () => void today.refetch(),
+      hasMore: false,
+      loadingMore: false,
+      loadMore: () => undefined,
+    };
+  return {
+    data: rangedItems,
+    isPending: ranged.isPending,
+    isError: ranged.isError,
+    error: ranged.error,
+    refetch: () => void ranged.refetch(),
+    hasMore: ranged.hasNextPage,
+    loadingMore: ranged.isFetchingNextPage,
+    loadMore: () => void ranged.fetchNextPage(),
+  };
 }
 
 export function DashboardView() {
@@ -66,10 +101,7 @@ export function DashboardView() {
   const [tab, setTab] = useState<Tab>("today");
   // Kept when the period tab changes.
   const [filter, setFilter] = useState<DashboardFilter>(DEFAULT_DASHBOARD_FILTER);
-  const range = useMemo(
-    () => (tab === "week" ? weekRange() : tab === "month" ? monthRange() : null),
-    [tab],
-  );
+  const range = useMemo(() => rangeOf(tab), [tab]);
 
   const meetings = useTabMeetings(tab, range, filter);
   const conflicts = useQuery({
@@ -175,9 +207,9 @@ export function DashboardView() {
           </div>
           {meetings.isPending ? (
             <LoadingBlock />
-          ) : meetings.isError ? (
+          ) : meetings.isError || !meetings.data ? (
             <div className="p-4">
-              <ErrorAlert error={meetings.error} onRetry={() => void meetings.refetch()} />
+              <ErrorAlert error={meetings.error} onRetry={meetings.refetch} />
             </div>
           ) : meetings.data.length === 0 ? (
             <EmptyState
@@ -186,6 +218,7 @@ export function DashboardView() {
                   today: t.dashboard.emptyToday,
                   week: t.dashboard.emptyWeek,
                   month: t.dashboard.emptyMonth,
+                  year: t.dashboard.emptyYear,
                 }[tab]
               }
               action={
@@ -195,11 +228,26 @@ export function DashboardView() {
               }
             />
           ) : (
-            <MeetingList
-              meetings={meetings.data}
-              conflictIds={conflictIds}
-              showDate={tab !== "today"}
-            />
+            <>
+              <MeetingList
+                meetings={meetings.data}
+                conflictIds={conflictIds}
+                showDate={tab !== "today"}
+              />
+              {meetings.hasMore && (
+                <div className="border-t border-slate-100 px-4 py-3 sm:px-5">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    onClick={meetings.loadMore}
+                    loading={meetings.loadingMore}
+                  >
+                    {t.dashboard.loadMore}
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </Card>

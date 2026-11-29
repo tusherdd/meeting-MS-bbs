@@ -112,14 +112,14 @@ describe("v1.13 wording (SPEC.md §6.8, §6.9, §13.19)", () => {
     );
   });
 
-  it("the notice field: label and hint as decided, never marked optional", () => {
+  it("the notice field: label and hint as decided (v1.22: no DOCX, 5 MB), never marked optional", () => {
     expect([bn.notice.label, bn.notice.hint]).toEqual([
       "সভার নোটিশ",
-      "PDF, DOCX, JPG বা PNG; সর্বোচ্চ ১০ MB",
+      "PDF, JPG বা PNG; সর্বোচ্চ ৫ MB",
     ]);
     expect([en.notice.label, en.notice.hint]).toEqual([
       "Meeting notice",
-      "PDF, DOCX, JPG or PNG; max 10 MB",
+      "PDF, JPG or PNG; max 5 MB",
     ]);
     for (const text of strings({ bn: bn.notice, en: en.notice })) {
       expect(text).not.toMatch(/ঐচ্ছিক|optional/i);
@@ -165,5 +165,45 @@ describe("v1.13 wording (SPEC.md §6.8, §6.9, §13.19)", () => {
     const proyojon = String.fromCharCode(0x09aa, 0x09cd, 0x09b0, 0x09af, 0x09bc, 0x09cb, 0x099c, 0x09a8);
     expect(bn.decisions.notRequired).toBe(`এই সভার কার্যবিবরণী ${proyojon} নেই।`);
     expect(en.decisions.notRequired).toBe("Minutes are not required for this meeting.");
+  });
+
+  it("v1.22: meeting file uploads — only PDF, JPG or PNG, max 5 MB (notice, attachments, minutes)", () => {
+    expect([bn.notice.badType, en.notice.badType]).toEqual([
+      "শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।",
+      "Only PDF, JPG or PNG files are allowed.",
+    ]);
+    expect([bn.notice.tooLarge, en.notice.tooLarge]).toEqual([
+      "ফাইল সর্বোচ্চ ৫ MB হতে পারে।",
+      "The file can be at most 5 MB.",
+    ]);
+    expect([bn.attachments.hint, en.attachments.hint]).toEqual([
+      "PDF, JPG বা PNG; সর্বোচ্চ ৫ MB",
+      "PDF, JPG or PNG; max 5 MB",
+    ]);
+    expect(bn.decisions.badType("a.docx")).toContain(bn.notice.badType);
+    expect(en.decisions.badType("a.docx")).toContain(en.notice.badType);
+    expect(bn.decisions.tooLarge("a.pdf", "৫")).toContain("ফাইল সর্বোচ্চ ৫ MB হতে পারে।");
+    expect(en.decisions.tooLarge("a.pdf", "5")).toContain("The file can be at most 5 MB.");
+    for (const text of strings({
+      bn: [bn.notice, bn.attachments, bn.decisions.pickHint("৫", "১০")],
+      en: [en.notice, en.attachments, en.decisions.pickHint("5", "10")],
+    })) {
+      expect(text).not.toMatch(/DOCX|১০ MB|10 MB/);
+    }
+  });
+
+  it('v1.22: dashboard — "এই বছর" tab, "আরও দেখুন", no "মোট ঘণ্টা" card', () => {
+    expect(Object.values(bn.dashboard.tabs)).toEqual(["আজ", "এই সপ্তাহ", "এই মাস", "এই বছর"]);
+    expect(Object.values(en.dashboard.tabs)).toEqual([
+      "Today",
+      "This week",
+      "This month",
+      "This year",
+    ]);
+    expect([bn.dashboard.loadMore, en.dashboard.loadMore]).toEqual(["আরও দেখুন", "Show more"]);
+    expect(Object.keys(bn.dashboard.summary)).toEqual(["total", "organized", "attended"]);
+    expect(Object.keys(en.dashboard.summary)).toEqual(["total", "organized", "attended"]);
+    // The report pages keep their hours.
+    expect(bn.reports.cards.hours).toBe("মোট ঘণ্টা");
   });
 });

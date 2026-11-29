@@ -525,21 +525,18 @@ export const MESSAGE_CATALOG = {
     bn: 'অন্তত একটি ফাইল নির্বাচন করুন (ফিল্ডের নাম: files)।',
     en: 'Select at least one file (field name: files).',
   },
+  // v1.22: type and size of EVERY meeting file upload (minutes, notice, attachments, notice extraction).
   DECISION_FILE_BAD_TYPE: {
-    bn: '"{name}" ফাইলটি গ্রহণ করা যায়নি: শুধু PDF, DOCX, JPEG অথবা PNG ফাইল Upload করা যাবে।',
-    en: 'The file "{name}" was not accepted: only PDF, DOCX, JPEG or PNG files can be uploaded.',
+    bn: 'শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।',
+    en: 'Only PDF, JPG or PNG files are allowed.',
   },
   DECISION_FILE_UNREADABLE: {
-    bn: '"{name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF, DOCX বা ছবি নয়।',
-    en: 'The file "{name}" could not be read: it is damaged or not a real PDF, DOCX or image.',
-  },
-  DECISION_FILE_MACRO: {
-    bn: '"{name}" ফাইলটি গ্রহণ করা যায়নি: Macro-যুক্ত Word ফাইল Upload করা যাবে না।',
-    en: 'The file "{name}" was not accepted: Word files with macros cannot be uploaded.',
+    bn: '"{name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF বা ছবি নয়।',
+    en: 'The file "{name}" could not be read: it is damaged or not a real PDF or image.',
   },
   DECISION_FILE_TOO_LARGE: {
-    bn: 'প্রতিটি ফাইল সর্বোচ্চ ১০ MB হতে পারে।',
-    en: 'Each file can be at most 10 MB.',
+    bn: 'ফাইল সর্বোচ্চ ৫ MB হতে পারে।',
+    en: 'The file can be at most 5 MB.',
   },
   DECISION_TOO_MANY_FILES: {
     bn: 'একটি সভায় সর্বোচ্চ ১০টি কার্যবিবরণী ফাইল রাখা যায়।',
@@ -569,10 +566,6 @@ export const MESSAGE_CATALOG = {
     bn: 'একটি ফাইল নির্বাচন করুন (ফিল্ডের নাম: file)।',
     en: 'Select a file (field name: file).',
   },
-  NOTICE_FILE_TOO_LARGE: {
-    bn: 'সভার নোটিশ ফাইল সর্বোচ্চ ১০ MB হতে পারে।',
-    en: 'The meeting notice file can be at most 10 MB.',
-  },
   NOTICE_NOT_FOUND: {
     bn: 'এই সভার কোনো নোটিশ ফাইল নেই।',
     en: 'This meeting has no notice file.',
@@ -600,10 +593,6 @@ export const MESSAGE_CATALOG = {
   ATTACHMENT_CANCELLED: {
     bn: 'বাতিল সভায় সংযুক্তি যোগ করা বা বাদ দেওয়া যাবে না।',
     en: 'Attachments of a cancelled meeting cannot be added or removed.',
-  },
-  ATTACHMENT_FILE_TOO_LARGE: {
-    bn: 'প্রতিটি সংযুক্তি সর্বোচ্চ ১০ MB হতে পারে।',
-    en: 'Each attachment can be at most 10 MB.',
   },
   ATTACHMENT_TOO_MANY: {
     bn: 'সর্বোচ্চ ৫টি সংযুক্তি যোগ করা যায়।',

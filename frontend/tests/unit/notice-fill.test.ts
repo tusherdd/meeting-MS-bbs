@@ -197,6 +197,46 @@ describe("planFill", () => {
     expect(plan.stats).toMatchObject({ total: 2, sure: 0, maybe: 1, unmatched: 1 });
   });
 
+  it("v1.22: maybe lines and a maybe chair keep the parsed name / designation for the guest prefill", () => {
+    const plan = planFill(
+      response({
+        chair: {
+          status: "maybe",
+          text: "জনাব রহিম, যুগ্মসচিব",
+          name: "রহিম",
+          designation: "যুগ্মসচিব",
+          match: null,
+          candidates: [match(officer("p"))],
+          reason: null,
+        },
+        participants: {
+          sure: [],
+          maybe: [
+            {
+              ...line(3, "জনাব করিম, উপসচিব"),
+              name: "করিম",
+              designation: "উপসচিব",
+              candidates: [match(officer("a"))],
+            },
+          ],
+          unmatched: [],
+        },
+      }),
+      opts,
+    );
+    expect(plan.chair).toMatchObject({ kind: "maybe", name: "রহিম", designation: "যুগ্মসচিব" });
+    expect(plan.maybe[0]).toMatchObject({ line: 3, name: "করিম", designation: "উপসচিব" });
+    // The same prefill as for a "মেলেনি" line.
+    expect(guestPrefill(plan.maybe[0])).toEqual({ name: "করিম", designation: "উপসচিব" });
+    if (plan.chair.kind !== "maybe") throw new Error("expected a maybe chair");
+    expect(guestPrefill(plan.chair)).toEqual({ name: "রহিম", designation: "যুগ্মসচিব" });
+    // Without a parsed name the raw text becomes the name (the user corrects it).
+    expect(guestPrefill({ text: " জনাব কেউ ", name: null, designation: null })).toEqual({
+      name: "জনাব কেউ",
+      designation: "",
+    });
+  });
+
   it("empty = no field, no chair, no distribution line", () => {
     const plan = planFill(
       response({

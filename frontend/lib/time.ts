@@ -1,6 +1,7 @@
 /**
  * Asia/Dhaka date ranges, the same rules as the backend (common/utils/time):
- * day = 00:00–24:00, week = Sunday–Saturday, month = 1st–last day. Ranges are [from, to).
+ * day = 00:00–24:00, week = Sunday–Saturday, month = 1st–last day, year = 1 Jan–31 Dec (v1.22).
+ * Ranges are [from, to).
  */
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
@@ -45,6 +46,12 @@ export function weekRange(now = new Date()): DateRange {
 export function monthRange(now = new Date()): DateRange {
   const { first, next } = monthBounds(dhakaToday(now));
   return { from: dhakaMidnight(first), to: dhakaMidnight(next) };
+}
+
+/** v1.22: the Dhaka calendar year of `now`, 1 January 00:00 to the next 1 January 00:00. */
+export function yearRange(now = new Date()): DateRange {
+  const year = Number(dhakaToday(now).slice(0, 4));
+  return { from: dhakaMidnight(`${year}-01-01`), to: dhakaMidnight(`${year + 1}-01-01`) };
 }
 
 /** 0 = Sunday … 6 = Saturday for a "YYYY-MM-DD" calendar date. */

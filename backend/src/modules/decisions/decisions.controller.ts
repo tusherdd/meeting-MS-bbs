@@ -116,7 +116,7 @@ export class DecisionsController {
     summary:
       'Upload decision files (organizer, chair, members; after the start)',
     description:
-      'PDF, DOCX (no macros; v1.13), JPEG or PNG only, checked by their bytes; max 10 MB each, max 10 per meeting. Image ' +
+      'PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB each, max 10 per meeting. Image ' +
       'metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair ' +
       '(not the uploader) get a bell notification. Audited per file.',
   })
@@ -128,7 +128,7 @@ export class DecisionsController {
     description: 'Not the organizer / chair / a member (admins cannot upload)',
   })
   @ApiConflictResponse({ description: 'Meeting cancelled or not started yet' })
-  @ApiPayloadTooLargeResponse({ description: 'A file is larger than 10 MB' })
+  @ApiPayloadTooLargeResponse({ description: 'A file is larger than 5 MB' })
   upload(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIdPipe) id: string,
@@ -141,7 +141,7 @@ export class DecisionsController {
   @Get('meetings/:id/decision/files/:fileId')
   @ApiOperation({
     summary:
-      'Download or show one minutes file (PDF / image inline, DOCX attachment)',
+      'Download or show one minutes file (PDF / image inline, an old DOCX as attachment)',
     description:
       "The meeting's people and admins. Sent with nosniff, no-store and a safe Content-Disposition. v1.17: PDF and images always inline, a DOCX always an attachment; ?inline is accepted but no longer needed.",
   })

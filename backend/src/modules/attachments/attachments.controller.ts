@@ -87,21 +87,21 @@ export class AttachmentsController {
   @ApiOperation({
     summary: 'Add an attachment (organizer only)',
     description:
-      'Multipart fields `name` (label, required, max 150) and `file`. PDF, DOCX (no macros), JPEG or PNG, ' +
-      'checked by the bytes; max 10 MB; image metadata removed; at most 5 per meeting. Only the organizer ' +
+      'Multipart fields `name` (label, required, max 150) and `file`. PDF, JPEG or PNG (v1.22: no DOCX), ' +
+      'checked by the bytes; max 5 MB; image metadata removed; at most 5 per meeting. Only the organizer ' +
       '(not the chair, not admins); not for cancelled meetings. Audited (MEETING_ATTACHMENT_ADDED).',
   })
   @ApiCreatedResponse({ type: AttachmentDto })
   @ApiBadRequestResponse({
     description:
-      'No name or file, wrong type, macro-enabled Word file, unreadable',
+      'No name or file, wrong type (anything but PDF, JPEG, PNG), unreadable',
   })
   @ApiForbiddenResponse({ description: 'Not the organizer' })
   @ApiNotFoundResponse({ description: 'Meeting not found' })
   @ApiConflictResponse({
     description: 'Meeting cancelled, or already 5 attachments',
   })
-  @ApiPayloadTooLargeResponse({ description: 'File larger than 10 MB' })
+  @ApiPayloadTooLargeResponse({ description: 'File larger than 5 MB' })
   upload(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIdPipe) id: string,
@@ -115,7 +115,7 @@ export class AttachmentsController {
   @Get(':attachmentId')
   @ApiOperation({
     summary:
-      'Download or show one attachment (PDF / image inline, DOCX attachment)',
+      'Download or show one attachment (PDF / image inline, an old DOCX as attachment)',
     description:
       'Same viewers as the list. The type decides the disposition: PDF and images inline (file viewer ' +
       'panel), a DOCX always an attachment. Sent with nosniff, no-store and a safe Content-Disposition.',

@@ -188,6 +188,8 @@ const bnMessages = {
       today: "আজ",
       week: "এই সপ্তাহ",
       month: "এই মাস",
+      // v1.22: 1 Jan–31 Dec of the current year (Asia/Dhaka).
+      year: "এই বছর",
     },
     meetingsOf: "আমার সভা",
     /** v1.15: status filter under the period tabs (SPEC.md §13.20; exception in §13.12). */
@@ -200,12 +202,14 @@ const bnMessages = {
     emptyToday: "আজ আপনার কোনো সভা নেই।",
     emptyWeek: "এই সপ্তাহে আপনার কোনো সভা নেই।",
     emptyMonth: "এই মাসে আপনার কোনো সভা নেই।",
+    emptyYear: "এই বছরে আপনার কোনো সভা নেই।",
+    /** v1.22: the next page of a period list. */
+    loadMore: "আরও দেখুন",
     summaryTitle: "আজকের Summary",
     summary: {
       total: "মোট সভা",
       organized: "আয়োজিত",
       attended: "অংশগ্রহণ",
-      hours: "মোট ঘণ্টা",
     },
     conflictBoxTitle: "Pending কনকারেন্ট সভা",
     conflictBoxBody: (count: string) =>
@@ -417,14 +421,14 @@ const bnMessages = {
     uploadTitle: "কার্যবিবরণী Upload",
     pickLabel: "ফাইল নির্বাচন করুন",
     pickHint: (maxMb: string, maxFiles: string) =>
-      `শুধু PDF, DOCX, JPEG অথবা PNG; প্রতিটি সর্বোচ্চ ${maxMb} MB, একটি সভায় সর্বোচ্চ ${maxFiles}টি ফাইল। একসাথে একাধিক ফাইল নির্বাচন করা যায়।`,
+      `PDF, JPG বা PNG; সর্বোচ্চ ${maxMb} MB; একটি সভায় সর্বোচ্চ ${maxFiles}টি ফাইল। একসাথে একাধিক ফাইল নির্বাচন করা যায়।`,
     uploadButton: "Upload",
     uploading: "Upload হচ্ছে…",
     progress: (name: string, percent: string) => `${name}: ${percent}%`,
     uploaded: (count: string) => `${count}টি ফাইল Upload হয়েছে।`,
-    badType: (name: string) =>
-      `"${name}" ফাইলটি গ্রহণ করা যায়নি: শুধু PDF, DOCX, JPEG অথবা PNG ফাইল Upload করা যাবে।`,
-    tooLarge: (name: string, maxMb: string) => `"${name}" ফাইলটি ${maxMb} MB-এর বেশি।`,
+    // v1.22: the same texts as the notice / attachments, with the file name (several files at once).
+    badType: (name: string) => `"${name}": শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।`,
+    tooLarge: (name: string, maxMb: string) => `"${name}": ফাইল সর্বোচ্চ ${maxMb} MB হতে পারে।`,
     tooMany: (left: string) => `এই সভায় আর সর্বোচ্চ ${left}টি ফাইল Upload করা যাবে।`,
     limitReached: "এই সভায় সর্বোচ্চ সংখ্যক ফাইল Upload হয়ে গেছে।",
     filesTitle: "ফাইলসমূহ",
@@ -444,7 +448,8 @@ const bnMessages = {
   /** v1.13: the uploaded meeting notice "সভার নোটিশ" (SPEC.md §6.8). */
   notice: {
     label: "সভার নোটিশ",
-    hint: "PDF, DOCX, JPG বা PNG; সর্বোচ্চ ১০ MB",
+    // v1.22: no DOCX, 5 MB.
+    hint: "PDF, JPG বা PNG; সর্বোচ্চ ৫ MB",
     current: "বর্তমান ফাইল:",
     replace: "Replace",
     remove: "Remove",
@@ -455,8 +460,8 @@ const bnMessages = {
     removeTitle: "সভার নোটিশ মুছে ফেলবেন?",
     removeBody: (name: string) => `"${name}" ফাইলটি মুছে ফেলা হবে।`,
     keep: "না, রেখে দিন",
-    badType: "শুধু PDF, DOCX, JPG বা PNG ফাইল দেওয়া যাবে।",
-    tooLarge: "ফাইলটি ১০ MB-এর বেশি।",
+    badType: "শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।",
+    tooLarge: "ফাইল সর্বোচ্চ ৫ MB হতে পারে।",
     createFailed: (reason: string) =>
       `সভা তৈরি হয়েছে, কিন্তু সভার নোটিশ Upload করা যায়নি: ${reason} সভা সম্পাদনা পাতা থেকে আবার Upload করুন।`,
     opening: "খোলা হচ্ছে…",
@@ -518,7 +523,7 @@ const bnMessages = {
   /** v1.17: other attachments "অন্যান্য সংযুক্তি" (SPEC.md §6.11, §13.6). */
   attachments: {
     label: "অন্যান্য সংযুক্তি",
-    hint: "PDF, DOCX, JPG বা PNG; প্রতিটি সর্বোচ্চ ১০ MB",
+    hint: "PDF, JPG বা PNG; সর্বোচ্চ ৫ MB",
     nameLabel: "ফাইলের নাম",
     fileLabel: "ফাইল",
     add: "যোগ করুন",

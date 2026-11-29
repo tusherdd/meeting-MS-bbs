@@ -4,7 +4,8 @@
  */
 import { MeetingStatus } from '../meetings/enums/meeting-status.enum';
 
-export const MAX_NOTICE_FILE_MB = 10;
+/** v1.22: 5 MB (was 10 MB). */
+export const MAX_NOTICE_FILE_MB = 5;
 export const MAX_NOTICE_FILE_BYTES = MAX_NOTICE_FILE_MB * 1024 * 1024;
 
 export interface NoticeMeeting {

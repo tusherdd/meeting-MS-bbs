@@ -6,7 +6,7 @@ export class NoticeExtractUploadDto {
     type: 'string',
     format: 'binary',
     description:
-      'The notice: PDF, DOCX (no macros), JPEG or PNG, max 10 MB (same rules as the notice upload).',
+      'The notice: PDF, JPEG or PNG, max 5 MB (same rules as the notice upload; v1.22: no DOCX).',
   })
   file!: unknown;
 }

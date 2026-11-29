@@ -864,7 +864,7 @@ export interface paths {
         put?: never;
         /**
          * Upload decision files (organizer, chair, members; after the start)
-         * @description PDF, DOCX (no macros; v1.13), JPEG or PNG only, checked by their bytes; max 10 MB each, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.
+         * @description PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB each, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.
          */
         post: operations["DecisionsController_upload"];
         delete?: never;
@@ -881,7 +881,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Download or show one minutes file (PDF / image inline, DOCX attachment)
+         * Download or show one minutes file (PDF / image inline, an old DOCX as attachment)
          * @description The meeting's people and admins. Sent with nosniff, no-store and a safe Content-Disposition. v1.17: PDF and images always inline, a DOCX always an attachment; ?inline is accepted but no longer needed.
          */
         get: operations["DecisionsController_download"];
@@ -905,14 +905,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Download or show the meeting notice (PDF / image inline, DOCX attachment)
+         * Download or show the meeting notice (PDF / image inline, an old DOCX as attachment)
          * @description The meeting's people and admins, also for cancelled meetings. v1.17: PDF and images are always sent inline (for the in-app viewer), a DOCX is always an attachment; ?inline is accepted but no longer needed. Sent with nosniff, no-store and a safe Content-Disposition.
          */
         get: operations["NoticesController_download"];
         put?: never;
         /**
          * Upload or replace the meeting notice (organizer only)
-         * @description One file per meeting: a new upload replaces the old one. PDF, DOCX (no macros), JPEG or PNG, checked by the bytes (legacy .doc and everything else refused); max 10 MB; image metadata removed. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_NOTICE_UPLOADED / MEETING_NOTICE_REPLACED).
+         * @description One file per meeting: a new upload replaces the old one. PDF, JPEG or PNG, checked by the bytes (v1.22: DOCX, .doc and everything else refused); max 5 MB; image metadata removed. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_NOTICE_UPLOADED / MEETING_NOTICE_REPLACED).
          */
         post: operations["NoticesController_upload"];
         /**
@@ -936,7 +936,7 @@ export interface paths {
         put?: never;
         /**
          * Read a meeting notice and return the form fields (nothing is stored)
-         * @description For the create and edit forms. Same file rules as the notice upload (PDF, DOCX without macros, JPEG, PNG; checked by the bytes; max 10 MB). The file is processed in memory and dropped; no meeting is created. PDF: the text layer, or OCR of page 1 (and 2) when it holds no real Bangla text (scans, Bijoy fonts); images: OCR (local tesseract.js, ben+eng). When the admin setting noticeExtractionMethod is AI (v1.21 part 2), ONLY the notice is sent to Anthropic (strict JSON); on any AI error the local OCR is used and warnings contain AI_FALLBACK; `method` says which one read it. The same file is not sent twice within an hour (cache by sha256). Officers are matched on the server (active officers only, never SUPER_ADMIN; the officer list is never sent anywhere). Fields not found are null. Every officer and admin, not SUPER_ADMIN. 20 per user per day. Audited (NOTICE_EXTRACTED: method, success, duration, AI latency and token counts).
+         * @description For the create and edit forms. Same file rules as the notice upload (PDF, JPEG, PNG; checked by the bytes; max 5 MB; v1.22: no DOCX). The file is processed in memory and dropped; no meeting is created. PDF: the text layer, or OCR of page 1 (and 2) when it holds no real Bangla text (scans, Bijoy fonts); images: OCR (local tesseract.js, ben+eng). When the admin setting noticeExtractionMethod is AI (v1.21 part 2), ONLY the notice is sent to Anthropic (strict JSON); on any AI error the local OCR is used and warnings contain AI_FALLBACK; `method` says which one read it. The same file is not sent twice within an hour (cache by sha256). Officers are matched on the server (active officers only, never SUPER_ADMIN; the officer list is never sent anywhere). Fields not found are null. Every officer and admin, not SUPER_ADMIN. 20 per user per day. Audited (NOTICE_EXTRACTED: method, success, duration, AI latency and token counts).
          */
         post: operations["NoticeExtractController_extract"];
         delete?: never;
@@ -984,7 +984,7 @@ export interface paths {
         put?: never;
         /**
          * Add an attachment (organizer only)
-         * @description Multipart fields `name` (label, required, max 150) and `file`. PDF, DOCX (no macros), JPEG or PNG, checked by the bytes; max 10 MB; image metadata removed; at most 5 per meeting. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_ATTACHMENT_ADDED).
+         * @description Multipart fields `name` (label, required, max 150) and `file`. PDF, JPEG or PNG (v1.22: no DOCX), checked by the bytes; max 5 MB; image metadata removed; at most 5 per meeting. Only the organizer (not the chair, not admins); not for cancelled meetings. Audited (MEETING_ATTACHMENT_ADDED).
          */
         post: operations["AttachmentsController_upload"];
         delete?: never;
@@ -1001,7 +1001,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Download or show one attachment (PDF / image inline, DOCX attachment)
+         * Download or show one attachment (PDF / image inline, an old DOCX as attachment)
          * @description Same viewers as the list. The type decides the disposition: PDF and images inline (file viewer panel), a DOCX always an attachment. Sent with nosniff, no-store and a safe Content-Disposition.
          */
         get: operations["AttachmentsController_download"];
@@ -2341,7 +2341,7 @@ export interface components {
              */
             originalName: string;
             /**
-             * @description Detected from the bytes: application/pdf, the DOCX type, image/jpeg or image/png
+             * @description Detected from the bytes: application/pdf, image/jpeg or image/png (the DOCX type only for files stored before v1.22)
              * @example application/pdf
              */
             mime: string;
@@ -2620,20 +2620,20 @@ export interface components {
             files: components["schemas"]["DecisionFileDto"][];
         };
         DecisionUploadDto: {
-            /** @description PDF, JPEG or PNG (checked by their bytes), max 10 MB each, max 10 per meeting. Image metadata (EXIF) is removed. */
+            /** @description PDF, JPEG or PNG (checked by their bytes), max 5 MB each, max 10 per meeting. Image metadata (EXIF) is removed. */
             files: string[];
         };
         NoticeUploadDto: {
             /**
              * Format: binary
-             * @description One PDF, DOCX (no macros), JPEG or PNG file, max 10 MB
+             * @description One PDF, JPEG or PNG file, max 5 MB (v1.22: no DOCX)
              */
             file: string;
         };
         NoticeExtractUploadDto: {
             /**
              * Format: binary
-             * @description The notice: PDF, DOCX (no macros), JPEG or PNG, max 10 MB (same rules as the notice upload).
+             * @description The notice: PDF, JPEG or PNG, max 5 MB (same rules as the notice upload; v1.22: no DOCX).
              */
             file: string;
         };
@@ -2805,7 +2805,7 @@ export interface components {
              */
             originalName: string;
             /**
-             * @description Detected from the bytes: application/pdf, the DOCX type, image/jpeg or image/png
+             * @description Detected from the bytes: application/pdf, image/jpeg or image/png (the DOCX type only for files stored before v1.22)
              * @example application/pdf
              */
             mime: string;
@@ -2839,7 +2839,7 @@ export interface components {
             name: string;
             /**
              * Format: binary
-             * @description One PDF, DOCX (no macros), JPEG or PNG file, max 10 MB
+             * @description One PDF, JPEG or PNG file, max 5 MB (v1.22: no DOCX)
              */
             file: string;
         };
@@ -5418,7 +5418,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A file is larger than 10 MB */
+            /** @description A file is larger than 5 MB */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5582,7 +5582,7 @@ export interface operations {
                     "application/json": components["schemas"]["NoticeFileDto"];
                 };
             };
-            /** @description No file, wrong type, macro-enabled Word file, unreadable */
+            /** @description No file, wrong type (anything but PDF, JPEG, PNG), unreadable */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5610,7 +5610,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description File larger than 10 MB */
+            /** @description File larger than 5 MB */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5687,7 +5687,7 @@ export interface operations {
                     "application/json": components["schemas"]["NoticeExtractResponseDto"];
                 };
             };
-            /** @description No file, wrong type, macro-enabled Word file, unreadable */
+            /** @description No file, wrong type (anything but PDF, JPEG, PNG), unreadable */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5701,7 +5701,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description File larger than 10 MB */
+            /** @description File larger than 5 MB */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5857,7 +5857,7 @@ export interface operations {
                     "application/json": components["schemas"]["AttachmentDto"];
                 };
             };
-            /** @description No name or file, wrong type, macro-enabled Word file, unreadable */
+            /** @description No name or file, wrong type (anything but PDF, JPEG, PNG), unreadable */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5885,7 +5885,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description File larger than 10 MB */
+            /** @description File larger than 5 MB */
             413: {
                 headers: {
                     [name: string]: unknown;

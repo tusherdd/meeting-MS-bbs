@@ -10,14 +10,14 @@ export const DECISION_MESSAGES = {
   notStarted: 'সভা শুরু হওয়ার আগে কার্যবিবরণী Upload করা যাবে না।',
   cancelled: 'বাতিল সভার কার্যবিবরণী Upload করা যাবে না।',
   fileMissing: 'অন্তত একটি ফাইল নির্বাচন করুন (ফিল্ডের নাম: files)।',
-  badType: (name: string) =>
-    `"${name}" ফাইলটি গ্রহণ করা যায়নি: শুধু PDF, DOCX, JPEG অথবা PNG ফাইল Upload করা যাবে।`,
+  /**
+   * v1.22: the type and size messages of EVERY meeting file upload (minutes, notice, other
+   * attachments, notice extraction): only PDF, JPG or PNG, at most 5 MB.
+   */
+  badType: 'শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।',
   unreadable: (name: string) =>
-    `"${name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF, DOCX বা ছবি নয়।`,
-  /** v1.13: Word files with macros (DOCM or a DOCX with a VBA project). */
-  macro: (name: string) =>
-    `"${name}" ফাইলটি গ্রহণ করা যায়নি: Macro-যুক্ত Word ফাইল Upload করা যাবে না।`,
-  tooLarge: 'প্রতিটি ফাইল সর্বোচ্চ ১০ MB হতে পারে।',
+    `"${name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF বা ছবি নয়।`,
+  tooLarge: 'ফাইল সর্বোচ্চ ৫ MB হতে পারে।',
   tooMany: 'একটি সভায় সর্বোচ্চ ১০টি কার্যবিবরণী ফাইল রাখা যায়।',
   fileNotFound: 'কার্যবিবরণী ফাইলটি পাওয়া যায়নি।',
   deleteForbidden:

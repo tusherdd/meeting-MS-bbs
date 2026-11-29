@@ -191,6 +191,8 @@ export const en: Messages = {
       today: "Today",
       week: "This week",
       month: "This month",
+      // v1.22: 1 Jan–31 Dec of the current year (Asia/Dhaka).
+      year: "This year",
     },
     meetingsOf: "My meetings",
     /** v1.15: status filter under the period tabs (SPEC.md §13.20; exception in §13.12). */
@@ -203,12 +205,14 @@ export const en: Messages = {
     emptyToday: "You have no meetings today.",
     emptyWeek: "You have no meetings this week.",
     emptyMonth: "You have no meetings this month.",
+    emptyYear: "You have no meetings this year.",
+    /** v1.22: the next page of a period list. */
+    loadMore: "Show more",
     summaryTitle: "Today's summary",
     summary: {
       total: "Total meetings",
       organized: "Organized",
       attended: "Attended",
-      hours: "Total hours",
     },
     conflictBoxTitle: "Pending concurrent meetings",
     conflictBoxBody: (count: string) =>
@@ -420,14 +424,14 @@ export const en: Messages = {
     uploadTitle: "Upload minutes",
     pickLabel: "Choose files",
     pickHint: (maxMb: string, maxFiles: string) =>
-      `PDF, DOCX, JPEG or PNG only; at most ${maxMb} MB each and ${maxFiles} files per meeting. You can choose several files at once.`,
+      `PDF, JPG or PNG; max ${maxMb} MB; at most ${maxFiles} files per meeting. You can choose several files at once.`,
     uploadButton: "Upload",
     uploading: "Uploading…",
     progress: (name: string, percent: string) => `${name}: ${percent}%`,
     uploaded: (count: string) => `${count} file(s) uploaded.`,
-    badType: (name: string) =>
-      `The file "${name}" was not accepted: only PDF, DOCX, JPEG or PNG files can be uploaded.`,
-    tooLarge: (name: string, maxMb: string) => `The file "${name}" is larger than ${maxMb} MB.`,
+    // v1.22: the same texts as the notice / attachments, with the file name (several files at once).
+    badType: (name: string) => `"${name}": Only PDF, JPG or PNG files are allowed.`,
+    tooLarge: (name: string, maxMb: string) => `"${name}": The file can be at most ${maxMb} MB.`,
     tooMany: (left: string) => `At most ${left} more file(s) can be uploaded to this meeting.`,
     limitReached: "This meeting already has the maximum number of files.",
     filesTitle: "Files",
@@ -447,7 +451,8 @@ export const en: Messages = {
   /** v1.13: the uploaded meeting notice (SPEC.md §6.8). */
   notice: {
     label: "Meeting notice",
-    hint: "PDF, DOCX, JPG or PNG; max 10 MB",
+    // v1.22: no DOCX, 5 MB.
+    hint: "PDF, JPG or PNG; max 5 MB",
     current: "Current file:",
     replace: "Replace",
     remove: "Remove",
@@ -458,8 +463,8 @@ export const en: Messages = {
     removeTitle: "Remove the meeting notice?",
     removeBody: (name: string) => `The file "${name}" will be removed.`,
     keep: "No, keep it",
-    badType: "Only PDF, DOCX, JPG or PNG files are allowed.",
-    tooLarge: "The file is larger than 10 MB.",
+    badType: "Only PDF, JPG or PNG files are allowed.",
+    tooLarge: "The file can be at most 5 MB.",
     createFailed: (reason: string) =>
       `The meeting was created, but the meeting notice could not be uploaded: ${reason} Upload it again from the edit page.`,
     opening: "Opening…",
@@ -522,7 +527,7 @@ export const en: Messages = {
   /** v1.17: other attachments (SPEC.md §6.11, §13.6). */
   attachments: {
     label: "Other attachments",
-    hint: "PDF, DOCX, JPG or PNG; at most 10 MB each",
+    hint: "PDF, JPG or PNG; max 5 MB",
     nameLabel: "File name",
     fileLabel: "File",
     add: "Add",

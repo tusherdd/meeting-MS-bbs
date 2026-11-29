@@ -15,12 +15,16 @@ describe("other attachments: when Add is enabled", () => {
     expect(canAddAttachment("   ", file("a.pdf"), 0)).toBe(false);
     expect(canAddAttachment("বাজেট", null, 0)).toBe(false);
     expect(canAddAttachment("বাজেট", file("a.pdf"), 0)).toBe(true);
-    expect(canAddAttachment("বাজেট", file("a.docx"), 0)).toBe(true);
+    expect(canAddAttachment("বাজেট", file("a.png"), 0)).toBe(true);
+    // v1.22: no DOCX any more.
+    expect(canAddAttachment("বাজেট", file("a.docx"), 0)).toBe(false);
   });
 
-  it("refuses other types, files over 10 MB and names over 150 characters", () => {
+  it("v1.22: refuses DOCX and other types, files over 5 MB and names over 150 characters", () => {
     expect(attachmentProblem("x", file("a.doc"))).toBe("type");
-    expect(attachmentProblem("x", file("a.pdf", 10 * 1024 * 1024 + 1))).toBe("size");
+    expect(attachmentProblem("x", file("a.docx"))).toBe("type");
+    expect(attachmentProblem("x", file("a.pdf", 5 * 1024 * 1024 + 1))).toBe("size");
+    expect(attachmentProblem("x", file("a.jpg", 5 * 1024 * 1024))).toBeNull();
     expect(attachmentProblem("ক".repeat(151), null)).toBe("nameTooLong");
     expect(attachmentProblem("ক".repeat(150), file("a.png"))).toBeNull();
     expect(canAddAttachment("ক".repeat(151), file("a.pdf"), 0)).toBe(false);

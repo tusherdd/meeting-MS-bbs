@@ -133,10 +133,8 @@ export class NoticesService {
       if (err instanceof DecisionFileError) {
         throw new BadRequestException(
           err.reason === 'type'
-            ? DECISION_MESSAGES.badType(shownName)
-            : err.reason === 'macro'
-              ? DECISION_MESSAGES.macro(shownName)
-              : DECISION_MESSAGES.unreadable(shownName),
+            ? DECISION_MESSAGES.badType
+            : DECISION_MESSAGES.unreadable(shownName),
         );
       }
       throw err;

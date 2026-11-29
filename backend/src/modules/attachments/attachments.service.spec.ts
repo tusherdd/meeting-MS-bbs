@@ -149,25 +149,19 @@ describe('AttachmentsService (SPEC.md §6.11, v1.17)', () => {
     });
   });
 
-  it('the organizer adds a DOCX: stored in the attachments area with the label, audited as ADDED', async () => {
+  it('the organizer adds a PDF: stored in the attachments area with the label, audited as ADDED', async () => {
     const { service, storage, audit } = setup();
-    const bytes = docx();
     const dto = await service.upload(
       actor('org'),
       ID,
       'বাজেট প্রস্তাব',
-      { originalname: 'budget.docx', size: bytes.length, buffer: bytes },
+      pdf,
       null,
     );
-    expect(storage.save).toHaveBeenCalledWith(
-      ID,
-      bytes,
-      '.docx',
-      'attachments',
-    );
+    expect(storage.save).toHaveBeenCalledWith(ID, PDF, '.pdf', 'attachments');
     expect(dto).toMatchObject({
       name: 'বাজেট প্রস্তাব',
-      originalName: 'budget.docx',
+      originalName: 'বাজেট.pdf',
     });
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -178,18 +172,34 @@ describe('AttachmentsService (SPEC.md §6.11, v1.17)', () => {
     );
   });
 
-  it('a macro-enabled Word file is refused (400), nothing stored', async () => {
+  it('v1.22: a DOCX or DOCM is refused (400, the type message), nothing stored', async () => {
     const { service, storage } = setup();
-    const bytes = docm();
+    for (const bytes of [docx(), docm()]) {
+      await expect(
+        service.upload(
+          actor('org'),
+          ID,
+          'নাম',
+          { originalname: 'm.docx', size: bytes.length, buffer: bytes },
+          null,
+        ),
+      ).rejects.toThrow(DECISION_MESSAGES.badType);
+    }
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+
+  it('v1.22: a file over 5 MB is refused (413), nothing stored', async () => {
+    const { service, storage } = setup();
+    const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     await expect(
       service.upload(
         actor('org'),
         ID,
         'নাম',
-        { originalname: 'm.docx', size: bytes.length, buffer: bytes },
+        { originalname: 'big.pdf', size: big.length, buffer: big },
         null,
       ),
-    ).rejects.toThrow(DECISION_MESSAGES.macro('m.docx'));
+    ).rejects.toThrow(MSG.tooLarge);
     expect(storage.save).not.toHaveBeenCalled();
   });
 

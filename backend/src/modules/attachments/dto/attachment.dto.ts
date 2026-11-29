@@ -32,7 +32,7 @@ export class AttachmentDto {
   @ApiProperty({
     example: 'application/pdf',
     description:
-      'Detected from the bytes: application/pdf, the DOCX type, image/jpeg or image/png',
+      'Detected from the bytes: application/pdf, image/jpeg or image/png (the DOCX type only for files stored before v1.22)',
   })
   mime!: string;
 
@@ -90,7 +90,7 @@ export class AttachmentUploadDto extends AttachmentUploadFieldsDto {
   @ApiProperty({
     type: 'string',
     format: 'binary',
-    description: 'One PDF, DOCX (no macros), JPEG or PNG file, max 10 MB',
+    description: 'One PDF, JPEG or PNG file, max 5 MB (v1.22: no DOCX)',
   })
   file?: unknown;
 }

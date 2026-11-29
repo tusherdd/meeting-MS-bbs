@@ -19,7 +19,7 @@ import { MeetingDecisionFile } from './entities/meeting-decision-file.entity';
     MeetingsModule,
     DecisionStorageModule,
     OfficeScopeModule,
-    // In memory first: nothing unchecked touches the disk (max 10 files × 10 MB per request).
+    // In memory first: nothing unchecked touches the disk (max 10 files × 5 MB per request).
     MulterModule.register({
       storage: memoryStorage(),
       limits: {

@@ -2,13 +2,14 @@
  * Release v1.17 part 2 e2e on the TEST database: the other attachments "অন্যান্য সংযুক্তি"
  * (SPEC.md §6.11): only the organizer adds and removes (chair, member and admin 403); the meeting's
  * people and admins list and download (others 403), also after a cancel; label required (max 150);
- * at most 5; PDF inline, DOCX attachment; audited; private storage in
+ * at most 5; PDF inline, an old DOCX (v1.22: no new DOCX, max 5 MB) as attachment; audited; private storage in
  * DECISION_UPLOAD_DIR/attachments/<meetingId>/.
  * Own users, designations and days (170+), so it never touches the other e2e files.
  */
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DateTime } from 'luxon';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -194,11 +195,28 @@ describe('v1.17: other attachments of a meeting (e2e)', () => {
       await add('org', id, 'ক'.repeat(151), 'a.pdf', PDF).expect(400);
     });
 
-    it('a fake PDF and a macro-enabled Word file are refused (400)', async () => {
+    it('v1.22: a fake PDF, a DOCX and a DOCM are refused (400); over 5 MB → 413', async () => {
       await add('org', id, 'নাম', 'x.pdf', Buffer.from('not a pdf')).expect(
         400,
       );
-      await add('org', id, 'নাম', 'm.docx', docm(), DOCX_TYPE).expect(400);
+      for (const bytes of [docx(), docm()]) {
+        const res = await add(
+          'org',
+          id,
+          'নাম',
+          'm.docx',
+          bytes,
+          DOCX_TYPE,
+        ).expect(400);
+        expect((res.body as { message: string }).message).toBe(
+          'শুধু PDF, JPG বা PNG ফাইল দেওয়া যাবে।',
+        );
+      }
+      const big = Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)]);
+      const res = await add('org', id, 'নাম', 'big.pdf', big).expect(413);
+      expect((res.body as { message: string }).message).toBe(
+        'ফাইল সর্বোচ্চ ৫ MB হতে পারে।',
+      );
     });
 
     it('the organizer adds a PDF (trimmed label): 201, stored privately, audited', async () => {
@@ -228,7 +246,7 @@ describe('v1.17: other attachments of a meeting (e2e)', () => {
       expect(entry.actorId).toBe(ids.org);
     });
 
-    it('PDF inline, DOCX attachment, nosniff; stranger 403', async () => {
+    it('PDF inline, an old DOCX as attachment, nosniff; stranger 403', async () => {
       const pdfRes = await binary(
         http()
           .get(`${base(id)}/${pdfId}`)
@@ -238,15 +256,23 @@ describe('v1.17: other attachments of a meeting (e2e)', () => {
       expect(pdfRes.headers['x-content-type-options']).toBe('nosniff');
       expect(pdfRes.body).toEqual(PDF);
 
-      const docRes = await add(
-        'org',
-        id,
-        'চিঠি',
-        'letter.docx',
-        docx(),
-        DOCX_TYPE,
-      ).expect(201);
-      const docId = (docRes.body as Item).id;
+      // v1.22: a DOCX can no longer be added; one stored before v1.22 is still downloadable.
+      const bytes = docx();
+      const storedName = await app
+        .get(DecisionStorageService)
+        .save(id, bytes, '.docx', 'attachments');
+      const docId = (
+        await ds.getRepository(MeetingAttachment).save({
+          meetingId: id,
+          name: 'চিঠি',
+          originalName: 'letter.docx',
+          storedName,
+          mime: DOCX_TYPE,
+          size: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          uploadedById: ids.org,
+        })
+      ).id;
       const dl = await binary(
         http()
           .get(`${base(id)}/${docId}`)
