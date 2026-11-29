@@ -19,7 +19,7 @@ import { MEETING_MESSAGES as MSG } from './meetings.messages';
 import { MeetingsService } from './meetings.service';
 
 /** At most this many resolved conflicts in GET /conflicts/mine?status=RESOLVED. */
-export const MINE_RESOLVED_LIMIT = 100;
+const MINE_RESOLVED_LIMIT = 100;
 
 /** Conflict lists (SPEC.md §8 "Conflicts"). */
 @Injectable()

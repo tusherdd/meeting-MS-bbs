@@ -8,10 +8,3 @@ export enum OfficeReportScope {
   WING = 'WING',
   OFFICE = 'OFFICE',
 }
-
-/** Ordered from least to most. */
-export const OFFICE_REPORT_SCOPES = [
-  OfficeReportScope.NONE,
-  OfficeReportScope.WING,
-  OfficeReportScope.OFFICE,
-] as const;

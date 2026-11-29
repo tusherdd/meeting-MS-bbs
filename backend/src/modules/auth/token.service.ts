@@ -13,7 +13,7 @@ import { User } from '../users/entities/user.entity';
 import { AUTH_MESSAGES } from './auth.messages';
 import { RefreshToken } from './entities/refresh-token.entity';
 
-export interface RefreshTokenPayload {
+interface RefreshTokenPayload {
   sub: string;
   /** = refresh_tokens.id */
   jti: string;

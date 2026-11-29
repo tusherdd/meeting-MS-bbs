@@ -10,7 +10,7 @@
 import type { z } from "zod";
 
 type AnyObjectSchema = z.ZodObject<z.ZodRawShape>;
-export type RequiredMap<S extends AnyObjectSchema> = Record<
+type RequiredMap<S extends AnyObjectSchema> = Record<
   Extract<keyof S["shape"], string>,
   boolean
 >;

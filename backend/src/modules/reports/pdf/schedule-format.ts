@@ -34,8 +34,8 @@ export function scheduleTitleBn(period: ReportPeriod | 'custom'): string {
 }
 
 export const NO_MEETINGS_BN = 'এই সময়ে কোনো সভা নেই।';
-export const HONORIFIC_PREFIX_BN = 'জনাব';
-export const HONORIFIC_SUFFIX_BN = 'মহোদয়';
+const HONORIFIC_PREFIX_BN = 'জনাব';
+const HONORIFIC_SUFFIX_BN = 'মহোদয়';
 
 /** "জনাব " + name; a name that already starts with "জনাব" is left as it is. */
 export function withJanab(name: string | null | undefined): string {
@@ -164,7 +164,7 @@ export function groupByDate<T extends { dateKey: string }>(
   return groups;
 }
 
-export interface PageLayout {
+interface PageLayout {
   /** Height left for the table on the first page (below the header block), in CSS px. */
   firstPage: number;
   /** Height for the table on every later page. */

@@ -21,7 +21,7 @@ export type DecisionFileType = 'pdf' | 'jpeg' | 'png';
 export const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-export const DECISION_MIME: Record<DecisionFileType, string> = {
+const DECISION_MIME: Record<DecisionFileType, string> = {
   pdf: 'application/pdf',
   jpeg: 'image/jpeg',
   png: 'image/png',

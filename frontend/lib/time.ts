@@ -26,13 +26,8 @@ export function addDays(date: string, days: number): string {
 }
 
 /** 00:00 of a Dhaka calendar date, as an ISO instant. */
-export function dhakaMidnight(date: string): string {
+function dhakaMidnight(date: string): string {
   return fromZonedTime(`${date}T00:00:00`, DHAKA_TZ).toISOString();
-}
-
-export function dayRange(now = new Date()): DateRange {
-  const today = dhakaToday(now);
-  return { from: dhakaMidnight(today), to: dhakaMidnight(addDays(today, 1)) };
 }
 
 export function weekRange(now = new Date()): DateRange {
@@ -55,7 +50,7 @@ export function yearRange(now = new Date()): DateRange {
 }
 
 /** 0 = Sunday … 6 = Saturday for a "YYYY-MM-DD" calendar date. */
-export function weekdayOf(date: string): number {
+function weekdayOf(date: string): number {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }

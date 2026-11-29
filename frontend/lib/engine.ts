@@ -7,7 +7,7 @@
  * Only used to pick the Bangla font: NikoshBAN's য় (YA + NUKTA) is drawn with a detached dot by
  * WebKit's text shaper, so WebKit gets Kohinoor Bangla / Noto Sans Bengali instead.
  */
-export type BrowserEngine = "webkit" | "other";
+type BrowserEngine = "webkit" | "other";
 
 export function engineFromUserAgent(userAgent: string | null | undefined): BrowserEngine {
   const ua = userAgent ?? "";

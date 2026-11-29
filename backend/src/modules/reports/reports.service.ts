@@ -34,9 +34,9 @@ import {
 } from './report-period';
 
 /** PDFs list at most this many meetings (a note says how many there are in total). */
-export const PDF_MAX_ROWS = 1000;
+const PDF_MAX_ROWS = 1000;
 
-export interface OfficeFilter {
+interface OfficeFilter {
   wingId?: string;
   designationId?: string;
 }

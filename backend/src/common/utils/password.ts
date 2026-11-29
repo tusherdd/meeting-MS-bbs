@@ -4,7 +4,7 @@
 import * as argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
 
-export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MIN_LENGTH = 8;
 
 /**
  * Returns the list of broken rules (empty = acceptable). Messages are Bangla because they are

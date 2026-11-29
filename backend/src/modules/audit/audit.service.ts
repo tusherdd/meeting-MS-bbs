@@ -4,7 +4,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { AuditAction } from './enums/audit-action.enum';
 
-export interface AuditEntry {
+interface AuditEntry {
   /** Who did it; null for system actions or unknown users (e.g. login with an unknown email). */
   actorId: string | null;
   action: AuditAction;

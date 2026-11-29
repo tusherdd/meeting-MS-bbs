@@ -44,7 +44,7 @@ export interface Named {
  * organizer's current wing in the UI language, or their designation when they have no wing.
  * Admin pages and audit logs keep the person (they do not use this).
  */
-export function organizerLabel(
+function organizerLabel(
   locale: Locale,
   wing: { bn: string | null | undefined; en?: string | null },
   designation: { bn: string | null | undefined; en?: string | null },

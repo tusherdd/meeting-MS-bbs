@@ -13,7 +13,7 @@ import { messagesFor } from "@/messages";
 import type { ApiErrorBody } from "./types";
 import { normalizeBanglaDeep } from "@/lib/bangla";
 
-export const API_BASE = "/api/v1";
+const API_BASE = "/api/v1";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -36,7 +36,7 @@ export function isApiError(error: unknown): error is ApiError {
 
 type QueryValue = string | number | boolean | null | undefined;
 
-export interface RequestOptions {
+interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   query?: Record<string, QueryValue>;
@@ -166,7 +166,7 @@ export interface DownloadedFile {
 }
 
 /** `attachment; filename="meeting-report-2026-11.pdf"` → the file name (RFC 6266 basics). */
-export function filenameFromDisposition(header: string | null, fallback: string): string {
+function filenameFromDisposition(header: string | null, fallback: string): string {
   if (!header) return fallback;
   const star = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(header);
   if (star) {

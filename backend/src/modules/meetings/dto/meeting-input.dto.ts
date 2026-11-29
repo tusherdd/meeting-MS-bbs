@@ -42,7 +42,7 @@ const ISO_WITH_OFFSET =
 const TIME_MESSAGE =
   'সময় ISO 8601 আকারে, অফসেটসহ দিন (যেমন 2026-12-01T10:30:00+06:00)।';
 
-export const VENUE_MAX_LENGTH = 100;
+const VENUE_MAX_LENGTH = 100;
 
 /**
  * The venue (স্থান, field `room`, v1.9): a non-empty text of at most 100 characters after
@@ -71,7 +71,7 @@ const trimBangla = (params: TransformFnParams): unknown => {
   return typeof value === 'string' ? normalizeBangla(value) : value;
 };
 
-export const MAX_GUESTS = 50;
+const MAX_GUESTS = 50;
 
 /** A guest officer (অতিথি কর্মকর্তা): invited by name and email, without an account (v1.5). */
 export class MeetingGuestInputDto {

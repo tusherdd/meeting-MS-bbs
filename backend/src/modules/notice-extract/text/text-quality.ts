@@ -5,9 +5,9 @@
  * font draws as Bangla. Our notices are Bangla, so the layer counts only with enough real Bangla
  * Unicode letters and the word "সভা".
  */
-export const MIN_BANGLA_LETTERS = 80;
+const MIN_BANGLA_LETTERS = 80;
 /** Share of Bangla among all letters; Bijoy text is almost all Latin. */
-export const MIN_BANGLA_SHARE = 0.4;
+const MIN_BANGLA_SHARE = 0.4;
 
 export function hasUsableBanglaText(text: string): boolean {
   const bangla = text.match(/[ঀ-৿]/gu)?.length ?? 0;

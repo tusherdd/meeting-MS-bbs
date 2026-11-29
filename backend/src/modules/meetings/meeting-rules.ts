@@ -4,9 +4,9 @@
  */
 import { MeetingStatus } from './enums/meeting-status.enum';
 
-export const MAX_DURATION_MS = 12 * 3_600_000;
+const MAX_DURATION_MS = 12 * 3_600_000;
 /** Clock skew / slow form submit tolerance for "not in the past". */
-export const PAST_TOLERANCE_MS = 5 * 60_000;
+const PAST_TOLERANCE_MS = 5 * 60_000;
 
 /** People of a meeting = organizer ∪ chair ∪ participants (deduplicated). */
 export function meetingPeople(
@@ -31,7 +31,7 @@ export function meetingPriority(
   return chair ? chair.priority : organizerPriority;
 }
 
-export interface TimeRange {
+interface TimeRange {
   startAt: Date;
   endAt: Date;
 }
@@ -128,7 +128,7 @@ export function findClashes<M extends ExistingMeeting>(
  * True when `personId` is the ORGANIZER or the INTERNAL CHAIR of the meeting (SPEC.md §6.4).
  * Being only a member of it is not leading it.
  */
-export function leads(
+function leads(
   personId: string,
   meeting: Pick<ExistingMeeting, 'organizerId' | 'chairId'>,
 ): boolean {
@@ -217,9 +217,9 @@ export function candidateIsLower(
 }
 
 /** Which meeting a conflict notice treats as the recipient's ("lower") meeting. */
-export type NoticeSide = 'CANDIDATE' | 'EXISTING';
+type NoticeSide = 'CANDIDATE' | 'EXISTING';
 
-export interface ConflictNoticeInput {
+interface ConflictNoticeInput {
   candidatePriority: number;
   candidateOrganizerId: string;
   existingPriority: number;

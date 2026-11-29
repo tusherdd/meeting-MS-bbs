@@ -1,4 +1,4 @@
-export interface Changes {
+interface Changes {
   before: Record<string, unknown>;
   after: Record<string, unknown>;
 }

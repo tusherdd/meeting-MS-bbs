@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 
-export const REQUEST_ID_HEADER = 'X-Request-Id';
+const REQUEST_ID_HEADER = 'X-Request-Id';
 /** A client-supplied id is accepted only if it looks harmless (no log injection). */
 const VALID_ID = /^[A-Za-z0-9._-]{8,64}$/;
 

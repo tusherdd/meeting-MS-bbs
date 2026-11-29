@@ -26,7 +26,7 @@ export function opensInPanel(mime: string | null | undefined): boolean {
   return viewKind(mime) !== "download";
 }
 
-export interface NavigatorLike {
+interface NavigatorLike {
   userAgent: string;
   platform?: string;
   maxTouchPoints?: number;

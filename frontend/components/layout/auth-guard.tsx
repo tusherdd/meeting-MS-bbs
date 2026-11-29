@@ -8,7 +8,7 @@ import { loginUrlFor } from "@/lib/safe-next";
 import { useT } from "@/providers/locale-provider";
 import { useAuth } from "@/providers/auth-provider";
 
-export const CHANGE_PASSWORD_PATH = "/change-password";
+const CHANGE_PASSWORD_PATH = "/change-password";
 
 /**
  * Protects every (app) page:

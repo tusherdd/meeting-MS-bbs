@@ -19,7 +19,7 @@ export interface GuestEntry {
 }
 
 /** Same limits as the backend MeetingGuestInputDto. */
-export const MAX_GUESTS = 50;
+const MAX_GUESTS = 50;
 
 /** The chair select stores a guest chair as "guest:<email>" (officer chairs are user ids). */
 export const GUEST_CHAIR_PREFIX = "guest:";

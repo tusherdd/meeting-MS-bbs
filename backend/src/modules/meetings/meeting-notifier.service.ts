@@ -55,7 +55,7 @@ export interface MeetingChange {
 }
 
 /** A guest officer as the notices need it. */
-export interface GuestRecipient {
+interface GuestRecipient {
   name: string;
   email: string;
 }

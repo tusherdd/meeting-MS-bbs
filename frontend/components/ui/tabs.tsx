@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { useId, type KeyboardEvent } from "react";
 
-export interface TabItem<K extends string> {
+interface TabItem<K extends string> {
   key: K;
   label: string;
 }

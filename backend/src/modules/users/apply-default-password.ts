@@ -21,7 +21,7 @@ const TARGET = {
   loginEmail: Not(Like(`%${TEST_ACCOUNT_SUFFIX}`)),
 };
 
-export interface ApplyDefaultPasswordResult {
+interface ApplyDefaultPasswordResult {
   users: number;
   revokedSessions: number;
 }

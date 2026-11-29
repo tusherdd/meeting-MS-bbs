@@ -24,7 +24,7 @@ export interface NoticeReadMeta {
   aiError: string | null;
 }
 
-export interface NoticeReadResult {
+interface NoticeReadResult {
   extraction: NoticeExtraction;
   meta: NoticeReadMeta;
 }

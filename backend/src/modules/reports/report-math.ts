@@ -53,7 +53,7 @@ export interface ReportMeeting {
   decisionViewable?: boolean;
 }
 
-export type StatusCounts = Record<MeetingStatus, number>;
+type StatusCounts = Record<MeetingStatus, number>;
 
 export interface DayCount {
   /** YYYY-MM-DD in Asia/Dhaka */
@@ -103,7 +103,7 @@ export function byDay(meetings: readonly ReportMeeting[]): DayCount[] {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export interface PersonalSummary {
+interface PersonalSummary {
   totalMeetings: number;
   organized: number;
   attended: number;

@@ -10,7 +10,7 @@
  * - Never used for PDFs, mails or bell notifications: those are always Bangla.
  * - catalog-coverage.spec.ts fails when a Bangla message in the code is missing here.
  */
-export interface CatalogEntry {
+interface CatalogEntry {
   bn: string;
   en: string;
 }

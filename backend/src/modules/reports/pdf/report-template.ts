@@ -30,14 +30,14 @@ export const REPORT_FONT_FAMILY = 'NikoshBAN';
 export const REPORT_LATIN_FONT_FAMILY = 'Tinos';
 /** The same split as the web pages: only Bangla characters come from NikoshBAN
  * (so its Bangla-looking ASCII digits are never used). */
-export const BANGLA_UNICODE_RANGE = 'U+0980-09FF,U+0964-0965,U+200C-200D';
+const BANGLA_UNICODE_RANGE = 'U+0980-09FF,U+0964-0965,U+200C-200D';
 
 /**
  * Folder of the bundled font files, seen from this file:
  * - production build: dist/assets/fonts (copied by nest-cli.json "assets");
  * - development, tests and a build without the copy: backend/assets/fonts.
  */
-export function reportFontPath(file = 'NikoshBAN.ttf'): string {
+function reportFontPath(file = 'NikoshBAN.ttf'): string {
   const candidates = [
     join(__dirname, '..', '..', '..', 'assets', 'fonts', file),
     join(__dirname, '..', '..', '..', '..', 'assets', 'fonts', file),
@@ -96,7 +96,7 @@ export const PAGE_CONTENT_HEIGHT_PX = Math.floor(
 /** Attribute on the elements whose height the measuring pass reads (in document order). */
 export const MEASURE_ATTR = 'data-m';
 
-export const TABLE_HEADERS_HTML = [
+const TABLE_HEADERS_HTML = [
   'তারিখ<br>ও দিন',
   'সময়',
   'বিষয়',
@@ -118,7 +118,7 @@ export interface ScheduleHeader {
   noteBn?: string;
 }
 
-export interface ScheduleInput {
+interface ScheduleInput {
   header: ScheduleHeader;
   rows: readonly ScheduleRow[];
   /**

@@ -72,15 +72,15 @@ export function resolvePeriod(
 // ------------------------------------------------------------------ custom range (v1.15)
 
 /** At most two years: the last day is before the same day two years later. */
-export const MAX_RANGE_YEARS = 2;
+const MAX_RANGE_YEARS = 2;
 
-export const RANGE_MESSAGES_BN = {
+const RANGE_MESSAGES_BN = {
   incomplete: 'শুরুর তারিখ ও শেষ তারিখ দুটোই দিন।',
   endBeforeStart: 'শেষ তারিখ শুরুর তারিখের আগে হতে পারে না।',
   tooLong: 'সময়কাল সর্বোচ্চ ২ বছর হতে পারে।',
 } as const;
 
-export type RangeProblem = keyof typeof RANGE_MESSAGES_BN;
+type RangeProblem = keyof typeof RANGE_MESSAGES_BN;
 
 const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
 

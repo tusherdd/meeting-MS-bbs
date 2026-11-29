@@ -4,13 +4,13 @@
 import { EmailStatus } from './enums/email-status.enum';
 
 /** Wait after the 1st, 2nd, 3rd, 4th failure. The 5th failure is final (SPEC.md §6.5). */
-export const RETRY_DELAYS_MINUTES = [1, 5, 15, 60] as const;
-export const MAX_ATTEMPTS = 5;
+const RETRY_DELAYS_MINUTES = [1, 5, 15, 60] as const;
+const MAX_ATTEMPTS = 5;
 export const BATCH_SIZE = 20;
 export const SENT_RETENTION_DAYS = 30;
 export const LAST_ERROR_MAX_LENGTH = 300;
 
-export interface FailureOutcome {
+interface FailureOutcome {
   status: EmailStatus.PENDING | EmailStatus.FAILED;
   attempts: number;
   /** When to try again (unchanged for FAILED). */

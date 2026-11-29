@@ -8,7 +8,7 @@ import { hasUsableBanglaText } from '../text/text-quality';
 import type { NoticeExtractor, NoticeFileInput } from './notice-extractor';
 
 /** Where the text came from (only for the caller's diagnostics, never stored). */
-export type TextSource = 'PDF_TEXT' | 'OCR';
+type TextSource = 'PDF_TEXT' | 'OCR';
 
 /**
  * The local extractor (v1.21, SPEC.md §6.12): no network, no system tools.

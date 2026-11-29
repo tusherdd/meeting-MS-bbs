@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 const text = z.string().nullable();
 
-export const NoticeAiDistributionSchema = z.object({
+const NoticeAiDistributionSchema = z.object({
   name: text,
   designation: text,
   wingOrOffice: text,

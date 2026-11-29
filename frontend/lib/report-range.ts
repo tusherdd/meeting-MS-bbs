@@ -11,9 +11,9 @@ export type ReportWhen =
   | { kind: "period"; period: ReportPeriod; date: string }
   | { kind: "range"; from: string; to: string };
 
-export const MAX_RANGE_YEARS = 2;
+const MAX_RANGE_YEARS = 2;
 
-export type RangeProblem = "incomplete" | "endBeforeStart" | "tooLong";
+type RangeProblem = "incomplete" | "endBeforeStart" | "tooLong";
 
 /** `date` plus whole years, like luxon: 29 February becomes 28 February in a common year. */
 export function addYears(date: string, years: number): string {

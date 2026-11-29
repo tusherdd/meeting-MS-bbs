@@ -406,7 +406,7 @@ function toRow(
 }
 
 /** "জনাব [name], [designation] · [wing]" for the PDF header line কর্মকর্তা ফিল্টার. */
-export function officerLineBn(officer: {
+function officerLineBn(officer: {
   nameBn: string;
   designation?: { nameBn: string } | null;
   wing?: { nameBn: string } | null;

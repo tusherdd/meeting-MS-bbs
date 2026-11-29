@@ -51,7 +51,7 @@ function ClashList({ clashes, blocking }: { clashes: Clash[]; blocking: boolean 
  * Which lead of this meeting is busy (SPEC.md §6.4, v1.13). A clash without `blockedBy` (older
  * backend) counts as the organizer.
  */
-export function blockedRoles(clashes: readonly Clash[]): { organizer: boolean; chair: boolean } {
+function blockedRoles(clashes: readonly Clash[]): { organizer: boolean; chair: boolean } {
   const roles = clashes.flatMap((c) => (c.blockedBy?.length ? c.blockedBy : ["ORGANIZER"]));
   return { organizer: roles.includes("ORGANIZER"), chair: roles.includes("CHAIR") };
 }

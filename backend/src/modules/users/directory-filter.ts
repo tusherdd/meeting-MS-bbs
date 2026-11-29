@@ -1,7 +1,7 @@
 import { Brackets, type SelectQueryBuilder } from 'typeorm';
 import type { User } from './entities/user.entity';
 
-export interface DirectoryGroupFilter {
+interface DirectoryGroupFilter {
   wingId?: string;
   designationId?: string;
 }

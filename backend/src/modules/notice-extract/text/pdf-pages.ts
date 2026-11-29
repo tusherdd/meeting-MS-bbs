@@ -30,7 +30,7 @@ function pdfjsDir(sub: string): string {
 }
 
 /** Only the first pages carry the fields (title … distribution list). */
-export const MAX_PDF_PAGES = 2;
+const MAX_PDF_PAGES = 2;
 /** Images smaller than this (logos, stamps, signatures) are not a scanned page. */
 const MIN_PAGE_IMAGE_PIXELS = 500_000;
 /** Upper bound for a decoded image (pdfjs refuses larger ones). */
@@ -39,7 +39,7 @@ const MAX_IMAGE_PIXELS = 60_000_000;
 const RENDER_WIDTH_PX = 2000;
 const OBJECT_WAIT_MS = 10_000;
 
-export interface PdfContent {
+interface PdfContent {
   /** Text layer of the first pages, lines separated by "\n". */
   text: string;
   /** Number of pages read (at most MAX_PDF_PAGES). */

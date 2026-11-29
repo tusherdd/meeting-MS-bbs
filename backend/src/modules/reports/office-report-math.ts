@@ -44,12 +44,12 @@ export interface OfficeMeeting extends ReportMeeting {
   people: OfficePerson[];
 }
 
-export const TOP_PARTICIPANTS = 5;
+const TOP_PARTICIPANTS = 5;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const notCancelled = (m: ReportMeeting) => m.status !== MeetingStatus.CANCELLED;
 
-export interface OfficeCards {
+interface OfficeCards {
   total: number;
   scheduled: number;
   completed: number;
@@ -69,7 +69,7 @@ export function officeCards(meetings: readonly ReportMeeting[]): OfficeCards {
   };
 }
 
-export interface WingRow {
+interface WingRow {
   id: string | null;
   nameBn: string;
   nameEn: string | null;
@@ -106,7 +106,7 @@ export function wingRows(meetings: readonly ReportMeeting[]): WingRow[] {
     );
 }
 
-export interface ParticipantRow {
+interface ParticipantRow {
   userId: string;
   nameBn: string;
   nameEn: string;
@@ -184,7 +184,7 @@ export function roleOf(
   return roles.has(ParticipantRole.MEMBER) ? ParticipantRole.MEMBER : null;
 }
 
-export interface ListFilter {
+interface ListFilter {
   status?: MeetingStatus;
   /** "আয়োজক উইং" (OFFICE only). */
   organizerWingId?: string;
@@ -210,7 +210,7 @@ export function filterMeetings(
   );
 }
 
-export interface ChairOption {
+interface ChairOption {
   key: string;
   nameBn: string;
   nameEn: string;
@@ -236,7 +236,7 @@ export function chairOptions(
   return [...options.values()].sort((a, b) => a.nameBn.localeCompare(b.nameBn));
 }
 
-export interface WingOption {
+interface WingOption {
   id: string;
   nameBn: string;
   nameEn: string | null;

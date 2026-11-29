@@ -124,7 +124,7 @@ const corsOriginsSchema = Joi.string()
     return origins;
   });
 
-export const envSchema = Joi.object<EnvVars>({
+const envSchema = Joi.object<EnvVars>({
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test')
     .default('development'),

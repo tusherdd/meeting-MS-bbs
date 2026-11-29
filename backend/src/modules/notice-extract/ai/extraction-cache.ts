@@ -1,9 +1,9 @@
 import type { NoticeExtraction } from '../notice-extract.types';
 
 /** AI results are kept this long (v1.21 part 2, SPEC.md §6.12). */
-export const AI_CACHE_TTL_MS = 60 * 60_000;
+const AI_CACHE_TTL_MS = 60 * 60_000;
 /** At most this many results (least recently used dropped first). */
-export const AI_CACHE_MAX_ENTRIES = 100;
+const AI_CACHE_MAX_ENTRIES = 100;
 
 /**
  * In-memory LRU cache of AI extractions by the file's sha256 (+ model), so the same notice is

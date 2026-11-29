@@ -9,11 +9,11 @@ import { Semaphore } from '../../reports/pdf/pdf.service';
 /** Each page must be read within this time; then the worker is killed (frees its memory). */
 export const OCR_PAGE_TIMEOUT_MS = 60_000;
 /** Loading the language data must not take longer than this. */
-export const OCR_INIT_TIMEOUT_MS = 60_000;
+const OCR_INIT_TIMEOUT_MS = 60_000;
 /** Terminate the worker after this long without a job (it starts again on the next one). */
 export const OCR_IDLE_TERMINATE_MS = 2 * 60_000;
 /** Bangla + English (English words appear in titles and agendas). */
-export const OCR_LANGS = ['ben', 'eng'];
+const OCR_LANGS = ['ben', 'eng'];
 
 export class OcrTimeoutError extends Error {
   constructor() {
@@ -37,7 +37,7 @@ export function tessdataDir(): string {
 }
 
 /** Image → grayscale PNG of an OCR-friendly width (small scans enlarged, huge ones reduced). */
-export async function prepareForOcr(image: Buffer): Promise<Buffer> {
+async function prepareForOcr(image: Buffer): Promise<Buffer> {
   const input = sharp(image, { limitInputPixels: MAX_IMAGE_PIXELS });
   const { width = 0 } = await input.metadata();
   const target = Math.min(2480, Math.max(1600, width));

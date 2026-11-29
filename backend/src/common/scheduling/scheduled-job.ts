@@ -66,7 +66,7 @@ export function shortErrorText(err: unknown): string {
     .slice(0, MAX_TEXT_LENGTH);
 }
 
-export interface ScheduledJobOptions {
+interface ScheduledJobOptions {
   /** Error text for the log; e.g. the mail worker removes SMTP credentials. */
   describeError?: (err: unknown) => string;
 }
