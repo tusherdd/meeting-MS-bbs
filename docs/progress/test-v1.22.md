@@ -8,7 +8,7 @@ Started 2026-11-29 on commit 657953c (v1.22 part 1). No real Anthropic API calls
 | 2 Backend unit (typecheck, lint, unit) | done |
 | 3 Backend e2e | done |
 | 4 Builds + Playwright Chromium | done |
-| 5 Playwright WebKit + release | next |
+| 5 Playwright WebKit + release | done |
 
 ## Part 1: Frontend — done
 - `npm run typecheck`: pass
@@ -53,3 +53,13 @@ Started 2026-11-29 on commit 657953c (v1.22 part 1). No real Anthropic API calls
   no "মোট ঘণ্টা"), `v121-notice-fill.spec.ts` (guest from a likely match, participant + chair), `v113.spec.ts`
   (DOCX and over 5 MB refused in the form).
 - Fixed: nothing needed (the blocker was a stale local credential, not app or test code).
+
+## Part 5: Playwright WebKit + release — done
+- WebKit, `--workers=1`, same servers, two groups: group A 52 passed / 1 skipped, group B 22 passed / 1 skipped
+  → **74 passed / 2 skipped** on the first run (by design: `fonts.spec.ts` is Chromium-only, WebKit has its own
+  Bangla font; the engine-independent `webkit-font.spec.ts` test runs once, on Chromium). Fixed: nothing needed.
+- Final re-run after all fixes: backend unit 732 / 732, frontend unit 158 / 158. No Playwright spec was touched by a
+  fix (the only fix was the backend e2e env, re-checked in part 3: 279 / 279), so none needed a re-run.
+- Tagged `v1.22`. All servers and browsers stopped.
+
+**Testing v1.22 complete.**
