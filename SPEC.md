@@ -21,7 +21,10 @@ downloadable as PDF.
 ```
 bbs-meeting/
 ├── SPEC.md            ← this file
-├── README.md          ← overview, local setup, production deployment guide
+├── README.md          ← overview, local setup, production deployment guide (Ubuntu details)
+├── DEPLOY.md          ← deployment for Ubuntu (Part A) and Windows Server (Part B), v1.22.1 (§14)
+├── deploy/            ← linux/ (systemd, nginx, backup cron), windows/ (NSSM, IIS, Caddy, backup, firewall),
+│                        production .env examples, restore.md, check-npm-scripts.mjs (v1.22.1)
 ├── CLAUDE.md          ← working rules for the AI assistant
 ├── docs/              ← API.md + openapi.json (generated), ERD.md, SECURITY.md
 ├── backend/           ← NestJS API + database (entities, migrations, seeds live here)
@@ -443,7 +446,8 @@ pure rules in `decision-rules.ts` and `decision-file.ts` (unit-tested), `decisio
   start when one folder lies inside the other. A hard delete of a meeting removes its folder.
 - **Files:** PDF, JPEG and PNG only (v1.22: no new DOCX, §6.8 — old DOCX minutes stay downloadable), decided by the **bytes** (magic bytes; a PDF must also end with `%%EOF`;
   images must decode as the same format), never by the extension or the client's type. At most **5 MB** per file (v1.22; 10 MB before)
-  and **10 files** per meeting. Images are re-encoded without metadata (EXIF/GPS removed, orientation applied).
+  and **10 files** per meeting; **exactly one file per upload request** (v1.22.1, owner decision 2026-11-29: like the
+  web UI; more → 400 `DECISION_ONE_FILE_PER_REQUEST`). Images are re-encoded without metadata (EXIF/GPS removed, orientation applied).
   The original name is sanitized (last path segment, no control / bidi / reserved characters, max 150 + extension of
   the detected type); SHA-256 is stored. Uploads are rate-limited (30 requests per user per hour). Refusals have a
   clear message in the request language (`DECISION_*` codes, e.g. a fake PDF or a DOCX → 400 `DECISION_FILE_BAD_TYPE`).
@@ -767,7 +771,7 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | GET | `/decisions/summary` | 👤 | Pending / Complete counts of meetings I organize or chair (sidebar count, `/decisions` tabs) |
 | GET | `/decisions?as=lead\|member&status=PENDING\|COMPLETE` | 👤 | Meetings by decision status (members: Pending only) |
 | GET | `/meetings/:id/decision` | 👤 | Status, files, what I may do (its people and admins; others 403) |
-| POST | `/meetings/:id/decision/files` | 👤 | Upload (multipart `files`; organizer, chair, members; after the start; not cancelled) |
+| POST | `/meetings/:id/decision/files` | 👤 | Upload ONE file (multipart `files`, exactly one per request since v1.22.1; organizer, chair, members; after the start; not cancelled) |
 | GET | `/meetings/:id/decision/files/:fileId` | 👤 | One file: PDF / images inline, an old DOCX as attachment (v1.17) |
 | DELETE | `/meetings/:id/decision/files/:fileId` | 👤 | Delete (uploader, organizer or chair) |
 
@@ -831,9 +835,17 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
    `CORS_ORIGINS`, or non-https `APP_URL`/`FRONTEND_URL` (secure cookies). `DEFAULT_OFFICER_PASSWORD` is
    required everywhere and must meet the password rule; it is allowed in production (owner decision
    2026-11-09), where startup logs one warning line "Default officer password is enabled" (never the value).
+   v1.22.1: in production it also refuses `E2E_TEST_HOOKS=true`, a non-empty `MAIL_REDIRECT_TO`, `SMTP_USER`
+   without `SMTP_PASSWORD` while mail is really sent, and any secret (`JWT_*`, `DB_PASSWORD`, `SMTP_PASSWORD`,
+   `SWAGGER_PASSWORD`, `SEED_SUPER_ADMIN_PASSWORD`, `DEFAULT_OFFICER_PASSWORD`, `ANTHROPIC_API_KEY`) that still equals
+   a value of `backend/.env.example` / `deploy/backend.env.production.example` or looks like a placeholder
+   (`config/env-placeholders.ts`). The 32-character minimum applies to the JWT secrets (owner decision 2026-11-29);
+   `DB_PASSWORD` and `SWAGGER_PASSWORD` are generated with the same secret command (DEPLOY.md). Every message names
+   the variable, never its value. The upload folders (`UPLOAD_DIR/avatars`, `DECISION_UPLOAD_DIR` with `notices/`
+   and `attachments/`) are created at startup on Linux and Windows.
 9. Uploads: size limit, mime + magic-byte check, random file names, stored outside `src/`, served read-only.
    Meeting minutes files (v1.11, §6.9), the meeting notice (v1.13, §6.8) and the other attachments (v1.17, §6.11): magic bytes only (v1.22: PDF, JPEG, PNG,
-   max 5 MB; DOCX / DOCM / .doc refused), image metadata stripped, private folder
+   max 5 MB; DOCX / DOCM / .doc refused; v1.22.1: one file per request), image metadata stripped, private folder
    (`DECISION_UPLOAD_DIR`, notices in `notices/`, other attachments in `attachments/` (v1.17, §6.11), never static), only through the authenticated download with
    `nosniff`; an old DOCX (before v1.22) always as an attachment; PDF / images inline (v1.17), shown only through a Blob URL of the
    session-fetched bytes (§13.22). The notice extraction (v1.21, §6.12) uses the same checks but keeps the file in
@@ -888,9 +900,10 @@ SMTP_USER=
 SMTP_PASSWORD=
 MAIL_FROM="BBS সভা সূচি <no-reply@bbs.gov.bd>"
 MAIL_DRY_RUN=true            # true = log mails instead of sending (development)
+MAIL_REDIRECT_TO=               # v1.22.1: must stay empty (no such feature; production refuses to start when set)
 
 UPLOAD_DIR=./uploads
-MAX_UPLOAD_MB=2
+MAX_UPLOAD_MB=2                 # profile photo, at most 5 (v1.22.1)
 DECISION_UPLOAD_DIR=./storage/uploads   # v1.11: private minutes files, v1.13 also notices/ (never static; persistent, backed up)
 SWAGGER_ENABLED=true
 SCHEDULER_ENABLED=true          # cron jobs (mail worker, cleanups); false in e2e tests
@@ -908,6 +921,9 @@ ANTHROPIC_API_KEY=               # v1.21 part 2, optional: AI notice reading; em
 NOTICE_AI_MODEL=claude-haiku-5-5 # model of the AI notice extractor
 NOTICE_AI_TIMEOUT_MS=30000       # one AI request at most this long (5000–120000), then the local OCR
 ```
+
+Production values: `deploy/backend.env.production.example` (v1.22.1, same names as `backend/.env.example`, no real
+values; a unit test keeps both in sync).
 
 e2e tests additionally read `backend/.env.test` (copy of the committed `.env.test.example`):
 `DB_NAME_TEST=bbs_meeting_test`, `NODE_ENV=test`, `SCHEDULER_ENABLED=false`, `MAIL_DRY_RUN=true`,
@@ -1014,6 +1030,13 @@ Release **v1.22** part 1 (2026-11-29, no tag): (1) the dashboard "মোট ঘ�
 minutes, notice extraction) only PDF / JPG / PNG, max 5 MB, checked on the server (magic bytes + size) and in the UI;
 old DOCX files stay downloadable; DOCX text extraction and the `mammoth` dependency removed (§6.8, §6.9, §6.11, §6.12).
 No migration. Removed message codes: `DECISION_FILE_MACRO`, `NOTICE_FILE_TOO_LARGE`, `ATTACHMENT_FILE_TOO_LARGE`.
+
+Release **v1.22.1** (2026-11-29, tag `v1.22.1`; progress in `docs/progress/v1.22.1.md`): cleanup + deploy prep —
+unused dependencies, dead code and message keys removed; Windows-safe code (stored photo path with `/`, Puppeteer
+Chrome next to the app on Windows, cross-platform `postbuild` / `start:prod`, `.gitattributes`); production start-up
+checks (§9.8); one file per minutes upload request (§6.9); `MAX_UPLOAD_MB` at most 5; proxies 6 MB; deployment for
+Ubuntu or Windows Server (§14). Removed message codes: `CHARGE_NOT_STRING`, `CHARGE_TOO_LONG`; new:
+`DECISION_ONE_FILE_PER_REQUEST`. No migration.
 
 ## 13. Frontend (`frontend/`)
 
@@ -1705,7 +1728,7 @@ toasts), no animation beyond short colour transitions on hover / focus, and no i
 - All texts in `messages/en.ts` / `bn.ts` (`decisions.*`, `rowMenu.upload`, `nav.decisions`). After an upload or
   delete every "decisions" query is refreshed with the meeting data (`lib/invalidate.ts`).
 - Deployment (README §4.4 / §4.7 / §4.8): `DECISION_UPLOAD_DIR` on persistent storage, in the backups, writable only by
-  the app user; nginx `client_max_body_size` at least `12m`.
+  the app user; `client_max_body_size` `6m` in nginx, 6 MB in IIS / Caddy (v1.22.1: one file of at most 5 MB per request).
 - v1.13 wording guard: `backend/src/common/utils/wording.spec.ts` (the old name never in message files) and
   `frontend/tests/unit/messages.test.ts`.
 - Tests: `tests/unit/row-actions.test.ts`, `tests/unit/format.test.ts`, `tests/unit/messages.test.ts`, `e2e/v111.spec.ts`, `e2e/no-icons.spec.ts` (`/decisions`).
@@ -1786,3 +1809,14 @@ the minutes page file list.
   `e2e/v117.spec.ts` and the updated `reports`, `office-report`, `digits`, `v111`, `v113` specs; backend
   `decision-file.spec.ts`, `notice-mime.spec.ts`, `test/notices.e2e-spec.ts`, `test/decisions.e2e-spec.ts`,
   `test/reports-admin.e2e-spec.ts`, `test/office-report.e2e-spec.ts`.
+
+## 14. Deployment (v1.22.1)
+
+The server may be **Ubuntu** or **Windows Server 2019 / 2022** (not decided yet); both are supported with the same
+code. Everything is in [DEPLOY.md](DEPLOY.md): shared rules (backend order `npm ci` → `npm run build` →
+`npm run migration:run:prod` → `npm run seed` → `npm prune --omit=dev`; new secrets on the server; only ports 80 / 443
+open; `officers.csv` copied securely and deleted after the import; smoke check with `/api/v1/health`), **Part A:
+Ubuntu** (systemd, nginx + certbot, ufw, cron backups; files in `deploy/linux/`) and **Part B: Windows Server**
+(NSSM services under a non-admin account, IIS or Caddy, Windows Firewall, Task Scheduler backups; files in
+`deploy/windows/`). Restore: `deploy/restore.md`. Production npm scripts must stay Windows-safe
+(`node deploy/check-npm-scripts.mjs`). Upload limit at the proxy: 6 MB; notice-extract timeout 180 s.
