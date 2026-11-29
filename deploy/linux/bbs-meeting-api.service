@@ -1,14 +1,25 @@
-# /etc/systemd/system/bbs-meeting-api.service (same as README §4.6)
+# /etc/systemd/system/bbs-meeting-api.service — BBS Meeting backend (v1.22.1; README §4.6).
+# Replace <SERVER_USER> with the app's own non-root account (README §4.1: bbsmeeting). Never root.
+#
+# EnvironmentFile: backend/.env made from deploy/backend.env.production.example. systemd only knows
+# comments on their own line — no "VALUE   # comment" lines in this file (the production example has none).
+# The app reads the same file itself as well (working directory backend/).
 [Unit]
 Description=BBS Meeting API
 After=network.target postgresql.service
+Wants=postgresql.service
 
 [Service]
-User=bbsmeeting
+Type=simple
+User=<SERVER_USER>
+Group=<SERVER_USER>
 WorkingDirectory=/opt/bbs-meeting/app/backend
+EnvironmentFile=/opt/bbs-meeting/app/backend/.env
 ExecStart=/usr/bin/node dist/main.js
 Restart=on-failure
+RestartSec=5
 NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
