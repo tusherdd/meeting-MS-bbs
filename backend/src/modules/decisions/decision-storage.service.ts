@@ -54,6 +54,11 @@ export class DecisionStorageService {
       );
     }
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
+    // v1.22.1: every area folder exists right after startup (Linux and Windows), not only after the
+    // first upload; meeting subfolders are still created on save.
+    for (const folder of Object.values(AREA_FOLDER)) {
+      mkdirSync(join(this.root, folder), { recursive: true, mode: 0o700 });
+    }
   }
 
   /** Folder of one meeting, relative to the root (never user input). */

@@ -1,5 +1,10 @@
 import { checkPasswordStrength } from '../common/utils/password';
 import * as Joi from 'joi';
+import {
+  exampleValues,
+  isPlaceholder,
+  PRODUCTION_SECRETS,
+} from './env-placeholders';
 
 /**
  * Typed shape of the validated environment (SPEC.md §10).
@@ -298,6 +303,28 @@ export function productionProblems(
   for (const key of ['APP_URL', 'FRONTEND_URL'] as const) {
     if (!env[key].startsWith('https://'))
       problems.push(`${key} must use https:// (secure cookies)`);
+  }
+  // v1.22.1: a mail redirect (all mail to one test address) must never reach a real server.
+  // The app has no such feature; the check guards against a copied test configuration.
+  const redirect = raw.MAIL_REDIRECT_TO;
+  if (typeof redirect === 'string' && redirect.trim() !== '') {
+    problems.push('MAIL_REDIRECT_TO must be empty in production');
+  }
+  // v1.22.1: real mail needs the SMTP password when an SMTP user is set.
+  if (!env.MAIL_DRY_RUN && env.SMTP_USER && !env.SMTP_PASSWORD) {
+    problems.push(
+      'SMTP_PASSWORD is required when SMTP_USER is set and MAIL_DRY_RUN=false',
+    );
+  }
+  // v1.22.1: no secret may keep a value of an example file (names only, never the value).
+  const examples = exampleValues();
+  for (const key of PRODUCTION_SECRETS) {
+    const value = env[key];
+    if (typeof value === 'string' && isPlaceholder(key, value, examples)) {
+      problems.push(
+        `${key} is still a placeholder from an example file: generate a new value`,
+      );
+    }
   }
   return problems;
 }
