@@ -181,7 +181,7 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 
 ## Message codes
 
-238 codes from `backend/src/common/i18n/message-catalog.ts`. `{name}` = a value filled in at run time.
+236 codes from `backend/src/common/i18n/message-catalog.ts`. `{name}` = a value filled in at run time.
 
 | Code | English | Bangla |
 |---|---|---|
@@ -370,8 +370,6 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 | `BCS_BATCH_TOO_LONG` | The BCS batch is too long. | বিসিএস ব্যাচ খুব দীর্ঘ। |
 | `CHARGES_NOT_ARRAY` | Additional charges must be a list. | অতিরিক্ত দায়িত্ব একটি তালিকা হতে হবে। |
 | `CHARGES_MAX` | At most 20 additional charges are allowed. | সর্বোচ্চ ২০টি অতিরিক্ত দায়িত্ব দেওয়া যাবে। |
-| `CHARGE_NOT_STRING` | Each additional charge must be text. | প্রতিটি অতিরিক্ত দায়িত্ব লেখা হতে হবে। |
-| `CHARGE_TOO_LONG` | Each additional charge can have at most 300 characters. | প্রতিটি অতিরিক্ত দায়িত্ব সর্বোচ্চ ৩০০ অক্ষরের হতে পারে। |
 | `ROLE_INVALID` | role must be ADMIN or OFFICER. | ভূমিকা ADMIN অথবা OFFICER হতে হবে। |
 | `SEARCH_TOO_LONG` | The search text is too long. | খোঁজার শব্দ খুব দীর্ঘ। |
 | `WING_ID_INVALID` | Invalid wing ID. | অবৈধ উইং আইডি। |

@@ -758,14 +758,6 @@ export const MESSAGE_CATALOG = {
     bn: 'সর্বোচ্চ ২০টি অতিরিক্ত দায়িত্ব দেওয়া যাবে।',
     en: 'At most 20 additional charges are allowed.',
   },
-  CHARGE_NOT_STRING: {
-    bn: 'প্রতিটি অতিরিক্ত দায়িত্ব লেখা হতে হবে।',
-    en: 'Each additional charge must be text.',
-  },
-  CHARGE_TOO_LONG: {
-    bn: 'প্রতিটি অতিরিক্ত দায়িত্ব সর্বোচ্চ ৩০০ অক্ষরের হতে পারে।',
-    en: 'Each additional charge can have at most 300 characters.',
-  },
   ROLE_INVALID: {
     bn: 'ভূমিকা ADMIN অথবা OFFICER হতে হবে।',
     en: 'role must be ADMIN or OFFICER.',
