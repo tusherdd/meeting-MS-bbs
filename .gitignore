@@ -35,6 +35,9 @@ out/
 tmp/
 npm-debug.log*
 
+# v1.22.1: Chrome for the PDF reports on Windows (backend/.puppeteerrc.cjs)
+.cache/
+
 # Officer list with personal data (anywhere in the repo)
 officers*.csv
 

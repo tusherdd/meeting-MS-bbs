@@ -6,14 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "preview": "next build && cp -R public .next/standalone/ && cp -R .next/static .next/standalone/.next/ && HOSTNAME=localhost node .next/standalone/server.js",
+    "preview": "npm run build && HOSTNAME=localhost node .next/standalone/server.js",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
     "gen:api": "openapi-typescript ../docs/openapi.json -o lib/api-schema.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test": "vitest run"
+    "test": "vitest run",
+    "postbuild": "node scripts/standalone-assets.mjs",
+    "start:prod": "node .next/standalone/server.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.5",

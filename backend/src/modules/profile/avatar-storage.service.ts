@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { posix } from 'node:path';
 import {
   AVATARS_SUBDIR,
   ensureUploadDirs,
@@ -27,7 +27,9 @@ export class AvatarStorageService {
 
   /** Writes the (already re-encoded) WebP and returns its relative path. */
   async save(webp: Buffer): Promise<string> {
-    const relativePath = join(AVATARS_SUBDIR, `${randomUUID()}.webp`);
+    // Always "/" (also on Windows): the value is stored in the database and used in the URL
+    // /uploads/<path>; resolve() in safeUploadPath reads it correctly on every OS.
+    const relativePath = posix.join(AVATARS_SUBDIR, `${randomUUID()}.webp`);
     // 'wx' = fail if it exists; with random names this never happens, but never overwrite.
     await writeFile(safeUploadPath(this.root, relativePath), webp, {
       flag: 'wx',

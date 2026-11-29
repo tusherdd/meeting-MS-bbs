@@ -24,7 +24,11 @@ function loadPdfJs(): Promise<PdfJs> {
   return pdfjs;
 }
 
-/** Local pdfjs data folders (fonts, CMaps, decoders) — pdfjs never fetches anything. */
+/**
+ * Local pdfjs data folders (fonts, CMaps, decoders) — pdfjs never fetches anything.
+ * The trailing "/" is required by pdfjs (it throws otherwise), also on Windows: pdfjs appends the file
+ * name and calls fs.readFile, which accepts "C:\...\standard_fonts/name". Do not use path.sep here.
+ */
 function pdfjsDir(sub: string): string {
   return `${join(dirname(require.resolve('pdfjs-dist/package.json')), sub)}/`;
 }
