@@ -1,0 +1,15 @@
+# /etc/systemd/system/bbs-meeting-web.service (same as README §4.6)
+[Unit]
+Description=BBS Meeting frontend
+After=network.target bbs-meeting-api.service
+
+[Service]
+User=bbsmeeting
+WorkingDirectory=/opt/bbs-meeting/app/frontend/.next/standalone
+Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

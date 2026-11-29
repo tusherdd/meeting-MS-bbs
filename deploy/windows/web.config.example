@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  IIS reverse proxy for BBS Meeting (v1.22.1). Option 1 of 2 (option 2: Caddyfile.example).
+  Copy to the root folder of the IIS site (e.g. C:\inetpub\bbs-meeting\web.config); the folder stays empty
+  otherwise. Needs the IIS modules "URL Rewrite 2.1" and "Application Request Routing 3.0" (ARR).
+
+  Routing (same as nginx on Linux):
+    /api/v1/meetings/notice-extract -> http://127.0.0.1:4000   (OCR, up to 180 s)
+    /api/v1/*  and  /uploads/*      -> http://127.0.0.1:4000   (backend)
+    everything else                 -> http://127.0.0.1:3000   (frontend)
+
+  ONE-TIME server settings (elevated PowerShell; ARR proxy settings exist only server-wide):
+    $appcmd = "$env:windir\system32\inetsrv\appcmd.exe"
+    # proxy on; keep the original Host header; 180 s so notice-extract is not cut (PDFs take up to 30 s);
+    # X-Forwarded-For with the client IP (backend .env: TRUST_PROXY=1)
+    & $appcmd set config -section:system.webServer/proxy /enabled:"True" /preserveHostHeader:"True" /timeout:"00:03:00" /reverseRewriteHostInResponseHeaders:"False" /commit:apphost
+    # allow this site to set X-Forwarded-Proto
+    & $appcmd set config -section:system.webServer/rewrite/allowedServerVariables /+"[name='HTTP_X_FORWARDED_PROTO']" /commit:apphost
+
+  HTTPS: bind the certificate of meeting.bbs.gov.bd to the site in IIS Manager (port 443, "Require SNI").
+  The backend sends HSTS and its CSP; the frontend sends its own CSP and headers.
+-->
+<configuration>
+  <system.webServer>
+    <security>
+      <requestFiltering>
+        <!-- 6 MB per request: one file of at most 5 MB (v1.22) + form overhead. -->
+        <requestLimits maxAllowedContentLength="6291456" />
+      </requestFiltering>
+    </security>
+
+    <rewrite>
+      <rules>
+        <!-- 1. Plain HTTP -> HTTPS -->
+        <rule name="http-to-https" stopProcessing="true">
+          <match url="(.*)" />
+          <conditions>
+            <add input="{HTTPS}" pattern="^OFF$" />
+          </conditions>
+          <action type="Redirect" url="https://{HTTP_HOST}/{R:1}" redirectType="Permanent" />
+        </rule>
+
+        <!-- 2. Reading a scanned notice: own rule so the long timeout is documented next to it -->
+        <rule name="api-notice-extract" stopProcessing="true">
+          <match url="^api/v1/meetings/notice-extract$" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:4000/api/v1/meetings/notice-extract" appendQueryString="true" />
+        </rule>
+
+        <!-- 3. Backend API -->
+        <rule name="api" stopProcessing="true">
+          <match url="^api/v1/(.*)" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:4000/api/v1/{R:1}" appendQueryString="true" />
+        </rule>
+
+        <!-- 4. Public profile photos (served by the backend) -->
+        <rule name="uploads" stopProcessing="true">
+          <match url="^uploads/(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:4000/uploads/{R:1}" appendQueryString="true" />
+        </rule>
+
+        <!-- 5. Everything else: the Next.js frontend -->
+        <rule name="frontend" stopProcessing="true">
+          <match url="(.*)" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:3000/{R:1}" appendQueryString="true" />
+        </rule>
+      </rules>
+    </rewrite>
+
+    <!-- No IIS error pages over the app's own JSON errors and 404 / 500 pages. -->
+    <httpErrors existingResponse="PassThrough" />
+  </system.webServer>
+</configuration>

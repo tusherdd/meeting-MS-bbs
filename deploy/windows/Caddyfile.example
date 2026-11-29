@@ -1,0 +1,53 @@
+# Caddy reverse proxy for BBS Meeting (v1.22.1). Option 2 of 2 (option 1: web.config.example for IIS).
+# Copy to C:\caddy\Caddyfile. Check:  C:\caddy\caddy.exe validate --config C:\caddy\Caddyfile
+# Run as a service with NSSM (DEPLOY.md Part B):  caddy.exe run --config C:\caddy\Caddyfile
+#
+# Automatic HTTPS: Caddy gets and renews a Let's Encrypt certificate by itself. That needs public DNS for
+# the name and ports 80 + 443 reachable from the internet. On an office-only network use the office
+# certificate instead: add the line  tls C:\caddy\certs\site.crt C:\caddy\certs\site.key  in the site block.
+#
+# Routing (same as nginx on Linux): /api/v1/* and /uploads/* -> backend :4000, everything else -> frontend :3000.
+# Caddy sets X-Forwarded-For / -Proto / -Host itself (backend .env: TRUST_PROXY=1).
+
+{
+	# Global options. Admin API only on localhost (default), never public.
+	admin localhost:2019
+	# Address for certificate expiry notices: fill in the IT team's mailbox, then remove the "#".
+	# email <it-team-mailbox>
+}
+
+meeting.bbs.gov.bd {
+	# 6 MB per request: one file of at most 5 MB (v1.22) + form overhead.
+	request_body {
+		max_size 6MB
+	}
+
+	encode zstd gzip
+
+	# Reading a scanned notice (OCR, up to 60 s per page, 2 pages): up to 180 s.
+	handle /api/v1/meetings/notice-extract {
+		reverse_proxy 127.0.0.1:4000 {
+			transport http {
+				response_header_timeout 180s
+				read_timeout 180s
+			}
+		}
+	}
+
+	handle /api/v1/* {
+		reverse_proxy 127.0.0.1:4000 {
+			transport http {
+				# PDF rendering takes up to 30 s
+				response_header_timeout 60s
+			}
+		}
+	}
+
+	handle /uploads/* {
+		reverse_proxy 127.0.0.1:4000
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}
