@@ -7,7 +7,7 @@ Started 2026-11-29 on commit 657953c (v1.22 part 1). No real Anthropic API calls
 | 1 Frontend (typecheck, lint, unit) | done |
 | 2 Backend unit (typecheck, lint, unit) | done |
 | 3 Backend e2e | done |
-| 4 Builds + Playwright Chromium | next |
+| 4 Builds + Playwright Chromium | blocked (see below) — continue here |
 | 5 Playwright WebKit + release | open |
 
 ## Part 1: Frontend — done
@@ -36,3 +36,15 @@ Started 2026-11-29 on commit 657953c (v1.22 part 1). No real Anthropic API calls
   The app is correct (AI is available when a key is set). Checked: no extraction ran while AI was on in the failed
   run (the settings tests come last and switch back to OCR), so no real Anthropic call happened.
 - Note for part 4: the built backend reads the real `.env`; the Playwright run must not use the AI method.
+
+## Part 4: Builds + Playwright Chromium — blocked, continue here
+- `npm run build` backend (tsc) and frontend (Next.js standalone): pass. Dev DB: no migrations pending.
+- Started: built backend `node dist/main` (MAIL_DRY_RUN=true, E2E_TEST_HOOKS=true, `ANTHROPIC_API_KEY` empty as a
+  second guard; the Playwright notice-extract calls are mocked in the browser anyway) + standalone frontend on :3000.
+  Dev setting `noticeExtractionMethod` = OCR.
+- Blocked: the Playwright global setup's admin login got 401. The audit log shows a `PASSWORD_CHANGE` by the
+  `E2E_ADMIN_EMAIL` account on 2026-11-29 09:53 (before this test run), so `E2E_ADMIN_PASSWORD` in
+  `frontend/.env.e2e` is out of date. The owner must update it (the password is never written here or in chat).
+  The account is active and not locked (1 failed login, resets on the next success).
+- Both servers stopped. Next: after `.env.e2e` is updated, start the servers again and run group A
+  (a11y … reports, 17 specs) and group B (v110 … webkit-font, 14 specs) on Chromium, `--workers=1`.
