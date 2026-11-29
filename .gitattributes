@@ -1,0 +1,24 @@
+# v1.22.1: the same line endings on Linux, macOS and Windows checkouts.
+# Text files are LF everywhere (prettier / eslint expect LF; shell scripts break with CRLF);
+# only Windows script files are CRLF.
+* text=auto eol=lf
+
+*.sh   text eol=lf
+*.ps1  text eol=crlf
+*.psm1 text eol=crlf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# Binary files: never touch their bytes
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.pdf  binary
+*.ttf  binary
+*.woff binary
+*.woff2 binary
+*.gz   binary
+*.zip  binary
+*.docx binary
