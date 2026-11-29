@@ -19,6 +19,8 @@ export const DECISION_MESSAGES = {
     `"${name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF বা ছবি নয়।`,
   tooLarge: 'ফাইল সর্বোচ্চ ৫ MB হতে পারে।',
   tooMany: 'একটি সভায় সর্বোচ্চ ১০টি কার্যবিবরণী ফাইল রাখা যায়।',
+  /** v1.22.1: one file per upload request. */
+  onePerRequest: 'একবারে একটি করে ফাইল পাঠান।',
   fileNotFound: 'কার্যবিবরণী ফাইলটি পাওয়া যায়নি।',
   deleteForbidden:
     'শুধু ফাইলটি যিনি Upload করেছেন, সভার আয়োজক অথবা সভাপতি এটি মুছতে পারেন।',

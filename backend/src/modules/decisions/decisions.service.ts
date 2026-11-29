@@ -43,6 +43,7 @@ import {
   MAX_DECISION_FILE_BYTES,
   MAX_DECISION_FILE_MB,
   MAX_DECISION_FILES,
+  MAX_DECISION_FILES_PER_REQUEST,
   uploadBlock,
   uploadNoticeRecipients,
   type DecisionViewer,
@@ -190,6 +191,9 @@ export class DecisionsService {
   ): Promise<DecisionDetailDto> {
     const { meeting, viewer } = await this.loadVisible(actor, id);
     if (!incoming?.length) throw new BadRequestException(MSG.fileMissing);
+    // v1.22.1: one file per request (multer already refuses more; kept here for direct calls).
+    if (incoming.length > MAX_DECISION_FILES_PER_REQUEST)
+      throw new BadRequestException(MSG.onePerRequest);
     // Cheap checks first (no file is read before the rules allow an upload at all).
     this.assertUpload(
       uploadBlock(

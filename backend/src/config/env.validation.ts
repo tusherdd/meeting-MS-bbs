@@ -67,7 +67,6 @@ export interface EnvVars {
 
   SEED_SUPER_ADMIN_EMAIL: string;
   SEED_SUPER_ADMIN_PASSWORD: string;
-  /** Development only: shared password for seeded officers. Empty = random unusable password. */
   /**
    * The one default password of every officer account (owner decision 2026-11-09, SPEC.md §6.2).
    * Never logged, printed or returned; allowed in production.
@@ -190,7 +189,8 @@ const envSchema = Joi.object<EnvVars>({
 
   UPLOAD_DIR: Joi.string().default('./uploads'),
   DECISION_UPLOAD_DIR: Joi.string().default('./storage/uploads'),
-  MAX_UPLOAD_MB: Joi.number().positive().max(50).default(2),
+  // v1.22.1: at most 5 MB like every other upload (the proxies allow 6 MB per request).
+  MAX_UPLOAD_MB: Joi.number().positive().max(5).default(2),
   // Off unless explicitly enabled (SPEC.md §9.14).
   SWAGGER_ENABLED: Joi.boolean().default(false),
   SCHEDULER_ENABLED: Joi.boolean().default(true),

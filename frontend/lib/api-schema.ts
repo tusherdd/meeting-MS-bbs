@@ -863,8 +863,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload decision files (organizer, chair, members; after the start)
-         * @description PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB each, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.
+         * Upload one decision file (organizer, chair, members; after the start)
+         * @description Exactly ONE file per request (v1.22.1; send several files one after another). PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.
          */
         post: operations["DecisionsController_upload"];
         delete?: never;
@@ -2620,7 +2620,7 @@ export interface components {
             files: components["schemas"]["DecisionFileDto"][];
         };
         DecisionUploadDto: {
-            /** @description PDF, JPEG or PNG (checked by their bytes), max 5 MB each, max 10 per meeting. Image metadata (EXIF) is removed. */
+            /** @description Exactly one file per request (v1.22.1). PDF, JPEG or PNG (checked by their bytes), max 5 MB, max 10 per meeting. Image metadata (EXIF) is removed. */
             files: string[];
         };
         NoticeUploadDto: {
@@ -5397,7 +5397,7 @@ export interface operations {
                     "application/json": components["schemas"]["DecisionDetailDto"];
                 };
             };
-            /** @description No file, wrong type, unreadable, too many files */
+            /** @description No file, more than one file in the request, wrong type, unreadable, meeting already has 10 files */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -3836,7 +3836,7 @@
     },
     "/api/v1/meetings/{id}/decision/files": {
       "post": {
-        "description": "PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB each, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.",
+        "description": "Exactly ONE file per request (v1.22.1; send several files one after another). PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB, max 10 per meeting. Image metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair (not the uploader) get a bell notification. Audited per file.",
         "operationId": "DecisionsController_upload",
         "parameters": [
           {
@@ -3884,7 +3884,7 @@
             }
           },
           "400": {
-            "description": "No file, wrong type, unreadable, too many files"
+            "description": "No file, more than one file in the request, wrong type, unreadable, meeting already has 10 files"
           },
           "403": {
             "description": "Not the organizer / chair / a member (admins cannot upload)"
@@ -3901,7 +3901,7 @@
             "bearer": []
           }
         ],
-        "summary": "Upload decision files (organizer, chair, members; after the start)",
+        "summary": "Upload one decision file (organizer, chair, members; after the start)",
         "tags": [
           "Meeting minutes"
         ]
@@ -8792,7 +8792,9 @@
               "type": "string",
               "format": "binary"
             },
-            "description": "PDF, JPEG or PNG (checked by their bytes), max 5 MB each, max 10 per meeting. Image metadata (EXIF) is removed."
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "Exactly one file per request (v1.22.1). PDF, JPEG or PNG (checked by their bytes), max 5 MB, max 10 per meeting. Image metadata (EXIF) is removed."
           }
         },
         "required": [

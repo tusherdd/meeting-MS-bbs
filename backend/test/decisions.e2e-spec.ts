@@ -402,6 +402,27 @@ describe('v1.11: meeting decisions (e2e)', () => {
       );
     });
 
+    it('v1.22.1: two files in one request are refused (400, one file per request), nothing stored', async () => {
+      const res = await http()
+        .post(`${base(id)}/files`)
+        .set(as('member'))
+        .attach('files', PDF, {
+          filename: 'a.pdf',
+          contentType: 'application/pdf',
+        })
+        .attach('files', PDF, {
+          filename: 'b.pdf',
+          contentType: 'application/pdf',
+        })
+        .expect(400);
+      expect((res.body as { code: string }).code).toBe(
+        'DECISION_ONE_FILE_PER_REQUEST',
+      );
+      expect(
+        await ds.getRepository(MeetingDecisionFile).countBy({ meetingId: id }),
+      ).toBe(0);
+    });
+
     it('a DOCX stored before v1.22 is still downloaded as an attachment (even with ?inline=true)', async () => {
       const bytes = docx();
       const storedName = await app

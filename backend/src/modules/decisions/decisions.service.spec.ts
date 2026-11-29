@@ -180,6 +180,13 @@ describe('DecisionsService permissions', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('v1.22.1: two files in one request are refused with the one-file message', async () => {
+    const { service } = setup(meeting());
+    await expect(
+      service.upload(actor('mem'), ID, [pdfFile, pdfFile], null),
+    ).rejects.toThrow('একবারে একটি করে ফাইল পাঠান।');
+  });
+
   it('a member cannot delete another person’s file; the organizer can', async () => {
     const { service } = setup(meeting(), [
       { id: 'f1', uploadedById: 'chair', storedName: 'x' },
