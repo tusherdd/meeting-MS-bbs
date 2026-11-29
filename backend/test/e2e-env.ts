@@ -36,6 +36,10 @@ export function loadE2eEnv(): string {
     // Never send real mail and never run cron jobs unless a test does it explicitly.
     MAIL_DRY_RUN: 'true',
     SCHEDULER_ENABLED: test.SCHEDULER_ENABLED ?? 'false',
+    // No real Anthropic call in any e2e test, whatever .env says. This must happen here, before
+    // AppModule is imported: ConfigModule.forRoot() validates and caches the env at import time,
+    // so changing process.env later in a test file has no effect.
+    ANTHROPIC_API_KEY: '',
   });
   // Already checked against the dev DB_NAME above; inside the test process DB_NAME IS the test
   // database, so the variable is not needed any more (and would fail the env schema check).
