@@ -113,7 +113,8 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
       .attach('file', bytes, { filename: name, contentType: type });
 
   beforeAll(async () => {
-    // No AI in tests (no real Anthropic call, ever): the key is empty whatever .env says.
+    // No AI in tests (no real Anthropic call, ever): test/e2e-env.ts empties the key before
+    // AppModule is imported; set again here only as a second guard.
     process.env.ANTHROPIC_API_KEY = '';
     NOTICE = await sharp({
       create: { width: 400, height: 560, channels: 3, background: '#ffffff' },
