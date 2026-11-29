@@ -8,7 +8,10 @@ import { ParticipantRole } from '../meetings/enums/participant-role.enum';
 /** v1.22: 5 MB (was 10 MB). */
 export const MAX_DECISION_FILE_MB = 5;
 export const MAX_DECISION_FILE_BYTES = MAX_DECISION_FILE_MB * 1024 * 1024;
+/** At most this many minutes files per meeting. */
 export const MAX_DECISION_FILES = 10;
+/** v1.22.1 (owner decision 2026-11-29): exactly one file per upload request, like the web UI. */
+export const MAX_DECISION_FILES_PER_REQUEST = 1;
 
 export enum DecisionStatus {
   PENDING = 'PENDING',

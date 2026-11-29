@@ -301,7 +301,7 @@ export const decisionsApi = {
       query: { as, status, page, limit: DECISIONS_PAGE_SIZE },
     }),
   detail: (id: string) => api<DecisionDetail>(`${meetingPath(id)}/decision`),
-  /** One file per request (with progress), so a request never exceeds the 12 MB proxy limit. */
+  /** One file per request (with progress); the API accepts only one (v1.22.1), the proxies allow 6 MB. */
   upload: (id: string, file: File, onProgress?: (fraction: number) => void) => {
     const form = new FormData();
     form.append("files", file, file.name);

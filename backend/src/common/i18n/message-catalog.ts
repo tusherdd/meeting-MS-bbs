@@ -542,6 +542,10 @@ export const MESSAGE_CATALOG = {
     bn: 'একটি সভায় সর্বোচ্চ ১০টি কার্যবিবরণী ফাইল রাখা যায়।',
     en: 'A meeting can have at most 10 minutes files.',
   },
+  DECISION_ONE_FILE_PER_REQUEST: {
+    bn: 'একবারে একটি করে ফাইল পাঠান।',
+    en: 'Send one file per request.',
+  },
   DECISION_FILE_NOT_FOUND: {
     bn: 'কার্যবিবরণী ফাইলটি পাওয়া যায়নি।',
     en: 'The minutes file was not found.',

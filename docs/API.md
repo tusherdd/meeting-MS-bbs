@@ -157,7 +157,7 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 | GET | `/decisions/summary` | 👤 | Pending / Complete decision counts of the meetings I organize or chair (sidebar, dashboard) | — | 200 |
 | GET | `/decisions` | 👤 | Meetings by decision status | `page` (query), `limit` (query), `status` (query), `as` (query) | 200 |
 | GET | `/meetings/:id/decision` | 👤 | Decision of a meeting: status, files and what I may do | — | 200, 403, 404 |
-| POST | `/meetings/:id/decision/files` | 👤 | Upload decision files (organizer, chair, members; after the start) | `files`*, (multipart) | 201, 400, 403, 409, 413 |
+| POST | `/meetings/:id/decision/files` | 👤 | Upload one decision file (organizer, chair, members; after the start) | `files`*, (multipart) | 201, 400, 403, 409, 413 |
 | GET | `/meetings/:id/decision/files/:fileId` | 👤 | Download or show one minutes file (PDF / image inline, an old DOCX as attachment) | `inline` (query) | 200, 403, 404 |
 | DELETE | `/meetings/:id/decision/files/:fileId` | 👤 | Delete a decision file (uploader, organizer or chair) | — | 204, 403, 404 |
 
@@ -181,7 +181,7 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 
 ## Message codes
 
-236 codes from `backend/src/common/i18n/message-catalog.ts`. `{name}` = a value filled in at run time.
+237 codes from `backend/src/common/i18n/message-catalog.ts`. `{name}` = a value filled in at run time.
 
 | Code | English | Bangla |
 |---|---|---|
@@ -316,6 +316,7 @@ when it is empty) and the Bangla value in Bangla mode. English values must be La
 | `DECISION_FILE_UNREADABLE` | The file "{name}" could not be read: it is damaged or not a real PDF or image. | "{name}" ফাইলটি পড়া যায়নি: ফাইলটি নষ্ট অথবা আসল PDF বা ছবি নয়। |
 | `DECISION_FILE_TOO_LARGE` | The file can be at most 5 MB. | ফাইল সর্বোচ্চ ৫ MB হতে পারে। |
 | `DECISION_TOO_MANY_FILES` | A meeting can have at most 10 minutes files. | একটি সভায় সর্বোচ্চ ১০টি কার্যবিবরণী ফাইল রাখা যায়। |
+| `DECISION_ONE_FILE_PER_REQUEST` | Send one file per request. | একবারে একটি করে ফাইল পাঠান। |
 | `DECISION_FILE_NOT_FOUND` | The minutes file was not found. | কার্যবিবরণী ফাইলটি পাওয়া যায়নি। |
 | `DECISION_DELETE_FORBIDDEN` | Only the person who uploaded the file, the organizer or the president of the meeting can delete it. | শুধু ফাইলটি যিনি Upload করেছেন, সভার আয়োজক অথবা সভাপতি এটি মুছতে পারেন। |
 | `NOTICE_FORBIDDEN` | Only the officers of this meeting or an administrator can see its notice. | শুধু সভার সংশ্লিষ্ট কর্মকর্তা অথবা প্রশাসক এই সভার নোটিশ দেখতে পারেন। |

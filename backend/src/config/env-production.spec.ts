@@ -221,3 +221,39 @@ describe('deploy/backend.env.production.example (v1.22.1)', () => {
     expect(errorOf(filled)).toBe('');
   });
 });
+
+describe('MAX_UPLOAD_MB (v1.22.1: at most 5)', () => {
+  it('accepts 2 and 5, refuses 6', () => {
+    expect(errorOf({ ...prod(), MAX_UPLOAD_MB: '2' })).toBe('');
+    expect(errorOf({ ...prod(), MAX_UPLOAD_MB: '5' })).toBe('');
+    expect(errorOf({ ...prod(), MAX_UPLOAD_MB: '6' })).toMatch(/MAX_UPLOAD_MB/);
+  });
+});
+
+describe('backend/.env.example and the production example stay in sync (v1.22.1)', () => {
+  const names = (file: string) =>
+    new Set(
+      [
+        ...readFileSync(file, 'utf8').matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm),
+      ].map((m) => m[1]),
+    );
+  const dev = names(join(__dirname, '..', '..', '.env.example'));
+  const prodNames = names(
+    join(
+      __dirname,
+      '..',
+      '..',
+      '..',
+      'deploy',
+      'backend.env.production.example',
+    ),
+  );
+
+  it('list the same variable names', () => {
+    expect([...dev].sort()).toEqual([...prodNames].sort());
+  });
+
+  it('the removed SEED_OFFICER_DEFAULT_PASSWORD is gone', () => {
+    expect(dev.has('SEED_OFFICER_DEFAULT_PASSWORD')).toBe(false);
+  });
+});

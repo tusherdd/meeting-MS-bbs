@@ -29,7 +29,9 @@ the server runs `.next/standalone/server.js` with its own small `node_modules`.
 **Settings files** — `backend/.env` from `deploy/backend.env.production.example`, `frontend/.env.local` from
 `deploy/frontend.env.production.example` (every variable with a one-line comment, no real values). Generate NEW
 secrets on the server (Linux `openssl rand -base64 48`; Windows: the PowerShell line in the example file); never copy
-`.env` from a development computer, never commit, mail or log it. The API refuses to start in production with a
+`.env` from a development computer, never commit, mail or log it. Generate **every** secret with that command —
+`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `DB_PASSWORD` and (only if Swagger is on) `SWAGGER_PASSWORD`; the API checks
+the 32-character minimum only for the two JWT secrets, but the DB and Swagger passwords must be just as long and random. The API refuses to start in production with a
 missing / placeholder / too short secret, `E2E_TEST_HOOKS=true` or a `MAIL_REDIRECT_TO`.
 
 **`officers.csv` is personal data** (names, emails, phone numbers). Copy it only over an encrypted, admin-only way
@@ -235,12 +237,13 @@ notepad .env
 | `NODE_ENV` | `production` |
 | `APP_URL`, `FRONTEND_URL`, `CORS_ORIGINS` | `https://meeting.bbs.gov.bd` |
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_NAME` | `127.0.0.1` / `5432` / `bbs_meeting` / `bbs_meeting` |
-| `DB_PASSWORD` | B3 এর নতুন password |
+| `DB_PASSWORD` | B3 এর নতুন password — ওপরের secret command দিয়ে বানানো (B3 তে `\password` এ এটাই দিন) |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | ওপরের command এর দুটো **আলাদা** নতুন মান |
 | `UPLOAD_DIR` | `C:/bbs-meeting/uploads` |
 | `DECISION_UPLOAD_DIR` | `C:/bbs-meeting/decisions` |
 | `TRUST_PROXY` | `1` (IIS বা Caddy পেছনে) |
 | `MAIL_DRY_RUN` / `SCHEDULER_ENABLED` / `SWAGGER_ENABLED` | `false` / `true` / `false` |
+| `SWAGGER_PASSWORD` | শুধু Swagger চালু করলে — secret command দিয়ে বানানো |
 | SMTP, `SEED_SUPER_ADMIN_PASSWORD`, `DEFAULT_OFFICER_PASSWORD`, `ANTHROPIC_API_KEY` | README §4.4 অনুযায়ী |
 
 Path এ `/` ব্যবহার করুন (`C:/...`), Windows এ এটা ঠিকমতো চলে। `MAIL_REDIRECT_TO` খালি আর `E2E_TEST_HOOKS=false`

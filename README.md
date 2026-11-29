@@ -220,8 +220,8 @@ sent through the logged-in API, never by nginx or as static files.
 - Make it **writable only by the app user**:
   `sudo install -d -o bbsmeeting -g bbsmeeting -m 700 /opt/bbs-meeting/decisions` (the API also creates
   folders with mode 700 and files with mode 600).
-- nginx `client_max_body_size` must be **at least `12m`** (one file of up to 5 MB per request since v1.22,
-  plus form overhead; 12m leaves room; §4.7).
+- nginx `client_max_body_size` **`6m`** (v1.22.1: every upload is one file of at most 5 MB per request, plus form
+  overhead; IIS and Caddy use the same 6 MB; §4.7).
 
 ### 4.5 Migrations and seed
 
@@ -301,7 +301,7 @@ server {
     server_name meeting.bbs.gov.bd;
     # certbot fills in ssl_certificate / ssl_certificate_key
 
-    client_max_body_size 12m;              # minutes / notice files (5 MB each since v1.22, one per request) + overhead
+    client_max_body_size 6m;               # v1.22.1: one file of at most 5 MB per request + form overhead (same as IIS / Caddy)
 
     location /api/v1/ {
         proxy_pass http://127.0.0.1:4000;

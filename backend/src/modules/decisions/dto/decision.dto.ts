@@ -11,8 +11,10 @@ export class DecisionUploadDto {
   @ApiProperty({
     type: 'array',
     items: { type: 'string', format: 'binary' },
+    minItems: 1,
+    maxItems: 1,
     description:
-      'PDF, JPEG or PNG (checked by their bytes), max 5 MB each, max 10 per meeting. Image metadata (EXIF) is removed.',
+      'Exactly one file per request (v1.22.1). PDF, JPEG or PNG (checked by their bytes), max 5 MB, max 10 per meeting. Image metadata (EXIF) is removed.',
   })
   files!: unknown[];
 }

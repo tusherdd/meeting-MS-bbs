@@ -41,7 +41,7 @@ import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
 import type { AppRequest, AuthUser } from '../../common/types/auth-user';
 import { MeetingSummaryDto } from '../meetings/dto/meeting-response.dto';
 import { DOCX_MIME, fileDisposition } from './decision-file';
-import { MAX_DECISION_FILES } from './decision-rules';
+import { MAX_DECISION_FILES_PER_REQUEST } from './decision-rules';
 import { DecisionUploadErrorsInterceptor } from './decision-upload-errors.interceptor';
 import { DecisionsService, type IncomingFile } from './decisions.service';
 import {
@@ -108,21 +108,23 @@ export class DecisionsController {
   @Post('meetings/:id/decision/files')
   @UseInterceptors(
     DecisionUploadErrorsInterceptor,
-    FilesInterceptor('files', MAX_DECISION_FILES),
+    FilesInterceptor('files', MAX_DECISION_FILES_PER_REQUEST),
   )
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: DecisionUploadDto })
   @ApiOperation({
     summary:
-      'Upload decision files (organizer, chair, members; after the start)',
+      'Upload one decision file (organizer, chair, members; after the start)',
     description:
-      'PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB each, max 10 per meeting. Image ' +
+      'Exactly ONE file per request (v1.22.1; send several files one after another). ' +
+      'PDF, JPEG or PNG only (v1.22: no DOCX), checked by their bytes; max 5 MB, max 10 per meeting. Image ' +
       'metadata is removed. Not before the start, never for cancelled meetings. Organizer and chair ' +
       '(not the uploader) get a bell notification. Audited per file.',
   })
   @ApiCreatedResponse({ type: DecisionDetailDto })
   @ApiBadRequestResponse({
-    description: 'No file, wrong type, unreadable, too many files',
+    description:
+      'No file, more than one file in the request, wrong type, unreadable, meeting already has 10 files',
   })
   @ApiForbiddenResponse({
     description: 'Not the organizer / chair / a member (admins cannot upload)',
