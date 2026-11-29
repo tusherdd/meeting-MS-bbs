@@ -135,6 +135,9 @@ Officers log in with their official email and the office default password (`DEFA
 
 ## 4. Production deployment (one Linux server)
 
+> v1.22.1: the server may also be **Windows Server 2019 / 2022** — see [DEPLOY.md](DEPLOY.md) Part B
+> (`deploy/windows/`). This section is the Ubuntu guide (DEPLOY.md Part A).
+
 The example uses Ubuntu 24.04, the domain `meeting.bbs.gov.bd`, the system user `bbsmeeting` and the
 folder `/opt/bbs-meeting`. Adjust names to your server.
 
@@ -181,8 +184,7 @@ npm run build                             # also copies assets/fonts/ (NikoshBAN
 cd ../frontend
 npm ci
 echo "BACKEND_URL=http://127.0.0.1:4000" > .env.local
-npm run build                             # output: .next/standalone
-cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
+npm run build                             # output: .next/standalone (v1.22.1: also copies public/ and .next/static/ into it)
 ```
 
 ### 4.4 Backend settings (`backend/.env`)
@@ -228,6 +230,7 @@ cd /opt/bbs-meeting/app/backend
 npm run migration:run:prod      # uses dist/database/data-source.js
 # Officer list: copy officers.csv to src/database/seeds/data/ (scp; never into git), then:
 npm run seed                    # idempotent; prints created / skipped / existing
+npm prune --omit=dev            # v1.22.1: last step, removes the dev tools (seed needs them: run it before)
 ```
 
 ### 4.6 systemd services
@@ -362,12 +365,12 @@ Copy the backup folder to a second machine regularly.
 1. Read the release notes / `git log` for migrations and new `.env` variables.
 2. Back up first: run the `pg_dump` line from 4.8 by hand.
 3. `cd /opt/bbs-meeting/app && git fetch --tags && git checkout <new tag>`
-4. Backend: `cd backend && npm ci && npm run build && npm run migration:run:prod`
+4. Backend: `cd backend && npm ci && npm run build && npm run migration:run:prod && npm prune --omit=dev`
    (check that `dist/assets/fonts/` has `NikoshBAN.ttf` and the two `Tinos-*.ttf` files: the PDF reports need them;
    since v1.21 the OCR reads `ben.traineddata.gz` / `eng.traineddata.gz` from `dist/assets/tessdata/` or `backend/assets/tessdata/`)
 5. Add any new variables from `backend/.env.example` to `backend/.env`.
    v1.21: add the `notice-extract` location with `proxy_read_timeout 180s` to the nginx site (4.7), then `sudo nginx -t && sudo systemctl reload nginx`.
-6. Frontend: `cd ../frontend && npm ci && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/`
+6. Frontend: `cd ../frontend && npm ci && npm run build` (copies `public/` and `.next/static/` into `.next/standalone/`)
 7. `sudo systemctl restart bbs-meeting-api bbs-meeting-web`
 8. Check: `curl -s https://meeting.bbs.gov.bd/api/v1/health` shows `"status":"ok"`; log in; open a report PDF.
 9. If something is wrong: check out the previous tag, rebuild, restart; restore the database dump only if a
