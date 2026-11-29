@@ -235,6 +235,9 @@ npm prune --omit=dev            # v1.22.1: last step, removes the dev tools (see
 
 ### 4.6 systemd services
 
+> v1.22.1: the maintained files are `deploy/linux/` (`<SERVER_USER>` placeholder, `EnvironmentFile`, `RestartSec`);
+> `backend/.env` from `deploy/backend.env.production.example`. The blocks below show the idea.
+
 `/etc/systemd/system/bbs-meeting-api.service`:
 
 ```ini
@@ -279,6 +282,10 @@ journalctl -u bbs-meeting-api -f          # logs (never contain passwords, token
 ```
 
 ### 4.7 nginx with HTTPS (one domain)
+
+> v1.22.1: use `deploy/linux/nginx-bbs-meeting.conf` (`<DOMAIN>` placeholder). nginx does not start with a
+> `listen 443 ssl` block that has no certificate yet, so get it first with `certbot certonly --standalone` (see the
+> file header) instead of `certbot --nginx` below.
 
 `/etc/nginx/sites-available/bbs-meeting`:
 
@@ -336,13 +343,13 @@ sudo certbot --nginx -d meeting.bbs.gov.bd   # HTTPS certificate with automatic 
 The backend sends HSTS and its own CSP in production; the frontend sends its CSP and security
 headers from `next.config.ts`.
 
-### 4.8 Daily backup (30 days)
+### 4.8 Daily backup (14 days)
 
 `/etc/cron.d/bbs-meeting-backup`:
 
 ```cron
-30 2 * * * postgres pg_dump -Fc bbs_meeting > /var/backups/bbs-meeting/bbs_meeting-$(date +\%F).dump && find /var/backups/bbs-meeting -name '*.dump' -mtime +30 -delete
-45 2 * * * root tar -czf /var/backups/bbs-meeting/uploads-$(date +\%F).tar.gz -C /opt/bbs-meeting uploads decisions && find /var/backups/bbs-meeting -name 'uploads-*.tar.gz' -mtime +30 -delete
+30 2 * * * postgres pg_dump -Fc bbs_meeting > /var/backups/bbs-meeting/bbs_meeting-$(date +\%F).dump && find /var/backups/bbs-meeting -name '*.dump' -mtime +14 -delete
+45 2 * * * root tar -czf /var/backups/bbs-meeting/uploads-$(date +\%F).tar.gz -C /opt/bbs-meeting uploads decisions && find /var/backups/bbs-meeting -name 'uploads-*.tar.gz' -mtime +14 -delete
 ```
 
 ```bash

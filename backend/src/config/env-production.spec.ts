@@ -156,3 +156,68 @@ describe('env-placeholders helpers', () => {
     expect(isPlaceholder('DB_PASSWORD', '', new Map())).toBe(false);
   });
 });
+
+describe('deploy/backend.env.production.example (v1.22.1)', () => {
+  const file = join(
+    __dirname,
+    '..',
+    '..',
+    '..',
+    'deploy',
+    'backend.env.production.example',
+  );
+  const text = readFileSync(file, 'utf8');
+  const values = parseExample(text);
+
+  it('lists every variable of EnvVars (by name, including commented optional ones)', () => {
+    const source = readFileSync(join(__dirname, 'env.validation.ts'), 'utf8');
+    const iface = /export interface EnvVars \{([\s\S]*?)\n\}/.exec(source)![1];
+    const names = [...iface.matchAll(/^\s+([A-Z][A-Z0-9_]+)\??:/gm)]
+      .map((m) => m[1])
+      .filter((n) => n !== 'DB_NAME_TEST'); // e2e test database only
+    const missing = names.filter(
+      (n) => !new RegExp(`^#?\\s*${n}=`, 'm').test(text),
+    );
+    expect(missing).toEqual([]);
+    expect(values.get('MAIL_REDIRECT_TO')).toBe('');
+    expect(values.get('E2E_TEST_HOOKS')).toBe('false');
+  });
+
+  it('holds no secret value (every secret is empty)', () => {
+    for (const key of [
+      'JWT_ACCESS_SECRET',
+      'JWT_REFRESH_SECRET',
+      'DB_PASSWORD',
+      'SMTP_PASSWORD',
+      'SWAGGER_PASSWORD',
+      'SEED_SUPER_ADMIN_PASSWORD',
+      'DEFAULT_OFFICER_PASSWORD',
+      'ANTHROPIC_API_KEY',
+    ]) {
+      expect(values.get(key)).toBe('');
+    }
+  });
+
+  it('refuses to start as long as the blanks are not filled in', () => {
+    const env = Object.fromEntries(values);
+    expect(errorOf(env)).not.toBe('');
+  });
+
+  it('starts once the blanks are filled in (its fixed values are valid)', () => {
+    const filled: Record<string, string> = {
+      ...Object.fromEntries(values),
+      APP_URL: 'https://meeting.bbs.gov.bd',
+      FRONTEND_URL: 'https://meeting.bbs.gov.bd',
+      CORS_ORIGINS: 'https://meeting.bbs.gov.bd',
+      DB_PASSWORD: 'Db-' + 'q'.repeat(40),
+      JWT_ACCESS_SECRET: 'A1'.repeat(24),
+      JWT_REFRESH_SECRET: 'B2'.repeat(24),
+      SMTP_HOST: 'smtp.bbs.gov.bd',
+      MAIL_FROM: 'BBS <no-reply@bbs.gov.bd>',
+      UPLOAD_DIR: '/opt/bbs-meeting/uploads',
+      DECISION_UPLOAD_DIR: '/opt/bbs-meeting/decisions',
+      DEFAULT_OFFICER_PASSWORD: 'Testpass2026',
+    };
+    expect(errorOf(filled)).toBe('');
+  });
+});

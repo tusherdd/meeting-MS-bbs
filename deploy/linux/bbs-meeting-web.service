@@ -1,15 +1,24 @@
-# /etc/systemd/system/bbs-meeting-web.service (same as README §4.6)
+# /etc/systemd/system/bbs-meeting-web.service — BBS Meeting frontend (v1.22.1; README §4.6).
+# Replace <SERVER_USER> with the app's own non-root account (README §4.1: bbsmeeting). Never root.
+#
+# EnvironmentFile (optional, "-"): frontend/.env.local from deploy/frontend.env.production.example.
+# BACKEND_URL there is used by `npm run build`; NODE_ENV / PORT / HOSTNAME are set below.
 [Unit]
 Description=BBS Meeting frontend
 After=network.target bbs-meeting-api.service
 
 [Service]
-User=bbsmeeting
+Type=simple
+User=<SERVER_USER>
+Group=<SERVER_USER>
 WorkingDirectory=/opt/bbs-meeting/app/frontend/.next/standalone
+EnvironmentFile=-/opt/bbs-meeting/app/frontend/.env.local
 Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
 ExecStart=/usr/bin/node server.js
 Restart=on-failure
+RestartSec=5
 NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

@@ -5,60 +5,147 @@ Both are supported with the same code. Files: `deploy/linux/`, `deploy/windows/`
 
 ## Rules for both systems
 
-**Backend build order** — `npm ci` installs the dev tools too (TypeScript and Nest CLI for the build, `ts-node` for
-the seed); remove them at the end:
+**Backend order — always this, on every install and update:**
 
 ```
 npm ci  →  npm run build  →  npm run migration:run:prod  →  npm run seed (only when needed)  →  npm prune --omit=dev
 ```
 
-- `npm run seed` and `npm run users:apply-default-password` run through `ts-node` (dev): run them **before**
-  `npm prune --omit=dev`. Later: `npm ci` again first (brings the dev tools back), then prune again.
-- `migration:run:prod` uses `dist/` and `typeorm` (a normal dependency): it also works after the prune.
-  Undo the last migration after a prune: `npx typeorm -d dist/database/data-source.js migration:revert`.
-- Frontend: `npm ci` → `npm run build`. Since v1.22.1 `npm run build` also copies `public/` and `.next/static/` into
-  `.next/standalone/` (`scripts/standalone-assets.mjs`, works on every OS); the server runs
-  `.next/standalone/server.js` with its own `node_modules`.
-- Production dependencies are checked with `npm audit --omit=dev` (state in `docs/progress/v1.22.1.md`).
+Why this order:
+1. `npm ci` installs exactly the lockfile, **including the dev tools**: TypeScript / Nest CLI for the build and
+   `ts-node` for the seed.
+2. `npm run build` needs those dev tools and creates `dist/` (with fonts and OCR data in `dist/assets/`).
+3. `npm run migration:run:prod` brings the database schema to the version of the new code **before** the app
+   starts; it uses `dist/` and `typeorm` (a normal dependency).
+4. `npm run seed` needs the migrated tables and still needs `ts-node` → after the migration, before the prune.
+   Same for `npm run users:apply-default-password`.
+5. `npm prune --omit=dev` comes **last**: it removes compilers and test tools from the server (smaller, less to
+   attack). Later commands that need them start with `npm ci` again.
 
-**Test tools never run on the server** — `vitest` (frontend unit tests), `jest` and `@playwright/test` are dev
-dependencies only. They are never started on the server and are not in any production build: backend `dist/` has no
-tests, frontend `.next/standalone/` has no `e2e/`, `tests/` or test runner. The open `npm audit` findings in `vitest`
-therefore do not reach production (frontend `npm audit --omit=dev`: 0).
+After a prune, undo the last migration with `npx typeorm -d dist/database/data-source.js migration:revert`.
+Frontend: `npm ci` → `npm run build` (copies `public/` and `.next/static/` into `.next/standalone/` itself, every OS);
+the server runs `.next/standalone/server.js` with its own small `node_modules`.
+
+**Settings files** — `backend/.env` from `deploy/backend.env.production.example`, `frontend/.env.local` from
+`deploy/frontend.env.production.example` (every variable with a one-line comment, no real values). Generate NEW
+secrets on the server (Linux `openssl rand -base64 48`; Windows: the PowerShell line in the example file); never copy
+`.env` from a development computer, never commit, mail or log it. The API refuses to start in production with a
+missing / placeholder / too short secret, `E2E_TEST_HOOKS=true` or a `MAIL_REDIRECT_TO`.
+
+**`officers.csv` is personal data** (names, emails, phone numbers). Copy it only over an encrypted, admin-only way
+(Linux: `scp` to the server; Windows: RDP drive / admin share to an Administrators-only folder), never mail it,
+never put it into git (`seeds/data/` is git-ignored). Put it into `backend/src/database/seeds/data/`, run
+`npm run seed`, check the output, then **delete it** from the server (and from the copy source if it was temporary).
+
+**Test tools never run on the server** — `vitest`, `jest` and `@playwright/test` are dev dependencies only; no
+production build contains tests (backend `dist/`, frontend `.next/standalone/`). The open `npm audit` findings in
+`vitest` do not reach production (frontend `npm audit --omit=dev`: 0).
 
 **Only 80 / 443 open** — the backend (4000), the frontend (3000) and PostgreSQL (5432) listen on `127.0.0.1` only and
 are never reachable from the network. Remote admin (SSH / RDP) only from the office network.
 
-**New secrets on the server** — never copy `.env` from a development computer. Generate new values for
-`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, the DB password, `SEED_SUPER_ADMIN_PASSWORD`; `DEFAULT_OFFICER_PASSWORD`
-is the office's announced value. Never commit, mail or log them.
+**Smoke check** after every install, update or rollback: `GET /api/v1/health` on the server answers
+`"status":"ok"` with `"database":{"status":"up", …}` (HTTP 200; 503 = database down), then in a browser from an
+office PC: log in, open a meeting and its notice, upload a PDF notice, open a report PDF.
 
 ---
 
 # Part A: Ubuntu
 
-The full step-by-step guide is [README.md §4](README.md#4-production-deployment-one-linux-server); the config files
-from it are in `deploy/linux/` (systemd units, nginx site, backup cron). Short order:
+Details: [README.md §4](README.md#4-production-deployment-one-linux-server). Files: `deploy/linux/` (replace
+`<SERVER_USER>` with the app account, e.g. `bbsmeeting`, and `<DOMAIN>` with the site name). Never run the app as root.
 
-1. Packages, user `bbsmeeting`, Node.js 24, Chrome libraries (README §4.1); PostgreSQL role + database (§4.2).
-2. `git clone` to `/opt/bbs-meeting/app`, checkout the release tag (§4.3).
-3. `backend/.env` from `backend/.env.example` with NEW secrets, `chmod 600` (§4.4).
-4. Backend: `npm ci` → `npx puppeteer browsers install chrome` → `npm run build` → `npm run migration:run:prod`
-   → `npm run seed` (§4.5) → `npm prune --omit=dev`. Frontend: `npm ci` → `npm run build`.
-5. `sudo cp deploy/linux/bbs-meeting-*.service /etc/systemd/system/` → `sudo systemctl daemon-reload` →
-   `sudo systemctl enable --now bbs-meeting-api bbs-meeting-web` (§4.6).
-6. nginx: `deploy/linux/nginx-bbs-meeting.conf` → `/etc/nginx/sites-available/bbs-meeting`, certbot (§4.7).
-7. Firewall:
-   ```bash
-   sudo ufw default deny incoming && sudo ufw default allow outgoing
-   sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
-   sudo ufw allow from <office network, e.g. 10.10.0.0/16> to any port 22 proto tcp
-   sudo ufw enable && sudo ufw status verbose
-   ```
-8. Backups: `deploy/linux/bbs-meeting-backup.cron` → `/etc/cron.d/bbs-meeting-backup` (§4.8); restore:
-   `deploy/restore.md`.
-9. First login (§4.9); update checklist (§4.10, then `npm prune --omit=dev` after the backend build); rollback:
-   previous tag, same build steps; restore the database only if a migration damaged data.
+**A1. Server, Node, PostgreSQL** — packages, user `bbsmeeting`, Node.js 24 (same version as development), Chrome
+libraries (README §4.1); PostgreSQL role `bbs_meeting` with a NEW strong password + database (§4.2).
+
+**A2. Code and settings**
+
+```bash
+sudo -u bbsmeeting -H bash
+cd /opt/bbs-meeting && git clone https://github.com/tusherdd/meeting-MS-bbs.git app
+cd app && git checkout <release tag>
+cp deploy/backend.env.production.example backend/.env && chmod 600 backend/.env
+openssl rand -base64 48        # once per secret; paste into backend/.env (nano backend/.env)
+cp deploy/frontend.env.production.example frontend/.env.local
+```
+
+**A3. Build (order and reasons: see "Rules")**
+
+```bash
+cd /opt/bbs-meeting/app/backend
+npm ci
+npx puppeteer browsers install chrome         # Chrome for the PDFs, in ~/.cache/puppeteer of bbsmeeting
+npm run build
+npm run migration:run:prod
+# officers.csv (personal data): scp it to src/database/seeds/data/, then
+npm run seed
+shred -u src/database/seeds/data/officers.csv # delete after the import
+npm prune --omit=dev
+cd ../frontend && npm ci && npm run build
+```
+
+**A4. Services** — as root:
+
+```bash
+sudo cp /opt/bbs-meeting/app/deploy/linux/bbs-meeting-*.service /etc/systemd/system/
+sudo sed -i 's/<SERVER_USER>/bbsmeeting/g' /etc/systemd/system/bbs-meeting-*.service
+sudo systemctl daemon-reload && sudo systemctl enable --now bbs-meeting-api bbs-meeting-web
+journalctl -u bbs-meeting-api -n 50           # logs never contain passwords, tokens or request bodies
+```
+
+**A5. nginx + HTTPS** — `deploy/linux/nginx-bbs-meeting.conf` → `/etc/nginx/sites-available/bbs-meeting`,
+replace `<DOMAIN>`, get the certificate first (`certbot certonly --standalone`, commands in the file header), remove
+the `#` of the two `ssl_certificate` lines, `sudo ln -s /etc/nginx/sites-available/bbs-meeting /etc/nginx/sites-enabled/`,
+`sudo nginx -t && sudo systemctl reload nginx`. notice-extract has `proxy_read_timeout 180s`.
+
+**A6. Firewall**
+
+```bash
+sudo ufw default deny incoming && sudo ufw default allow outgoing
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
+sudo ufw allow from <office network, e.g. 10.10.0.0/16> to any port 22 proto tcp
+sudo ufw enable && sudo ufw status verbose
+```
+
+**A7. Backups** — `deploy/linux/bbs-meeting-backup.cron` → `/etc/cron.d/bbs-meeting-backup` (database + upload
+folders, 14 days; `sudo mkdir -p /var/backups/bbs-meeting && sudo chown postgres:postgres /var/backups/bbs-meeting`).
+Copy them to a second machine regularly. Restore: `deploy/restore.md`.
+
+**A8. Smoke check**
+
+```bash
+systemctl is-active bbs-meeting-api bbs-meeting-web          # active active
+curl -s http://127.0.0.1:4000/api/v1/health                  # "status":"ok" … "database":{"status":"up"
+curl -sI https://<DOMAIN>/ | head -1                         # HTTP/2 200 (or a redirect to /login)
+```
+
+Then the browser checks from "Rules". First login: README §4.9.
+
+**A9. Update to a new tag**
+
+```bash
+sudo -u postgres pg_dump -Fc bbs_meeting > /var/backups/bbs-meeting/before-update-$(date +%F).dump   # backup first
+cd /opt/bbs-meeting/app && git fetch --tags && git checkout <new tag>
+cd backend && npm ci && npm run build && npm run migration:run:prod && npm prune --omit=dev
+cd ../frontend && npm ci && npm run build
+sudo systemctl restart bbs-meeting-api bbs-meeting-web
+```
+
+New variables from the release notes → `backend/.env`. Then A8.
+
+**A10. Rollback to the previous tag**
+
+```bash
+cd /opt/bbs-meeting/app/backend
+# only if the new tag added a migration that must be undone — BEFORE switching the code:
+npx typeorm -d dist/database/data-source.js migration:revert
+cd .. && git checkout <previous tag>
+cd backend && npm ci && npm run build && npm prune --omit=dev
+cd ../frontend && npm ci && npm run build
+sudo systemctl restart bbs-meeting-api bbs-meeting-web
+```
+
+Then A8. Restore the database from the A9 dump only if a migration damaged data (`deploy/restore.md`).
 
 ---
 
@@ -129,17 +216,19 @@ git config core.sshCommand "ssh -i C:/bbs-meeting/secrets/deploy_key"
 git checkout <release tag>
 ```
 
-## B5. `.env` (example থেকে, নতুন secret দিয়ে)
+## B5. `.env` (production example থেকে, নতুন secret দিয়ে)
+
+`deploy\backend.env.production.example` এ প্রতিটা variable এর নাম আর এক লাইনের ব্যাখ্যা আছে, কোনো আসল মান নেই।
 
 ```powershell
 cd C:\bbs-meeting\app\backend
-Copy-Item .env.example .env
+Copy-Item ..\deploy\backend.env.production.example .env
 # প্রতিটা secret এর জন্য আলাদা করে চালান, ফলাফল .env এ বসান (কোথাও save / mail করবেন না):
 $b = New-Object byte[] 48; (New-Object Security.Cryptography.RNGCryptoServiceProvider).GetBytes($b); [Convert]::ToBase64String($b)
 notepad .env
 ```
 
-`.env` এ production মান (পুরো তালিকা README §4.4):
+`.env` এ যা বসাবেন (বাকিগুলোর মান ফাইলেই ঠিক করা আছে):
 
 | Variable | মান |
 |---|---|
@@ -154,13 +243,19 @@ notepad .env
 | `MAIL_DRY_RUN` / `SCHEDULER_ENABLED` / `SWAGGER_ENABLED` | `false` / `true` / `false` |
 | SMTP, `SEED_SUPER_ADMIN_PASSWORD`, `DEFAULT_OFFICER_PASSWORD`, `ANTHROPIC_API_KEY` | README §4.4 অনুযায়ী |
 
-Path এ `/` ব্যবহার করুন (`C:/...`), Windows এ এটা ঠিকমতো চলে। Frontend:
+Path এ `/` ব্যবহার করুন (`C:/...`), Windows এ এটা ঠিকমতো চলে। `MAIL_REDIRECT_TO` খালি আর `E2E_TEST_HOOKS=false`
+রাখুন — নইলে API চালু হবে না। কোনো secret খালি, ছোট বা example এর মতো থাকলেও API চালু হবে না (error এ শুধু
+variable এর নাম থাকে, মান নয়)। Frontend:
 
 ```powershell
-Set-Content C:\bbs-meeting\app\frontend\.env.local "BACKEND_URL=http://127.0.0.1:4000"
+Copy-Item C:\bbs-meeting\app\deploy\frontend.env.production.example C:\bbs-meeting\app\frontend\.env.local
 ```
 
 ## B6. Build → migration → seed → prune
+
+এই ক্রমই কেন (বিস্তারিত ওপরের "Rules"): `npm ci` build আর seed এর dev tool সহ সব install করে → `build` সেই tool
+দিয়ে `dist\` বানায় → `migration:run:prod` app চালুর আগে database কে নতুন code এর মতো করে → `seed` এর table আর
+`ts-node` লাগে, তাই migration এর পরে, prune এর আগে → `npm prune --omit=dev` সবশেষে dev tool সরিয়ে দেয়।
 
 ```powershell
 cd C:\bbs-meeting\app\backend
@@ -168,8 +263,10 @@ npm ci                          # PDF এর Chrome নিজে থেকে ba
 npm run build
 Test-Path dist\assets\fonts\NikoshBAN.ttf, dist\assets\tessdata\ben.traineddata.gz   # দুটোই True
 npm run migration:run:prod
-# Officer list: officers.csv → src\database\seeds\data\ (git এ কখনো নয়), তারপর:
+# officers.csv = ব্যক্তিগত তথ্য: শুধু RDP drive / admin share দিয়ে আনুন, mail বা git এ কখনো নয়
+#   → src\database\seeds\data\officers.csv, তারপর:
 npm run seed
+Remove-Item src\database\seeds\data\officers.csv        # import এর পরে মুছে ফেলুন (আনার জায়গা থেকেও)
 npm prune --omit=dev
 
 cd ..\frontend
@@ -243,7 +340,8 @@ PostgreSQL কখনো public নয় (B3: শুধু localhost)।
 
 ```powershell
 Get-Service bbs-meeting-api, bbs-meeting-web           # দুটোই Running
-Invoke-RestMethod http://127.0.0.1:4000/api/v1/health   # status = ok
+$h = Invoke-RestMethod http://127.0.0.1:4000/api/v1/health
+$h.status; $h.database.status                          # ok, up  (DB বন্ধ থাকলে 503)
 Get-Content C:\bbs-meeting\logs\bbs-meeting-api.err.log -Tail 20
 ```
 
