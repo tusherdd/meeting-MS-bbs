@@ -380,6 +380,8 @@ const bnMessages = {
   },
   /** v1.17: the shared file viewer side panel (SPEC.md §13.22). */
   fileViewer: {
+    /** v1.23 (SPEC.md §6.14): a file removed by the storage cleanup (no view / download). */
+    removedForStorage: "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।",
     view: "দেখুন",
     download: "ডাউনলোড",
     close: "Close",
@@ -968,6 +970,31 @@ const bnMessages = {
       },
       aiNoKey: "API key সেট করা নেই।",
       saved: "সেটিংস সংরক্ষণ করা হয়েছে।",
+      /** v1.23 part 1 (SPEC.md §6.14): storage limit of meeting files. */
+      storage: {
+        title: "ফাইল সংরক্ষণ",
+        intro:
+          "সভার নোটিশ, অন্যান্য সংযুক্তি ও কার্যবিবরণী ফাইল এই সীমার মধ্যে গোনা হয় (প্রোফাইল ছবি নয়)। সীমার কারণে কোনো Upload বন্ধ হয় না।",
+        usageLabel: "ব্যবহৃত জায়গা",
+        usage: (used: string, limit: string) => `${used} / ${limit}`,
+        fileCount: (n: string) => `${n}টি ফাইল`,
+        percent: (p: string) => `${p}%`,
+        limitGb: "সংরক্ষণের সীমা (GB)",
+        limitHint: "১ থেকে ১০০০০ GB।",
+        warningPercent: "সতর্কতার সীমা (%)",
+        warningHint: "ব্যবহৃত জায়গা সীমার এই শতাংশে পৌঁছালে প্রশাসকদের দিনে সর্বোচ্চ একবার জানানো হবে।",
+        cleanup: "স্বয়ংক্রিয় পরিষ্কার চালু",
+        cleanupHint:
+          "প্রতি রাত ২টায় সীমার বেশি হলে সম্পন্ন বা বাতিল সভার সবচেয়ে পুরোনো ফাইল মুছে ফেলা হয়। চলমান সভার ফাইল কখনো মোছা হয় না।",
+        invalidLimit: "সংরক্ষণের সীমা ১ থেকে ১০০০০ GB-এর মধ্যে একটি পূর্ণসংখ্যা হতে হবে।",
+        invalidWarning: "সতর্কতার সীমা ১ থেকে ১০০ শতাংশের মধ্যে একটি পূর্ণসংখ্যা হতে হবে।",
+        preview: "পূর্বরূপ দেখুন",
+        previewResult: (files: string, size: string) =>
+          `পরের বার ${files}টি ফাইল মুছে ফেলা হবে (${size})। এখন কিছুই মোছা হয়নি।`,
+        previewNothing: "পরের বার কোনো ফাইল মুছে ফেলা হবে না।",
+        previewOff: "স্বয়ংক্রিয় পরিষ্কার বন্ধ, তাই কোনো ফাইল মুছে ফেলা হবে না।",
+        previewStillOver: "এরপরও জায়গা সীমার বেশি থাকবে, কারণ বাকি ফাইলগুলো চলমান সভার।",
+      },
     },
     outboxTitle: "ইমেইল সারি",
     outboxStatus: {
@@ -1049,6 +1076,8 @@ const bnMessages = {
       MEETING_ATTACHMENT_REMOVED: "সংযুক্তি বাদ",
       NOTICE_EXTRACTED: "নোটিশ থেকে ফর্ম পূরণ",
       SETTING_CHANGED: "সেটিংস পরিবর্তন",
+      STORAGE_FILE_REMOVED: "জায়গা খালি করতে ফাইল মুছে ফেলা",
+      STORAGE_CLEANUP_RUN: "স্বয়ংক্রিয় ফাইল পরিষ্কার",
       OFFICE_REPORT_EXPORTED: "অফিস রিপোর্ট PDF Download",
       MEETING_DECISION_UPLOADED: "সভা কার্যবিবরণী Upload",
       MEETING_DECISION_DELETED: "সভা কার্যবিবরণী ফাইল মুছে ফেলা",

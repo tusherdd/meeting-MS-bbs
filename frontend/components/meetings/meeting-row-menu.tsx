@@ -191,13 +191,15 @@ export function MeetingRowMenu({
     setOpening(true);
     try {
       const detail = await decisionsApi.detail(meeting.id);
-      if (can.minutes === "download" && detail.files.length === 1) {
-        saveBlob(await decisionsApi.download(meeting.id, detail.files[0].id));
+      // v1.23: files removed by the storage cleanup are left out (the minutes page lists them).
+      const stored = detail.files.filter((f) => !f.removed);
+      if (can.minutes === "download" && stored.length === 1) {
+        saveBlob(await decisionsApi.download(meeting.id, stored[0].id));
         return;
       }
       setManageMinutes(detail.canUpload || detail.files.some((f) => f.canDelete));
       setViewerFiles(
-        detail.files.map((f) => ({
+        stored.map((f) => ({
           id: f.id,
           name: f.originalName,
           mime: f.mime,
@@ -211,6 +213,8 @@ export function MeetingRowMenu({
     }
   }
 
+  const removedClass =
+    "block w-full px-4 py-2.5 text-left text-sm text-slate-600 focus:bg-slate-50 focus:outline-none";
   const itemClass =
     "block w-full px-4 py-2.5 text-left text-sm text-slate-800 hover:bg-slate-50 focus:bg-brand-50 focus:outline-none";
 
@@ -262,7 +266,14 @@ export function MeetingRowMenu({
               {t.rowMenu.view}
             </Link>
           )}
-          {can.noticeAction && (
+          {/* v1.23 (SPEC.md §6.14): removed by the storage cleanup → text only (disabled item). */}
+          {can.noticeAction === "removed" && (
+            <div role="menuitem" tabIndex={-1} aria-disabled="true" className={removedClass}>
+              <span className="block font-medium">{t.notice.label}</span>
+              <span data-testid="row-menu-removed">{t.fileViewer.removedForStorage}</span>
+            </div>
+          )}
+          {(can.noticeAction === "view" || can.noticeAction === "download") && (
             <button
               role="menuitem"
               tabIndex={-1}
@@ -272,6 +283,12 @@ export function MeetingRowMenu({
             >
               {can.noticeAction === "view" ? t.rowMenu.viewNotice : t.rowMenu.downloadNotice}
             </button>
+          )}
+          {can.minutes === "removed" && (
+            <div role="menuitem" tabIndex={-1} aria-disabled="true" className={removedClass}>
+              <span className="block font-medium">{t.decisions.title}</span>
+              <span data-testid="row-menu-removed">{t.fileViewer.removedForStorage}</span>
+            </div>
           )}
           {(can.minutes === "view" || can.minutes === "download") && (
             <button

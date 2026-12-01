@@ -45,7 +45,7 @@ There is no separate database project: TypeORM entities, migrations and seeds ar
 | Auth | JWT access + refresh tokens, passwords hashed with argon2id |
 | API docs | Swagger (OpenAPI) at `/api/docs` |
 | Mail | Nodemailer over SMTP (settings in `.env`), sent through a DB outbox |
-| Scheduling | `@nestjs/schedule` (outbox worker every minute, daily outbox cleanup, meeting auto-complete every 15 min); off when `SCHEDULER_ENABLED=false`. A job never crashes the app or blocks other jobs; a temporary DB connection error is logged once as a short WARN and retried on the next tick (`common/scheduling/scheduled-job.ts`) |
+| Scheduling | `@nestjs/schedule` (outbox worker every minute, daily outbox cleanup, meeting auto-complete every 15 min, v1.23: storage cleanup 02:00 Asia/Dhaka + hourly storage warning check); off when `SCHEDULER_ENABLED=false`. A job never crashes the app or blocks other jobs; a temporary DB connection error is logged once as a short WARN and retried on the next tick (`common/scheduling/scheduled-job.ts`) |
 | Tests | Jest unit tests (mocks) + e2e tests on a separate database `DB_NAME_TEST` (`backend/.env.test`) |
 | PDF | Puppeteer (HTML → PDF) — required so Bangla text shapes correctly; fonts embedded from `backend/assets/fonts/`: **NikoshBAN** for Bangla, **Tinos** for English (no internet fonts, §13.10) |
 | OCR (v1.21) | `tesseract.js` (WASM, `ben`+`eng` traineddata in `backend/assets/tessdata/`, Apache-2.0), `pdfjs-dist` (legacy Node build), `@napi-rs/canvas` (render fallback) — npm only (v1.22: `mammoth` / DOCX removed), no system tools (§6.12) |
@@ -639,6 +639,60 @@ the form UI. Module `modules/notice-extract/`.
 - UI: admin menu item "সেটিংস" / "Settings" → `/admin/settings`: radio group "নোটিশ পড়ার পদ্ধতি" with
   "নিজস্ব OCR (ফ্রি, অফিসের বাইরে যায় না)" and "AI (আরও নির্ভুল)" + "Save". The AI option is disabled with the note
   "API key সেট করা নেই।" while no key is set.
+- v1.23 part 1: three more keys for the storage limit (§6.14): `storageLimitGb`, `storageWarningPercent`,
+  `storageCleanupEnabled`, plus two internal dates (`storageWarningSentOn`, `storageOverLimitSentOn`, not editable,
+  not audited). `GET /admin/settings` returns the three settings too; every `PATCH /admin/settings` field is now
+  optional (an empty body → 400 `SETTINGS_NOTHING_TO_CHANGE`); each changed key is one `SETTING_CHANGED` entry.
+
+### 6.14 Storage limit "ফাইল সংরক্ষণ" with automatic cleanup (v1.23 part 1, owner request 2026-12-01)
+A limit for the disk space of **meeting files**: the notice (§6.8), the other attachments (§6.11) and the minutes (§6.9).
+**Profile photos are not counted and never removed.** Module `modules/storage/`: pure rules in `storage-rules.ts`,
+`storage.service.ts` (usage, preview, jobs), `storage.controller.ts`, `file-removed.ts` (the 410 helper).
+- **Settings** (`app_settings`, §6.13; ADMIN / SUPER_ADMIN on `/admin/settings`): `storageLimitGb` whole number 1–10000,
+  default **100** (1 GB = 1024³ bytes; 400 `SETTINGS_STORAGE_LIMIT_INVALID`); `storageWarningPercent` whole percent 1–100,
+  default **80** (400 `SETTINGS_STORAGE_WARNING_INVALID`); `storageCleanupEnabled` boolean, default **on**
+  (400 `SETTINGS_STORAGE_CLEANUP_INVALID`). A missing or broken stored value = the default.
+- **Soft delete** (migration `FileSoftDelete1795600000000`): `deletedAt` (timestamptz, null) and `deletedReason`
+  (varchar 30, null; `STORAGE_LIMIT`) on `meeting_notice_files`, `meeting_attachments`, `meeting_decision_files`. The row
+  stays; only the bytes on disk are removed.
+- **Used space** = sum of `size` of the rows with `deletedAt` IS NULL in the three tables.
+- **Nightly job** 02:00 Asia/Dhaka (`@nestjs/schedule`, off when `SCHEDULER_ENABLED=false`): never two runs at once
+  (`ScheduledJob` in the process + a PostgreSQL advisory lock across processes). When used > limit **and** cleanup is
+  on: the **oldest uploaded** files first (`createdAt`, ties by id), **only of meetings with status COMPLETED or
+  CANCELLED — never of SCHEDULED ("চলমান") meetings**, one by one until used <= limit. Per file: the bytes are removed
+  from disk first (only a path inside `DECISION_UPLOAD_DIR` built from the meeting uuid and the random stored name —
+  anything else is skipped and logged; a file already missing on disk is not an error), then `deletedAt` /
+  `deletedReason = STORAGE_LIMIT` are set (only when still null). A disk error skips the file (retried next night).
+- **Audit:** `STORAGE_FILE_REMOVED` per file (entity = the meeting; before: `fileId`, `kind` NOTICE | ATTACHMENT |
+  MINUTES, `size`, `uploadedAt`, `missingOnDisk`) and one `STORAGE_CLEANUP_RUN` summary per run that had to clean
+  (after: `count`, `bytesFreed`, `usedBefore`, `usedAfter`, `limitBytes`, `stillOverLimit`). Actor = system (null).
+- **Still over the limit** after the run (everything left belongs to scheduled meetings): bell + mail
+  `STORAGE_OVER_LIMIT` to every active ADMIN / SUPER_ADMIN, at most once per Dhaka day.
+- **Warning:** checked every hour (minute 30) and after the nightly run: used >= `storageWarningPercent` % of the limit →
+  bell + mail `STORAGE_WARNING` to every active ADMIN / SUPER_ADMIN, **at most once per Dhaka day** (internal key
+  `storageWarningSentOn`). Texts always Bangla with Bangla digits, link `/admin/settings`.
+- **Uploads are never blocked by the limit.** The per-meeting limits (5 attachments, 10 minutes files) count only
+  stored files.
+- **Removed files in the API:** `removed: true` on the notice (`GET /meetings/:id` → `notice`), on each attachment and on
+  each minutes file; `noticeRemoved` and `decisionFilesRemoved` (every minutes file removed) on meeting summaries,
+  report rows, office report rows (`noticeRemoved` also on concurrent-meeting refs). The downloads
+  (`GET /meetings/:id/notice`, `/attachments/:attachmentId`, `/decision/files/:fileId`) answer **410 Gone**
+  `FILE_REMOVED_FOR_STORAGE` "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।" / "This file was removed to free up storage."
+  A removed minutes file still makes the minutes **Complete** (§6.9). Organizer / uploader may still delete the row
+  (and the notice may be replaced) as before.
+- **Endpoints:** `GET /admin/settings/storage` → `{ usedBytes, limitBytes, fileCount, usedPercent, warningPercent,
+  cleanupEnabled }`; `GET /admin/settings/storage/preview` → `{ cleanupEnabled, usedBytes, limitBytes, fileCount, bytes,
+  usedAfterBytes, stillOverLimit }` — what the next run WOULD remove (cleanup off → 0), nothing is deleted. ADMIN only.
+- **UI:** `/admin/settings` section "ফাইল সংরক্ষণ" / "File storage": used / limit in GB (Bangla digits in bn,
+  `formatGb` in `lib/format.ts`), percent, file count, a simple bar (green; red above the limit); the three settings
+  (number fields accept Bangla digits) + "Save"; "পূর্বরূপ দেখুন" / "Preview" shows the preview as a status line.
+  A removed file shows the muted text "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।" / "This file was removed to free up
+  storage." with **no View / Download button**: meeting detail page (notice, attachments, minutes), the minutes page,
+  and the "⋮" row menu (a disabled text item for a removed notice or when every minutes file is removed; removed minutes
+  files are left out of the file viewer panel).
+- Tests: `storage-rules.spec.ts`, `storage.service.spec.ts`, `decision-storage.service.spec.ts` (path safety),
+  `decision-viewable.spec.ts`, `notice-mime.spec.ts`, `settings.service.spec.ts`, `test/storage.e2e-spec.ts`;
+  frontend `tests/unit/{row-actions,storage}.test.ts`, `e2e/v123-storage.spec.ts`.
 
 ## 7. Data model (TypeORM entities)
 
@@ -665,18 +719,21 @@ All tables have `id` (uuid), `createdAt`, `updatedAt`.
 - **meeting_guests** (v1.5): meetingId (→ meetings, CASCADE), name, designation, email (lowercased), isChair —
   unique (meetingId, lower(email)); one guest chair per meeting; never together with `meetings.chairId`
 - **meeting_decision_files** (v1.11): meetingId (→ meetings, CASCADE, indexed), uploadedById (→ users, RESTRICT),
-  originalName (sanitized), storedName (random), mime (varchar 100 since v1.13), size, sha256 — §6.9
+  originalName (sanitized), storedName (random), mime (varchar 100 since v1.13), size, sha256, deletedAt, deletedReason
+  (v1.23 soft delete, §6.14) — §6.9
 - **meeting_notice_files** (v1.13): meetingId (→ meetings, CASCADE, **unique**), uploadedById (→ users, RESTRICT),
-  originalName (sanitized), storedName (random), mime, size, sha256 — §6.8
+  originalName (sanitized), storedName (random), mime, size, sha256, deletedAt, deletedReason (v1.23) — §6.8
 - **meeting_attachments** (v1.17): meetingId (→ meetings, CASCADE, indexed), name (label, max 150), originalName (sanitized),
-  storedName (random), mime, size, sha256, uploadedById (→ users, RESTRICT) — at most 5 per meeting, §6.11
+  storedName (random), mime, size, sha256, uploadedById (→ users, RESTRICT), deletedAt, deletedReason (v1.23) — at most 5
+  stored files per meeting, §6.11
 - **meeting_conflicts**: higherMeetingId, lowerMeetingId, userId (shared officer), status
   (`PENDING` | `RESOLVED`), resolvedAt
 - **notifications**: userId, type, title, body, link, readAt
 - **email_outbox**: to, subject, html (nullable, purged after sending), text (plain-text version, purged too),
   status (`PENDING` | `SENT` | `FAILED`), attempts, lastError, nextAttemptAt, sentAt
 - **audit_logs**: actorId, action, entityType, entityId, before (json), after (json), ip, createdAt
-- **app_settings** (v1.21 part 2, §6.13): key (unique, max 100), value (max 500), updatedById (→ users, SET NULL) — never secrets
+- **app_settings** (v1.21 part 2, §6.13): key (unique, max 100), value (max 500), updatedById (→ users, SET NULL) — never secrets;
+  v1.23 storage keys (§6.14)
 
 Indexes: meetings(startAt, endAt, status); meeting_participants(userId); notifications(userId, readAt).
 
@@ -801,8 +858,10 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | GET | `/admin/stats` | 🛡 | Counts: users, meetings today/week, pending conflicts, pending change requests, failed mails |
-| GET | `/admin/settings` | 🛡 | App settings: `noticeExtractionMethod`, `aiAvailable` (v1.21 part 2, §6.13) |
-| PATCH | `/admin/settings` | 🛡 | Change `noticeExtractionMethod` (OCR / AI; AI only with a key); audited `SETTING_CHANGED` |
+| GET | `/admin/settings` | 🛡 | App settings: `noticeExtractionMethod`, `aiAvailable` (v1.21 part 2, §6.13); v1.23: `storageLimitGb`, `storageWarningPercent`, `storageCleanupEnabled` (§6.14) |
+| PATCH | `/admin/settings` | 🛡 | Change `noticeExtractionMethod` (OCR / AI; AI only with a key) and (v1.23) `storageLimitGb`, `storageWarningPercent`, `storageCleanupEnabled` (all optional); audited `SETTING_CHANGED` |
+| GET | `/admin/settings/storage` | 🛡 | v1.23: used space of meeting files, limit, file count, percent (§6.14) |
+| GET | `/admin/settings/storage/preview` | 🛡 | v1.23: what the next cleanup run would remove; nothing is deleted (§6.14) |
 | GET | `/audit-logs` | 🛡 | Audit trail (filter by actor, action, entity, date) |
 | GET | `/admin/email-outbox` | 🛡 | Mail queue status, retry failed |
 | POST | `/admin/email-outbox/:id/retry` | 🛡 | Retry one failed mail |
@@ -1038,6 +1097,13 @@ checks (§9.8); one file per minutes upload request (§6.9); `MAX_UPLOAD_MB` at 
 Ubuntu or Windows Server (§14). Removed message codes: `CHARGE_NOT_STRING`, `CHARGE_TOO_LONG`; new:
 `DECISION_ONE_FILE_PER_REQUEST`. No migration.
 
+Release **v1.23** part 1 (2026-12-01, no tag; progress in `docs/progress/v1.23.md`): storage limit for meeting files with
+the nightly cleanup of old files of completed / cancelled meetings, the admin warning, the settings section
+"ফাইল সংরক্ষণ" with Preview, and the "removed" text (§6.14). Migration `FileSoftDelete1795600000000`. New message codes:
+`SETTINGS_STORAGE_LIMIT_INVALID`, `SETTINGS_STORAGE_WARNING_INVALID`, `SETTINGS_STORAGE_CLEANUP_INVALID`,
+`SETTINGS_NOTHING_TO_CHANGE`, `FILE_REMOVED_FOR_STORAGE`; audit `STORAGE_FILE_REMOVED`, `STORAGE_CLEANUP_RUN`;
+notifications `STORAGE_WARNING`, `STORAGE_OVER_LIMIT`.
+
 ## 13. Frontend (`frontend/`)
 
 ### 13.1 Stack
@@ -1083,7 +1149,7 @@ frontend/
 | `/decisions`, `/meetings/:id/decision` (meeting minutes "সভা কার্যবিবরণী") | app | v1.11 |
 | `/profile` | app | F3 |
 | `/admin`, `/admin/users` (+ `/new`, `/:id`), `/admin/designations`, `/admin/wings`, `/admin/change-requests`, `/admin/meetings`, `/admin/conflicts`, `/admin/email-outbox`, `/admin/audit-logs` | app, ADMIN/SUPER_ADMIN only (others see the 404 page) | F3 |
-| `/admin/settings` (app settings "সেটিংস": notice reading method, §6.13) | app, ADMIN/SUPER_ADMIN only | v1.21 part 2 |
+| `/admin/settings` (app settings "সেটিংস": notice reading method, §6.13; v1.23: "ফাইল সংরক্ষণ", §6.14) | app, ADMIN/SUPER_ADMIN only | v1.21 part 2 |
 
 Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page with "আবার চেষ্টা করুন".
 

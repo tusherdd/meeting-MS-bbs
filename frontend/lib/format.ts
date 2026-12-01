@@ -182,11 +182,17 @@ export function createFormatter(locale: Locale) {
     return `${formatNumber(bytes / (1024 * 1024), 1)} MB`;
   }
 
+  /** v1.23: storage sizes, "১২.৩৫ GB" / "12.35 GB" (1 GB = 1024³ bytes, at most two decimals). */
+  function formatGb(bytes: number): string {
+    return `${formatNumber(bytes / 1024 ** 3, 2)} GB`;
+  }
+
   return {
     locale,
     digits,
     formatNumber,
     formatFileSize,
+    formatGb,
     formatDate,
     formatDateWithWeekday,
     formatTime,

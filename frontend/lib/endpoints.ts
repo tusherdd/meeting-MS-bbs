@@ -10,6 +10,8 @@ import type {
   AdminStats,
   AppSettings,
   UpdateAppSettingsInput,
+  StorageUsage,
+  StoragePreview,
   DecisionDetail,
   DecisionStatus,
   DecisionSummary,
@@ -126,6 +128,7 @@ export const queryKeys = {
     ["change-requests", status, page] as const,
   adminStats: ["admin", "stats"] as const,
   adminSettings: ["admin", "settings"] as const,
+  adminStorage: ["admin", "settings", "storage"] as const,
   emailOutbox: (status: EmailStatus | undefined, page: number) =>
     ["admin", "email-outbox", status ?? "ALL", page] as const,
   auditLogs: (query: AuditLogQuery) => ["admin", "audit-logs", query] as const,
@@ -436,6 +439,9 @@ export const adminApi = {
   settings: () => api<AppSettings>("/admin/settings"),
   updateSettings: (input: UpdateAppSettingsInput) =>
     api<AppSettings>("/admin/settings", { method: "PATCH", body: input }),
+  /** v1.23: used space of meeting files and what the next cleanup would remove. */
+  storageUsage: () => api<StorageUsage>("/admin/settings/storage"),
+  storagePreview: () => api<StoragePreview>("/admin/settings/storage/preview"),
   emailOutbox: (status: EmailStatus | undefined, page: number) =>
     api<Paginated<EmailOutboxItem>>("/admin/email-outbox", { query: { status, page, limit: 20 } }),
   retryEmail: (mailId: string) =>

@@ -259,7 +259,8 @@ function FileList({ id, files }: { id: string; files: DecisionFile[] }) {
   const [viewing, setViewing] = useState<string | null>(null);
   // The clicked "View" button gets focus back on close (Safari does not focus a clicked button).
   const viewOpener = useRef<HTMLElement | null>(null);
-  const viewerFiles: ViewerFile[] = files.map((f) => ({
+  // v1.23: files removed by the storage cleanup are not in the panel.
+  const viewerFiles: ViewerFile[] = files.filter((f) => !f.removed).map((f) => ({
     id: f.id,
     name: f.originalName,
     mime: f.mime,
@@ -305,8 +306,13 @@ function FileList({ id, files }: { id: string; files: DecisionFile[] }) {
                 <Td className="whitespace-nowrap">{formatFileSize(f.size)}</Td>
                 <Td>
                   <div className="flex flex-wrap gap-2">
-                    {/* v1.17: one button — View (panel) for PDF / images, Download for a DOCX. */}
-                    {opensInPanel(f.mime) ? (
+                    {/* v1.17: one button — View (panel) for PDF / images, Download for a DOCX.
+                        v1.23: removed by the storage cleanup → text only, no View / Download. */}
+                    {f.removed ? (
+                      <span className="text-sm text-slate-600" data-testid="file-removed">
+                        {t.fileViewer.removedForStorage}
+                      </span>
+                    ) : opensInPanel(f.mime) ? (
                       <Button
                         variant="secondary"
                         size="sm"

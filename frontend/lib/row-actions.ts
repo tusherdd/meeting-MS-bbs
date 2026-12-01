@@ -19,6 +19,8 @@
  *     DOCX (`decisionViewable` false). Never "Upload minutes" then (more files: from the panel's
  *     "ফাইল যোগ / মুছুন" link or the minutes page).
  *   The same rules in every menu: dashboard, meetings list, minutes page, my report, office report.
+ * - v1.23 (SPEC.md §6.14): a notice, or ALL minutes files, removed by the storage cleanup → the item
+ *   shows "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।" as text (disabled, no view / download).
  */
 import { opensInPanel } from "./file-viewer";
 
@@ -39,16 +41,26 @@ export interface RowMeeting {
    * are not required, so the menu offers "Upload" / "View" by the file count alone (SPEC.md §6.9).
    */
   minutesRequired?: boolean;
+  /** v1.23 (SPEC.md §6.14): the notice was removed by the storage cleanup; unknown → stored. */
+  noticeRemoved?: boolean;
+  /** v1.23: every minutes file was removed by the storage cleanup; unknown → stored. */
+  decisionFilesRemoved?: boolean;
 }
 
-/** v1.17: the one minutes item of the row menu (null = none). */
-type MinutesAction = "upload" | "view" | "download" | null;
+/**
+ * v1.17: the one minutes item of the row menu (null = none). v1.23: "removed" = every minutes file
+ * was removed by the storage cleanup → a text-only item, no view / download.
+ */
+type MinutesAction = "upload" | "view" | "download" | "removed" | null;
 
 interface RowActions {
   view: boolean;
   notice: boolean;
-  /** v1.17: "view" = PDF / image in the file viewer panel; "download" = DOCX; null = no notice. */
-  noticeAction: "view" | "download" | null;
+  /**
+   * v1.17: "view" = PDF / image in the file viewer panel; "download" = DOCX; null = no notice.
+   * v1.23: "removed" = removed by the storage cleanup → a text-only item.
+   */
+  noticeAction: "view" | "download" | "removed" | null;
   edit: boolean;
   cancel: boolean;
   minutes: MinutesAction;
@@ -64,7 +76,9 @@ export function rowActions(
   const started = meeting.status === "COMPLETED" || now >= new Date(meeting.startAt);
   const complete = (meeting.decisionFileCount ?? 0) > 0;
   const minutes: MinutesAction = complete
-    ? meeting.decisionViewable === false
+    ? meeting.decisionFilesRemoved === true
+      ? "removed"
+      : meeting.decisionViewable === false
       ? "download"
       : "view"
     : participant && meeting.status !== "CANCELLED" && started
@@ -74,7 +88,13 @@ export function rowActions(
     view: true,
     notice: meeting.hasNotice === true,
     noticeAction:
-      meeting.hasNotice === true ? (opensInPanel(meeting.noticeMime) ? "view" : "download") : null,
+      meeting.hasNotice !== true
+        ? null
+        : meeting.noticeRemoved === true
+          ? "removed"
+          : opensInPanel(meeting.noticeMime)
+            ? "view"
+            : "download",
     edit: mine && scheduled && now < new Date(meeting.endAt),
     cancel: mine && scheduled,
     minutes,

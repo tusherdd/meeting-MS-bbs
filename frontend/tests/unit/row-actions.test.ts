@@ -186,3 +186,41 @@ describe("regression: the internal chair can edit and cancel", () => {
     expect(conflictCardActions(card({ chairedByMe: true, status: "CANCELLED" }))).toBe(false);
   });
 });
+
+describe("files removed by the storage cleanup (v1.23, SPEC.md §6.14)", () => {
+  const completed = { ...started, status: "COMPLETED" as const };
+
+  it("a removed notice gives a text-only item, never View / Download", () => {
+    const can = rowActions(
+      { ...completed, hasNotice: true, noticeMime: "application/pdf", noticeRemoved: true },
+      false,
+      now,
+    );
+    expect(can.noticeAction).toBe("removed");
+    expect(can.notice).toBe(true);
+  });
+
+  it("a stored notice still opens as before", () => {
+    expect(
+      rowActions({ ...completed, hasNotice: true, noticeMime: "application/pdf" }, false, now)
+        .noticeAction,
+    ).toBe("view");
+  });
+
+  it("all minutes files removed: text-only item (no Upload either)", () => {
+    expect(
+      rowActions({ ...completed, decisionFileCount: 2, decisionFilesRemoved: true }, true, now)
+        .minutes,
+    ).toBe("removed");
+  });
+
+  it("some minutes files still stored: View", () => {
+    expect(
+      rowActions(
+        { ...completed, decisionFileCount: 2, decisionViewable: true, decisionFilesRemoved: false },
+        true,
+        now,
+      ).minutes,
+    ).toBe("view");
+  });
+});

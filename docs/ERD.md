@@ -152,6 +152,8 @@ erDiagram
         varchar mime "PDF | JPEG | PNG; DOCX only in rows from v1.13–v1.21; max 100"
         int size "bytes"
         char sha256 "hex"
+        timestamptz deletedAt "v1.23: bytes removed by the storage cleanup (soft delete); null = stored"
+        varchar deletedReason "v1.23: e.g. STORAGE_LIMIT; max 30"
     }
     meeting_notice_files {
         uuid meetingId FK "unique: one notice per meeting (v1.13)"
@@ -161,6 +163,8 @@ erDiagram
         varchar mime "PDF | JPEG | PNG; DOCX only in rows before v1.22"
         int size "bytes"
         char sha256 "hex"
+        timestamptz deletedAt "v1.23: bytes removed by the storage cleanup (soft delete); null = stored"
+        varchar deletedReason "v1.23: e.g. STORAGE_LIMIT; max 30"
     }
     meeting_attachments {
         uuid meetingId FK "indexed; at most 5 per meeting (v1.17)"
@@ -171,6 +175,8 @@ erDiagram
         int size "bytes"
         char sha256 "hex"
         uuid uploadedById FK "the organizer"
+        timestamptz deletedAt "v1.23: bytes removed by the storage cleanup (soft delete); null = stored"
+        varchar deletedReason "v1.23: e.g. STORAGE_LIMIT; max 30"
     }
     meeting_conflicts {
         uuid higherMeetingId FK "indexed"
@@ -245,6 +251,9 @@ erDiagram
   the other attachments (`CASCADE`; v1.11: the files on disk are removed by the API after a hard delete). The uploader
   of a decision file, a notice or an attachment is `RESTRICT` (users are never hard-deleted).
 - A designation or wing cannot be deleted while any user uses it (`RESTRICT`).
+- v1.23 (SPEC.md §6.14): the nightly storage cleanup never deletes file rows. It removes the bytes from disk and sets
+  `deletedAt` + `deletedReason` (`STORAGE_LIMIT`) on `meeting_notice_files`, `meeting_attachments` and
+  `meeting_decision_files` (soft delete); used space = sum of `size` where `deletedAt` IS NULL.
 
 ## Migrations (in order)
 
@@ -265,6 +274,8 @@ erDiagram
 | `1795200000000-StructuredAdditionalCharges` | `user_additional_charges.description` → `note`; `designationId`, `wingId` (RESTRICT), `needsReview`, check "designation unless needs review"; old rows matched safely (whole-word names), the rest need review (v1.16) |
 | `1795300000000-MeetingAttachments` | `meeting_attachments` (other attachments "অন্যান্য সংযুক্তি", at most 5 per meeting, v1.17), index on `meetingId` |
 | `1795400000000-MeetingMinutesRequired` | `meetings.minutesRequired` boolean NOT NULL DEFAULT true (minutes required yes / no, v1.19); existing meetings true |
+| `1795500000000-AppSettings` | `app_settings` key-value table (v1.21 part 2; v1.23 adds the storage keys, no schema change) |
+| `1795600000000-FileSoftDelete` | `deletedAt` (timestamptz) + `deletedReason` (varchar 30) on `meeting_decision_files`, `meeting_notice_files`, `meeting_attachments` (soft delete by the storage cleanup, v1.23) |
 
 Schema changes are made only through migrations (`synchronize` is always `false`):
 `npm run migration:generate -- src/database/migrations/<Name>`, then `npm run migration:run`.
