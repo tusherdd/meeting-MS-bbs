@@ -5,8 +5,8 @@ Started 2026-12-01 on commit f81e2d1 (v1.23 finish). No real Anthropic API calls
 | Part | Status |
 |---|---|
 | 1 Frontend (typecheck, lint incl. check-lockfile, unit) | done |
-| 2 Backend unit (typecheck, lint, unit) | in progress |
-| 3 Backend e2e | todo |
+| 2 Backend unit (typecheck, lint, unit) | done |
+| 3 Backend e2e | in progress |
 | 4 Real storage cleanup on a separate DB | todo |
 | 5 Backup script check (Linux script on the Mac, backup.ps1 review) | todo |
 | 6 Builds + Playwright Chromium | todo |
@@ -19,3 +19,11 @@ Started 2026-12-01 on commit f81e2d1 (v1.23 finish). No real Anthropic API calls
   `row-actions.test.ts` cases for removed files).
 - Fixed: nothing needed.
 - Next: part 2 (backend unit).
+
+## Part 2: Backend unit — done
+- `npm run typecheck`: pass
+- `npm run lint`: pass — `check-lockfile: OK (package-lock.json)`, eslint no auto-fixes
+- `npm run test` (jest): 83 suites, 791 / 791 passed on the first run (v1.22: 76 / 732; new storage-rules,
+  storage.service, decision-storage path safety, decision-viewable, notice-mime, settings specs).
+- Fixed: nothing needed.
+- Next: part 3 (backend e2e).
