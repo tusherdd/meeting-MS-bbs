@@ -41,6 +41,13 @@ export class AttachmentDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   uploadedAt!: Date;
+
+  @ApiProperty({
+    example: false,
+    description:
+      'v1.23: true when the storage cleanup removed the file to free space (the row stays; no view / download, the download answers 410 Gone).',
+  })
+  removed!: boolean;
 }
 
 export class AttachmentListDto {

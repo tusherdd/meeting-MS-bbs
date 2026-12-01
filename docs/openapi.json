@@ -89,6 +89,8 @@
                 "MEETING_ATTACHMENT_REMOVED",
                 "NOTICE_EXTRACTED",
                 "SETTING_CHANGED",
+                "STORAGE_FILE_REMOVED",
+                "STORAGE_CLEANUP_RUN",
                 "MEETING_DECISION_UPLOADED",
                 "MEETING_DECISION_DELETED",
                 "OFFICE_REPORT_EXPORTED",
@@ -3988,6 +3990,9 @@
           },
           "404": {
             "description": "Meeting or file not found"
+          },
+          "410": {
+            "description": "v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE)"
           }
         },
         "security": [
@@ -4204,6 +4209,9 @@
           },
           "404": {
             "description": "Meeting not found or it has no notice"
+          },
+          "410": {
+            "description": "v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE)"
           }
         },
         "security": [
@@ -4643,6 +4651,9 @@
           },
           "404": {
             "description": "Meeting or attachment not found"
+          },
+          "410": {
+            "description": "v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE)"
           }
         },
         "security": [
@@ -5331,6 +5342,100 @@
         "x-access": "ADMIN"
       }
     },
+    "/api/v1/admin/settings/storage": {
+      "get": {
+        "description": "Used bytes, limit, file count, percent, warning threshold and whether the automatic cleanup is on. The settings themselves are changed with PATCH /admin/settings.",
+        "operationId": "StorageController_usage",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Storage usage of meeting files (ADMIN)",
+        "tags": [
+          "Admin"
+        ],
+        "x-access": "ADMIN"
+      }
+    },
+    "/api/v1/admin/settings/storage/preview": {
+      "get": {
+        "description": "How many files and how many bytes the next nightly run (02:00 Asia/Dhaka) WOULD remove: oldest uploads of completed / cancelled meetings until the used space is within the limit. Nothing is deleted.",
+        "operationId": "StorageController_preview",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoragePreviewDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview the next storage cleanup (ADMIN)",
+        "tags": [
+          "Admin"
+        ],
+        "x-access": "ADMIN"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_check",
@@ -5503,6 +5608,8 @@
               "MEETING_ATTACHMENT_REMOVED",
               "NOTICE_EXTRACTED",
               "SETTING_CHANGED",
+              "STORAGE_FILE_REMOVED",
+              "STORAGE_CLEANUP_RUN",
               "MEETING_DECISION_UPLOADED",
               "MEETING_DECISION_DELETED",
               "OFFICE_REPORT_EXPORTED",
@@ -7579,6 +7686,16 @@
             "type": "boolean",
             "example": true,
             "description": "v1.17: at least one minutes file is a PDF or an image → row menu \"কার্যবিবরণী দেখুন\" (file viewer); with files but false (DOCX only) → \"কার্যবিবরণী ডাউনলোড\""
+          },
+          "noticeRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the uploaded notice was removed by the storage cleanup (row menu shows \"জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।\", no view / download)"
+          },
+          "decisionFilesRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)"
           }
         },
         "required": [
@@ -7597,7 +7714,9 @@
           "minutesRequired",
           "hasNotice",
           "noticeMime",
-          "decisionViewable"
+          "decisionViewable",
+          "noticeRemoved",
+          "decisionFilesRemoved"
         ]
       },
       "MeetingGuestInputDto": {
@@ -8065,6 +8184,11 @@
             "nullable": true,
             "example": "application/pdf",
             "description": "v1.17: mime type of the uploaded notice (null = none). PDF / image → \"নোটিশ দেখুন\" (file viewer); DOCX → \"নোটিশ ডাউনলোড\""
+          },
+          "noticeRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the uploaded notice was removed by the storage cleanup (row menu shows \"জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।\", no view / download)"
           }
         },
         "required": [
@@ -8082,7 +8206,8 @@
           "organizedByMe",
           "chairedByMe",
           "hasNotice",
-          "noticeMime"
+          "noticeMime",
+          "noticeRemoved"
         ]
       },
       "MeetingConflictDto": {
@@ -8179,6 +8304,11 @@
             "type": "boolean",
             "example": true,
             "description": "I may replace or remove it (the organizer; not for cancelled meetings)"
+          },
+          "removed": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: true when the storage cleanup removed the file to free space (the row stays; no view / download, the download answers 410 Gone)."
           }
         },
         "required": [
@@ -8187,7 +8317,8 @@
           "size",
           "uploadedAt",
           "uploadedBy",
-          "canManage"
+          "canManage",
+          "removed"
         ]
       },
       "MeetingDetailDto": {
@@ -8280,6 +8411,16 @@
             "example": true,
             "description": "v1.17: at least one minutes file is a PDF or an image → row menu \"কার্যবিবরণী দেখুন\" (file viewer); with files but false (DOCX only) → \"কার্যবিবরণী ডাউনলোড\""
           },
+          "noticeRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the uploaded notice was removed by the storage cleanup (row menu shows \"জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।\", no view / download)"
+          },
+          "decisionFilesRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)"
+          },
           "agenda": {
             "type": "string",
             "nullable": true
@@ -8368,6 +8509,8 @@
           "hasNotice",
           "noticeMime",
           "decisionViewable",
+          "noticeRemoved",
+          "decisionFilesRemoved",
           "agenda",
           "chair",
           "guests",
@@ -8715,6 +8858,11 @@
           "canDelete": {
             "type": "boolean",
             "description": "The current user may delete it (uploader, organizer or chair)"
+          },
+          "removed": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: true when the storage cleanup removed the file to free space (the row stays; no view / download, the download answers 410 Gone)."
           }
         },
         "required": [
@@ -8724,7 +8872,8 @@
           "size",
           "createdAt",
           "uploadedBy",
-          "canDelete"
+          "canDelete",
+          "removed"
         ]
       },
       "DecisionDetailDto": {
@@ -9246,11 +9395,33 @@
             "type": "boolean",
             "example": false,
             "description": "true when ANTHROPIC_API_KEY is set on the server (the AI option can be chosen). The key itself is never returned."
+          },
+          "storageLimitGb": {
+            "type": "number",
+            "example": 100,
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "v1.23: storage limit for meeting files (notice, other attachments, minutes) in GB (1 GB = 1024³ bytes). Default 100."
+          },
+          "storageWarningPercent": {
+            "type": "number",
+            "example": 80,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "v1.23: the admins are warned (at most once per day) when the used space reaches this percent of the limit. Default 80."
+          },
+          "storageCleanupEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "v1.23: the nightly job (02:00 Asia/Dhaka) removes the oldest files of completed / cancelled meetings while the used space is above the limit. Default true."
           }
         },
         "required": [
           "noticeExtractionMethod",
-          "aiAvailable"
+          "aiAvailable",
+          "storageLimitGb",
+          "storageWarningPercent",
+          "storageCleanupEnabled"
         ]
       },
       "UpdateAppSettingsDto": {
@@ -9263,11 +9434,27 @@
               "AI"
             ],
             "example": "AI"
+          },
+          "storageLimitGb": {
+            "type": "number",
+            "example": 100,
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "v1.23: whole GB, 1–10000."
+          },
+          "storageWarningPercent": {
+            "type": "number",
+            "example": 80,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "v1.23: whole percent, 1–100."
+          },
+          "storageCleanupEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "v1.23: on / off."
           }
-        },
-        "required": [
-          "noticeExtractionMethod"
-        ]
+        }
       },
       "AttachmentDto": {
         "type": "object",
@@ -9299,6 +9486,11 @@
           "uploadedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "removed": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: true when the storage cleanup removed the file to free space (the row stays; no view / download, the download answers 410 Gone)."
           }
         },
         "required": [
@@ -9307,7 +9499,8 @@
           "originalName",
           "mime",
           "size",
-          "uploadedAt"
+          "uploadedAt",
+          "removed"
         ]
       },
       "AttachmentListDto": {
@@ -9656,6 +9849,16 @@
             "type": "boolean",
             "example": true,
             "description": "v1.17: at least one minutes file is a PDF or an image → row menu \"কার্যবিবরণী দেখুন\" (file viewer); with files but false (DOCX only) → \"কার্যবিবরণী ডাউনলোড\""
+          },
+          "noticeRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the uploaded notice was removed by the storage cleanup (row menu shows \"জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।\", no view / download)"
+          },
+          "decisionFilesRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)"
           }
         },
         "required": [
@@ -9678,7 +9881,9 @@
           "decisionFileCount",
           "hasNotice",
           "noticeMime",
-          "decisionViewable"
+          "decisionViewable",
+          "noticeRemoved",
+          "decisionFilesRemoved"
         ]
       },
       "ReportMeetingPageDto": {
@@ -10087,6 +10292,16 @@
             "type": "boolean",
             "example": true,
             "description": "v1.17: at least one minutes file is a PDF or an image → row menu \"কার্যবিবরণী দেখুন\" (file viewer); with files but false (DOCX only) → \"কার্যবিবরণী ডাউনলোড\""
+          },
+          "noticeRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the uploaded notice was removed by the storage cleanup (row menu shows \"জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।\", no view / download)"
+          },
+          "decisionFilesRemoved": {
+            "type": "boolean",
+            "example": false,
+            "description": "v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)"
           }
         },
         "required": [
@@ -10109,7 +10324,9 @@
           "decisionFileCount",
           "hasNotice",
           "noticeMime",
-          "decisionViewable"
+          "decisionViewable",
+          "noticeRemoved",
+          "decisionFilesRemoved"
         ]
       },
       "OfficeMeetingPageDto": {
@@ -10310,6 +10527,96 @@
           "pendingChangeRequests",
           "failedMails",
           "generatedAt"
+        ]
+      },
+      "StorageUsageDto": {
+        "type": "object",
+        "properties": {
+          "usedBytes": {
+            "type": "number",
+            "example": 5368709120,
+            "description": "Bytes used by stored meeting files (notice, other attachments, minutes; not soft-deleted). Profile photos are not counted."
+          },
+          "limitBytes": {
+            "type": "number",
+            "example": 107374182400,
+            "description": "The limit in bytes (storageLimitGb × 1024³)."
+          },
+          "fileCount": {
+            "type": "number",
+            "example": 812,
+            "description": "Number of stored meeting files."
+          },
+          "usedPercent": {
+            "type": "number",
+            "example": 5,
+            "description": "usedBytes in percent of the limit, one decimal (may be above 100)."
+          },
+          "warningPercent": {
+            "type": "number",
+            "example": 80,
+            "description": "The warning threshold in percent."
+          },
+          "cleanupEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Automatic cleanup on / off."
+          }
+        },
+        "required": [
+          "usedBytes",
+          "limitBytes",
+          "fileCount",
+          "usedPercent",
+          "warningPercent",
+          "cleanupEnabled"
+        ]
+      },
+      "StoragePreviewDto": {
+        "type": "object",
+        "properties": {
+          "cleanupEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Automatic cleanup on / off (off → the run removes nothing)."
+          },
+          "usedBytes": {
+            "type": "number",
+            "example": 110000000000
+          },
+          "limitBytes": {
+            "type": "number",
+            "example": 107374182400
+          },
+          "fileCount": {
+            "type": "number",
+            "example": 120,
+            "description": "Files the next run would remove (oldest first, completed / cancelled meetings only)."
+          },
+          "bytes": {
+            "type": "number",
+            "example": 2700000000,
+            "description": "Bytes those files use."
+          },
+          "usedAfterBytes": {
+            "type": "number",
+            "example": 107300000000,
+            "description": "Used bytes after that run."
+          },
+          "stillOverLimit": {
+            "type": "boolean",
+            "example": false,
+            "description": "Still above the limit after the run (the rest belongs to scheduled meetings, or cleanup is off)."
+          }
+        },
+        "required": [
+          "cleanupEnabled",
+          "usedBytes",
+          "limitBytes",
+          "fileCount",
+          "bytes",
+          "usedAfterBytes",
+          "stillOverLimit"
         ]
       },
       "DatabaseHealthDto": {

@@ -15,7 +15,7 @@ const STORED_NAME = /^[0-9a-f-]{36}\.(pdf|docx|jpg|png)$/;
  * "সভার নোটিশ" (v1.13) in its own subfolder <root>/notices/<meetingId>/ and the other attachments
  * "অন্যান্য সংযুক্তি" (v1.17) in <root>/attachments/<meetingId>/.
  */
-type FileArea = 'decisions' | 'notices' | 'attachments';
+export type FileArea = 'decisions' | 'notices' | 'attachments';
 const AREA_FOLDER: Record<Exclude<FileArea, 'decisions'>, string> = {
   notices: 'notices',
   attachments: 'attachments',
@@ -118,6 +118,35 @@ export class DecisionStorageService {
         this.logger.warn(
           `Could not delete a decision file (${code ?? 'error'})`,
         );
+    }
+  }
+
+  /**
+   * v1.23 (SPEC.md §6.14): removal for the storage cleanup, with a result instead of a log line.
+   * - `unsafe`: the meeting id or stored name is not one we generate, or the path would leave the
+   *   storage root — nothing is touched (the cleanup skips the row);
+   * - `missing`: the file was already gone (not an error: the row is still marked deleted);
+   * - `failed`: any other disk error (the row is skipped and retried on the next run).
+   */
+  async removeChecked(
+    meetingId: string,
+    storedName: string,
+    area: FileArea,
+  ): Promise<'removed' | 'missing' | 'unsafe' | 'failed'> {
+    let full: string;
+    try {
+      full = this.path(meetingId, storedName, area);
+    } catch {
+      return 'unsafe';
+    }
+    try {
+      await unlink(full);
+      return 'removed';
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') return 'missing';
+      this.logger.warn(`Could not delete a stored file (${code ?? 'error'})`);
+      return 'failed';
     }
   }
 

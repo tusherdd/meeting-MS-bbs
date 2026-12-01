@@ -10,7 +10,7 @@ import { MeetingParticipant } from '../meetings/entities/meeting-participant.ent
 import { Meeting } from '../meetings/entities/meeting.entity';
 import type { ParticipantRole } from '../meetings/enums/participant-role.enum';
 import { noticeMimes } from '../notices/notice-mime';
-import { decisionViewableIds } from '../decisions/decision-viewable';
+import { decisionFileFlags } from '../decisions/decision-viewable';
 import { User } from '../users/entities/user.entity';
 import type {
   PeriodDto,
@@ -190,7 +190,7 @@ export class ReportsService {
       this.dataSource.manager,
       rows.filter((m) => (m.noticeFileCount ?? 0) > 0).map((m) => m.id),
     );
-    const viewable = await decisionViewableIds(
+    const minutesFlags = await decisionFileFlags(
       this.dataSource.manager,
       rows.filter((m) => (m.decisionFileCount ?? 0) > 0).map((m) => m.id),
     );
@@ -226,8 +226,10 @@ export class ReportsService {
       })),
       decisionFileCount: m.decisionFileCount ?? 0,
       hasNotice: (m.noticeFileCount ?? 0) > 0,
-      noticeMime: mimes.get(m.id) ?? null,
-      decisionViewable: viewable.has(m.id),
+      noticeMime: mimes.get(m.id)?.mime ?? null,
+      noticeRemoved: mimes.get(m.id)?.removed ?? false,
+      decisionViewable: minutesFlags.viewable.has(m.id),
+      decisionFilesRemoved: minutesFlags.removed.has(m.id),
     }));
   }
 
@@ -291,5 +293,7 @@ function toItem(m: ReportMeeting): ReportMeetingDto {
     hasNotice: m.hasNotice ?? false,
     noticeMime: m.noticeMime ?? null,
     decisionViewable: m.decisionViewable ?? false,
+    noticeRemoved: m.noticeRemoved ?? false,
+    decisionFilesRemoved: m.decisionFilesRemoved ?? false,
   };
 }

@@ -23,6 +23,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
+  ApiGoneResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -141,6 +142,10 @@ export class DecisionsController {
   }
 
   @Get('meetings/:id/decision/files/:fileId')
+  @ApiGoneResponse({
+    description:
+      'v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE)',
+  })
   @ApiOperation({
     summary:
       'Download or show one minutes file (PDF / image inline, an old DOCX as attachment)',

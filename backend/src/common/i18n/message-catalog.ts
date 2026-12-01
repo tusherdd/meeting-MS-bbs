@@ -582,6 +582,26 @@ export const MESSAGE_CATALOG = {
     bn: 'API key সেট করা নেই।',
     en: 'The API key is not set.',
   },
+  SETTINGS_STORAGE_LIMIT_INVALID: {
+    bn: 'সংরক্ষণের সীমা ১ থেকে ১০০০০ GB-এর মধ্যে একটি পূর্ণসংখ্যা হতে হবে।',
+    en: 'The storage limit must be a whole number from 1 to 10000 GB.',
+  },
+  SETTINGS_STORAGE_WARNING_INVALID: {
+    bn: 'সতর্কতার সীমা ১ থেকে ১০০ শতাংশের মধ্যে একটি পূর্ণসংখ্যা হতে হবে।',
+    en: 'The warning threshold must be a whole percent from 1 to 100.',
+  },
+  SETTINGS_STORAGE_CLEANUP_INVALID: {
+    bn: 'স্বয়ংক্রিয় পরিষ্কার চালু অথবা বন্ধ (true / false) হতে হবে।',
+    en: 'Automatic cleanup must be on or off (true / false).',
+  },
+  SETTINGS_NOTHING_TO_CHANGE: {
+    bn: 'অন্তত একটি সেটিং পাঠান।',
+    en: 'Send at least one setting.',
+  },
+  FILE_REMOVED_FOR_STORAGE: {
+    bn: 'জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।',
+    en: 'This file was removed to free up storage.',
+  },
   NOTICE_EXTRACT_FAILED: {
     bn: 'নোটিশ থেকে তথ্য পড়া যায়নি। ফাইলটি পরীক্ষা করুন অথবা তথ্যগুলো নিজে লিখুন।',
     en: 'The notice could not be read. Check the file or enter the details yourself.',

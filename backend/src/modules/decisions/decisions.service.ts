@@ -10,7 +10,14 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { ReadStream } from 'node:fs';
-import { Brackets, DataSource, Repository, SelectQueryBuilder } from 'typeorm';
+import {
+  Brackets,
+  DataSource,
+  IsNull,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+import { assertFileStored } from '../storage/file-removed';
 import {
   paginated,
   type PaginatedResponseDto,
@@ -146,7 +153,10 @@ export class DecisionsService {
     });
     meeting.decisionFileCount = files.length;
     const [summary] = await this.meetingsService.toSummaries(actor, [meeting]);
-    const block = uploadBlock(meeting, viewer, files.length);
+    // v1.23: files removed by the storage cleanup keep the status Complete, but do not count
+    // against the 10-file limit (their bytes are gone).
+    const stored = files.filter((f) => !f.deletedAt).length;
+    const block = uploadBlock(meeting, viewer, stored);
     return {
       meeting: summary,
       status: decisionStatus(meeting, files.length),
@@ -166,6 +176,7 @@ export class DecisionsService {
           nameEn: f.uploadedBy.nameEn,
         },
         canDelete: canDeleteDecisionFile(viewer, f),
+        removed: Boolean(f.deletedAt),
       })),
     };
   }
@@ -178,6 +189,7 @@ export class DecisionsService {
     await this.loadVisible(actor, id);
     const file = await this.files.findOneBy({ id: fileId, meetingId: id });
     if (!file) throw new NotFoundException(MSG.fileNotFound);
+    assertFileStored(file); // v1.23: removed by the storage cleanup → 410
     return { file, stream: this.storage.open(id, file.storedName) };
   }
 
@@ -199,7 +211,7 @@ export class DecisionsService {
       uploadBlock(
         meeting,
         viewer,
-        await this.files.countBy({ meetingId: id }),
+        await this.files.countBy({ meetingId: id, deletedAt: IsNull() }),
         incoming.length,
       ),
     );
@@ -242,7 +254,7 @@ export class DecisionsService {
           .getOneOrFail();
         const count = await manager
           .getRepository(MeetingDecisionFile)
-          .countBy({ meetingId: id });
+          .countBy({ meetingId: id, deletedAt: IsNull() });
         this.assertUpload(uploadBlock(locked, viewer, count, processed.length));
 
         for (const { name, file } of processed) {

@@ -23,6 +23,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
+  ApiGoneResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -113,6 +114,10 @@ export class AttachmentsController {
   }
 
   @Get(':attachmentId')
+  @ApiGoneResponse({
+    description:
+      'v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE)',
+  })
   @ApiOperation({
     summary:
       'Download or show one attachment (PDF / image inline, an old DOCX as attachment)',

@@ -55,4 +55,15 @@ export class MeetingNoticeFile extends BaseEntity {
   /** SHA-256 (hex) of the stored bytes. */
   @Column({ type: 'char', length: 64 })
   sha256!: string;
+
+  /**
+   * v1.23 (SPEC.md §6.14): set when the bytes were removed from disk (soft delete; the row stays).
+   * null = the file is still stored. Not TypeORM's @DeleteDateColumn: rows are always loaded.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  deletedAt!: Date | null;
+
+  /** v1.23: why the bytes were removed, e.g. STORAGE_LIMIT (null while stored). */
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  deletedReason!: string | null;
 }

@@ -36,6 +36,8 @@ const row = (
   hasNotice: false,
   noticeMime: null,
   decisionViewable: false,
+  noticeRemoved: false,
+  decisionFilesRemoved: false,
   ...over,
 });
 

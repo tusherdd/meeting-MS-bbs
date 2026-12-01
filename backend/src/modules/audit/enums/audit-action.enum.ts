@@ -63,6 +63,10 @@ export enum AuditAction {
   NOTICE_EXTRACTED = 'NOTICE_EXTRACTED',
   /** v1.21 part 2: an app setting changed (key, old and new value; SPEC.md §6.13). */
   SETTING_CHANGED = 'SETTING_CHANGED',
+  /** v1.23: the nightly storage cleanup removed one file (meeting id, kind, size; SPEC.md §6.14). */
+  STORAGE_FILE_REMOVED = 'STORAGE_FILE_REMOVED',
+  /** v1.23: summary of one storage cleanup run (count, bytes freed). */
+  STORAGE_CLEANUP_RUN = 'STORAGE_CLEANUP_RUN',
   /** v1.11: meeting decision files ("সভা কার্যবিবরণী"). */
   MEETING_DECISION_UPLOADED = 'MEETING_DECISION_UPLOADED',
   MEETING_DECISION_DELETED = 'MEETING_DECISION_DELETED',
