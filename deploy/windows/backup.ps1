@@ -79,10 +79,20 @@ try {
   if (-not (Test-Path $PgPassFile)) { throw "pgpass file missing: $PgPassFile" }
   $env:PGPASSFILE = $PgPassFile
 
-  # 1. Database (custom format: compressed, restore with pg_restore)
+  # Only SYSTEM and Administrators may read the backups (the dumps hold personal data and password hashes; same
+  # as chmod 700 in the Linux script). SIDs instead of names: they work on every Windows language.
+  & (Join-Path $env:SystemRoot 'System32\icacls.exe') $BackupDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "icacls $BackupDir failed (exit $LASTEXITCODE)" }
+
+  # 1. Database (custom format: compressed, restore with pg_restore). Written to .tmp first, so a failed dump never
+  # leaves a broken file with the real name (and never replaces a good dump of the same day).
   $dump = Join-Path $BackupDir "$DbName-$stamp.dump"
-  & (Join-Path $PgBin 'pg_dump.exe') -Fc -h $DbHost -p $DbPort -U $DbUser -w -f $dump $DbName
-  if ($LASTEXITCODE -ne 0) { throw "pg_dump failed (exit $LASTEXITCODE)" }
+  & (Join-Path $PgBin 'pg_dump.exe') -Fc -h $DbHost -p $DbPort -U $DbUser -w -f "$dump.tmp" $DbName
+  if ($LASTEXITCODE -ne 0) {
+    Remove-Item -LiteralPath "$dump.tmp" -Force -ErrorAction SilentlyContinue
+    throw "pg_dump failed (exit $LASTEXITCODE)"
+  }
+  Move-Item -LiteralPath "$dump.tmp" -Destination $dump -Force
 
   # 2. File mirror
   $mirror = Join-Path $BackupDir 'files'
@@ -137,7 +147,7 @@ try {
   # 3. Keep -KeepDays days of dumps (and remove old full zips of earlier versions)
   $limit = (Get-Date).AddDays(-$KeepDays)
   Get-ChildItem -Path $BackupDir -File |
-    Where-Object { ($_.Extension -in '.dump', '.zip') -and $_.LastWriteTime -lt $limit } |
+    Where-Object { ($_.Extension -eq '.dump' -or $_.Name -like 'uploads-*.zip') -and $_.LastWriteTime -lt $limit } |
     Remove-Item -Force
 
   $dumpMb = [math]::Round((Get-Item $dump).Length / 1MB, 1)

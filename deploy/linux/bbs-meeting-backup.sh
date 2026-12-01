@@ -52,7 +52,8 @@ list_files() {
 
 # 1. Database
 DUMP="$BACKUP_DIR/$DB_NAME-$STAMP.dump"
-runuser -u postgres -- pg_dump -Fc "$DB_NAME" > "$DUMP.tmp" || fail "pg_dump failed"
+# A failed dump leaves no partial .tmp file behind (the retention below only removes *.dump).
+runuser -u postgres -- pg_dump -Fc "$DB_NAME" > "$DUMP.tmp" || { rm -f "$DUMP.tmp"; fail "pg_dump failed"; }
 mv "$DUMP.tmp" "$DUMP"
 
 # 2. File mirror

@@ -8,8 +8,8 @@ Started 2026-12-01 on commit f81e2d1 (v1.23 finish). No real Anthropic API calls
 | 2 Backend unit (typecheck, lint, unit) | done |
 | 3 Backend e2e | done |
 | 4 Real storage cleanup on a separate DB | done |
-| 5 Backup script check (Linux script on the Mac, backup.ps1 review) | in progress |
-| 6 Builds + Playwright Chromium | todo |
+| 5 Backup script check (Linux script on the Mac, backup.ps1 review) | done |
+| 6 Builds + Playwright Chromium | in progress |
 | 7 Playwright WebKit + release | todo |
 
 ## Part 1: Frontend — done
@@ -67,3 +67,49 @@ Started 2026-12-01 on commit f81e2d1 (v1.23 finish). No real Anthropic API calls
   (the app sends `Content-Length` from the row size; the seed's fake sizes cut the body). No app bug found.
 - Throwaway server stopped and temp folders deleted (checked: no process, no folder). SPEC.md §6.14 test list updated.
 - Next: part 5 (backup scripts).
+
+## Part 5: Backup scripts — done
+### Linux script run on the Mac
+- Setup (all temporary, removed afterwards): throwaway PostgreSQL server (`initdb`, port 55439) with a copy of the dev
+  DB (`pg_dump` of the dev DB = read only, `pg_restore --no-owner`; 857 meetings); `DATA_ROOT` = temp copies of
+  `backend/uploads` → `uploads`, `backend/storage` → `decisions` (101 files); temp `BACKUP_DIR`.
+- The Mac has no GNU tools, so four small test shims (scratchpad only, not committed) map exactly the GNU forms the
+  script uses: `runuser -u postgres --` (dropped; pg_dump uses the throwaway server), `find . -type f -printf '%P\n'`,
+  `date -d '-N days'` (+ a fake "today" offset for the next-day run), `stat -c %s`. The script itself ran unchanged
+  under /bin/bash 3.2 with the macOS rsync.
+- Results (exit code | backup.log line):
+  1. first run: 0 | `files copied 101, moved to _deleted 0, kept-deleted 0, purged 0`, dump 0.7 MB (19 table-data
+     entries, `pg_restore -l` OK); mirror == source.
+  2. second run, nothing changed: 0 | `copied 0`; after adding 2 new files: 0 | `copied 2`; an unchanged file kept
+     its inode / mtime (not copied again).
+  3. one source file deleted: 0 | `moved to _deleted 1, kept-deleted 1`; the file is at
+     `files/_deleted/2026-12-01/decisions/notices/<meeting>/<file>.pdf`, gone from the mirror; mirror == source.
+  4. same day with KEEP_DELETED_DAYS=0: 0 | `kept-deleted 1, purged 0` (today's folder is not older than today).
+  5. next day with KEEP_DELETED_DAYS=0: 0 | `purged 1`, `_deleted/2026-12-01` removed, dump named 2026-12-02.
+  6. source folder `decisions` missing: 1 | `ERROR  source folder missing: … (nothing moved)`; mirror unchanged.
+  7. database missing: 1 | `ERROR  pg_dump failed`.
+- Fixed (CODE, `bbs-meeting-backup.sh`): a failed pg_dump left `bbs_meeting-<date>.dump.tmp` behind; retention only
+  removes `*.dump`, so one partial file per failed night would pile up. Now removed on failure (re-run: 0 left).
+- Note: empty folders (e.g. `uploads/avatars`) are not kept in the mirror (line 82, by design: only files matter).
+
+### backup.ps1 review (line by line against the Linux script)
+Same: parameters / defaults, missing-source check before anything is moved (after the dump, like Linux), move to
+`_deleted/<today>/<name>/<rel>` then copy new / changed only (robocopy `/E /XX` = rsync without `--delete`), counts
+(one robocopy `/FP` line per copied file = rsync `>f` lines), purge rule (`date < today − KeepDeletedDays`, non-date
+folders kept and counted), log line format, exit 1 on any error, case-insensitive path compare (right for NTFS).
+Differences found:
+1. FIXED (CODE): pg_dump wrote straight to the final `.dump` name → a failed dump left a broken file that looked like a
+   good backup (and replaced a good dump of the same day on a re-run). Now `.tmp` + rename, `.tmp` removed on failure.
+2. FIXED (CODE, security): Linux does `chmod 700 $BACKUP_DIR`; Windows left the default `C:\` inheritance (local Users
+   can read the dumps). Now `icacls /inheritance:r` with SYSTEM + Administrators only (by SID, any Windows language).
+   DEPLOY.md B-backups note added.
+3. FIXED (CODE): retention deleted EVERY `*.zip` in BackupDir after 14 days; Linux and the header only mean the old
+   `uploads-*.zip` → filter narrowed to `uploads-*.zip`.
+4. Listed only: Windows does not remove empty folders in the mirror (Linux does, line 82) — harmless.
+5. Listed only: dump retention is 14 days on Windows (`LastWriteTime < now − 14 d`) but effectively 15 on Linux
+   (`find -mtime +14` = 15 full days) — harmless (one extra dump).
+6. Listed only: the dump size is formatted with the server culture (`0,7` on a comma-decimal culture) — log text only.
+- Not runnable here: PowerShell / robocopy / icacls (no Windows) — the three fixes need a check on the server
+  (DEPLOY.md B: run the task once, `Get-Content backup.log -Tail 3`).
+- Cleanup: throwaway server stopped, all temp folders deleted (checked).
+- Next: part 6 (builds + Playwright Chromium).
