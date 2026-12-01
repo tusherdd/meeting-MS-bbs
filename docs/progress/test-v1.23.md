@@ -10,7 +10,7 @@ Started 2026-12-01 on commit f81e2d1 (v1.23 finish). No real Anthropic API calls
 | 4 Real storage cleanup on a separate DB | done |
 | 5 Backup script check (Linux script on the Mac, backup.ps1 review) | done |
 | 6 Builds + Playwright Chromium | done |
-| 7 Playwright WebKit + release | in progress |
+| 7 Playwright WebKit + release | done |
 
 ## Part 1: Frontend — done
 - `npm run typecheck`: pass
@@ -131,3 +131,23 @@ Differences found:
   Download, status Complete. Cleanup: the admin hard-deletes the meeting (a completed meeting cannot be cancelled).
   Passed. Dev settings restored (checked), no leftover test meeting.
 - Next: part 7 (WebKit, re-runs, tag).
+
+## Part 7: Playwright WebKit + release — done
+- WebKit, `--workers=1`, same servers and the same 5 groups: A1 21 passed, A2 18 passed / 1 skipped, A3 13 passed,
+  B1 8 passed, B2 16 passed / 1 skipped → **76 passed / 2 skipped** on the first run (by design: `fonts.spec.ts` is
+  Chromium-only, the engine-independent `webkit-font.spec.ts` test runs once, on Chromium). Fixed: nothing needed.
+- The only Playwright spec changed by a fix (`v123-storage.spec.ts`) passed in both browsers after the change.
+- Final re-runs: backend unit 791 / 791, frontend unit 164 / 164, backend lint (incl. the new test folder) green.
+  Backend e2e (297 / 297) and the real cleanup e2e (9 / 9) were already green after their fixes (parts 3 / 4).
+- Both servers stopped; no browser or throwaway PostgreSQL left running.
+- Tagged `v1.23`.
+
+## Summary
+- Code fixes: `deploy/linux/bbs-meeting-backup.sh` (partial dump `.tmp` left behind), `deploy/windows/backup.ps1`
+  (dump via `.tmp`, backup folder only SYSTEM + Administrators, only `uploads-*.zip` purged).
+- Test fixes: `notice-extract.e2e-spec.ts` (v1.23 settings shape), `reports-admin.e2e-spec.ts` (date-dependent page 1),
+  `v123-storage.spec.ts` (realistic completed meeting).
+- New: `npm run test:e2e:cleanup` (real cleanup on a throwaway database, 9 tests).
+- No app bug found in the storage cleanup.
+
+**Testing v1.23 complete.**
