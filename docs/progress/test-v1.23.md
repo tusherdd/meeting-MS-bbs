@@ -9,8 +9,8 @@ Started 2026-12-01 on commit f81e2d1 (v1.23 finish). No real Anthropic API calls
 | 3 Backend e2e | done |
 | 4 Real storage cleanup on a separate DB | done |
 | 5 Backup script check (Linux script on the Mac, backup.ps1 review) | done |
-| 6 Builds + Playwright Chromium | in progress |
-| 7 Playwright WebKit + release | todo |
+| 6 Builds + Playwright Chromium | done |
+| 7 Playwright WebKit + release | in progress |
 
 ## Part 1: Frontend — done
 - `npm run typecheck`: pass
@@ -113,3 +113,21 @@ Differences found:
   (DEPLOY.md B: run the task once, `Get-Content backup.log -Tail 3`).
 - Cleanup: throwaway server stopped, all temp folders deleted (checked).
 - Next: part 6 (builds + Playwright Chromium).
+
+## Part 6: Builds + Playwright Chromium — done
+- `npm run build` backend (tsc) and frontend (Next.js standalone): pass. Dev DB: no migrations pending.
+- Started: built backend `node dist/main` (MAIL_DRY_RUN=true, E2E_TEST_HOOKS=true, `ANTHROPIC_API_KEY` empty) +
+  standalone frontend on :3000 (reused by the Playwright config). Rate limits reset by the global setup (test hook).
+- The first run of all 17 group-A specs in one process was killed (exit 137, 8 GB Mac; VS Code also spawned ~600 `rg`
+  processes after the build). Split into 5 groups of 5–8 specs, `--workers=1`:
+  A1 21 passed, A2 19 passed, A3 13 passed, B1 8 passed, B2 16 passed / 1 skipped →
+  **77 passed / 1 skipped** (`webkit-font.spec.ts`, WebKit-only by design). No failures.
+- `e2e/v123-storage.spec.ts` minutes-page assumption checked against the real app: `components/decisions/decision-view.tsx`
+  renders the file table (`FileList`) whenever the API returns files, with no "not started" condition, so the
+  assumption holds. But the test's state could not happen for real (a removed minutes file on a meeting 59 days in
+  the future; the cleanup only touches COMPLETED / CANCELLED meetings). Fixed (TEST): the meeting now starts one
+  minute ago, a real minutes PDF is uploaded through the page (the real row shows "দেখুন"), the meeting is completed,
+  then only `removed: true` is set on the REAL files (same ids / names); the page then shows the text, no View /
+  Download, status Complete. Cleanup: the admin hard-deletes the meeting (a completed meeting cannot be cancelled).
+  Passed. Dev settings restored (checked), no leftover test meeting.
+- Next: part 7 (WebKit, re-runs, tag).

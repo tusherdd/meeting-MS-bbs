@@ -1,14 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bn } from "../messages/bn";
-import {
-  apiAsPage,
-  cancelMeetingAs,
-  createMeetingAs,
-  dhakaDate,
-  dhakaIso,
-  pageAs,
-  uniqueTitle,
-} from "./support/helpers";
+import { apiAsPage, pageAs, uniqueTitle } from "./support/helpers";
 
 /**
  * v1.23 part 1 (SPEC.md §6.14): storage limit of meeting files.
@@ -16,9 +8,16 @@ import {
  * - a file removed by the storage cleanup: the meeting detail page and the minutes page show
  *   "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।" with no View / Download. The browser cannot reach the
  *   database, so the API answers are changed with page.route (the backend side — 410 and
- *   `removed` — is covered by backend/test/storage.e2e-spec.ts).
+ *   `removed` — is covered by backend/test/storage.e2e-spec.ts and the real cleanup run by
+ *   `npm run test:e2e:cleanup`). test-v1.23 part 6: the meeting is in a state the cleanup really
+ *   touches (started, a real minutes file uploaded, then COMPLETED); only `removed` is changed.
  */
 const s = bn.admin.settings.storage;
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+  "latin1",
+);
+const MINUTES_NAME = "সংরক্ষণ কার্যবিবরণী.pdf";
 
 interface Settings {
   storageLimitGb: number;
@@ -81,7 +80,10 @@ test("admin sees the file storage section, saves a setting and previews the clea
   }
 });
 
-/** Marks the notice, every attachment and every minutes file of `id` as removed in the API answers. */
+/**
+ * Marks the notice and every attachment of `id` as removed in the API answers (fake rows), and every
+ * REAL minutes file as removed (same ids and names, only `removed: true`).
+ */
 async function markRemoved(page: Page, id: string) {
   const now = new Date().toISOString();
   const uploader = { id: "00000000-0000-4000-8000-000000000001", nameBn: "আপলোডকারী", nameEn: "Uploader" };
@@ -128,38 +130,41 @@ async function markRemoved(page: Page, id: string) {
   );
   await page.route(`**/api/v1/meetings/${id}/decision`, async (route) => {
     const res = await route.fetch();
-    const json = (await res.json()) as Record<string, unknown>;
+    const json = (await res.json()) as { files: Array<Record<string, unknown>> };
     await route.fulfill({
       response: res,
-      json: {
-        ...json,
-        status: "COMPLETE",
-        files: [
-          {
-            id: "00000000-0000-4000-8000-000000000232",
-            originalName: "পুরোনো কার্যবিবরণী.pdf",
-            mime: "application/pdf",
-            size: 1000,
-            createdAt: now,
-            uploadedBy: uploader,
-            canDelete: false,
-            removed: true,
-          },
-        ],
-      },
+      json: { ...json, files: json.files.map((f) => ({ ...f, removed: true })) },
     });
   });
 }
 
 test("a file removed to free up storage shows the text and no View button", async ({ browser }) => {
   const org = await pageAs(browser, "dd1");
-  const date = dhakaDate(59);
-  const meeting = await createMeetingAs(org, {
+  const admin = await pageAs(browser, "admin");
+  // Started one minute ago (allowed: up to 5 min in the past), so minutes can be uploaded and the
+  // meeting completed: the cleanup only removes files of COMPLETED / CANCELLED meetings (SPEC.md §6.14).
+  const start = new Date(Date.now() - 60_000);
+  const meeting = await apiAsPage<{ id: string }>(org, "POST", "/meetings", {
     title: uniqueTitle("সংরক্ষণ"),
-    startAt: dhakaIso(date, "08:10"),
-    endAt: dhakaIso(date, "08:40"),
+    startAt: start.toISOString(),
+    endAt: new Date(start.getTime() + 20 * 60_000).toISOString(),
+    room: "কক্ষ ৫০২",
+    participantIds: [],
   });
   try {
+    // The real minutes page first: the uploaded file has View / Download.
+    await org.goto(`/meetings/${meeting.id}/decision`);
+    await org.getByLabel(bn.decisions.pickLabel).setInputFiles({
+      name: MINUTES_NAME,
+      mimeType: "application/pdf",
+      buffer: PDF,
+    });
+    await org.getByRole("button", { name: bn.decisions.uploadButton, exact: true }).click();
+    const files = org.getByTestId("decision-files");
+    await expect(files).toContainText(MINUTES_NAME);
+    await expect(files.getByRole("button", { name: bn.fileViewer.view })).toHaveCount(1);
+    await apiAsPage(org, "POST", `/meetings/${meeting.id}/complete`, {});
+
     await markRemoved(org, meeting.id);
 
     await org.goto(`/meetings/${meeting.id}`);
@@ -176,14 +181,18 @@ test("a file removed to free up storage shows the text and no View button", asyn
     await expect(minutes).toContainText(bn.fileViewer.removedForStorage);
     await expect(minutes.getByRole("button", { name: bn.fileViewer.view })).toHaveCount(0);
 
-    // Minutes page: the file row has the text instead of View / Download.
+    // Minutes page: the same real file row now has the text instead of View / Download, and the
+    // minutes stay Complete (§6.9).
     await org.goto(`/meetings/${meeting.id}/decision`);
-    const files = org.getByTestId("decision-files");
+    await expect(files).toContainText(MINUTES_NAME);
     await expect(files).toContainText(bn.fileViewer.removedForStorage);
     await expect(files.getByRole("button", { name: bn.fileViewer.view })).toHaveCount(0);
     await expect(files.getByRole("button", { name: bn.fileViewer.download })).toHaveCount(0);
+    await expect(org.getByTestId("decision-status")).toHaveText("Complete");
   } finally {
-    await cancelMeetingAs(org, meeting.id);
+    // A completed meeting cannot be cancelled: the admin hard-deletes it (also its files on disk).
+    await apiAsPage(admin, "DELETE", `/meetings/${meeting.id}`);
+    await admin.context().close();
     await org.context().close();
   }
 });
