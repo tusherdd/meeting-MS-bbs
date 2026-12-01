@@ -343,18 +343,17 @@ sudo certbot --nginx -d meeting.bbs.gov.bd   # HTTPS certificate with automatic 
 The backend sends HSTS and its own CSP in production; the frontend sends its CSP and security
 headers from `next.config.ts`.
 
-### 4.8 Daily backup (14 days)
+### 4.8 Daily backup (v1.23)
 
-`/etc/cron.d/bbs-meeting-backup`:
-
-```cron
-30 2 * * * postgres pg_dump -Fc bbs_meeting > /var/backups/bbs-meeting/bbs_meeting-$(date +\%F).dump && find /var/backups/bbs-meeting -name '*.dump' -mtime +14 -delete
-45 2 * * * root tar -czf /var/backups/bbs-meeting/uploads-$(date +\%F).tar.gz -C /opt/bbs-meeting uploads decisions && find /var/backups/bbs-meeting -name 'uploads-*.tar.gz' -mtime +14 -delete
-```
+Database dump every night (kept 14 days) and ONE file mirror `/var/backups/bbs-meeting/files` that copies only new or
+changed files; files gone from the server stay 30 days in `files/_deleted/<date>/`. Script
+`deploy/linux/bbs-meeting-backup.sh` (its header explains the rules), cron `deploy/linux/bbs-meeting-backup.cron`:
 
 ```bash
-sudo mkdir -p /var/backups/bbs-meeting && sudo chown postgres:postgres /var/backups/bbs-meeting
-# Restore test (do it once): pg_restore -d <empty database> /var/backups/bbs-meeting/<file>.dump
+sudo install -m 750 deploy/linux/bbs-meeting-backup.sh /usr/local/sbin/bbs-meeting-backup
+sudo cp deploy/linux/bbs-meeting-backup.cron /etc/cron.d/bbs-meeting-backup
+sudo /usr/local/sbin/bbs-meeting-backup && tail -1 /var/backups/bbs-meeting/backup.log
+# Restore and restore test: deploy/restore.md
 ```
 
 Copy the backup folder to a second machine regularly.

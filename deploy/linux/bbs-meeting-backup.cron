@@ -1,3 +1,4 @@
-# /etc/cron.d/bbs-meeting-backup (v1.22.1; README §4.8): database + upload folders, kept 14 days
-30 2 * * * postgres pg_dump -Fc bbs_meeting > /var/backups/bbs-meeting/bbs_meeting-$(date +\%F).dump && find /var/backups/bbs-meeting -name '*.dump' -mtime +14 -delete
-45 2 * * * root tar -czf /var/backups/bbs-meeting/uploads-$(date +\%F).tar.gz -C /opt/bbs-meeting uploads decisions && find /var/backups/bbs-meeting -name 'uploads-*.tar.gz' -mtime +14 -delete
+# /etc/cron.d/bbs-meeting-backup (v1.23; DEPLOY.md A7): database dump (14 days) + file mirror that copies only new
+# or changed files; files gone from the server stay 30 days in files/_deleted. Details: the script header.
+# Install the script first: sudo install -m 750 deploy/linux/bbs-meeting-backup.sh /usr/local/sbin/bbs-meeting-backup
+30 2 * * * root /usr/local/sbin/bbs-meeting-backup

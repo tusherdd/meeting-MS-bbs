@@ -109,9 +109,17 @@ sudo ufw allow from <office network, e.g. 10.10.0.0/16> to any port 22 proto tcp
 sudo ufw enable && sudo ufw status verbose
 ```
 
-**A7. Backups** — `deploy/linux/bbs-meeting-backup.cron` → `/etc/cron.d/bbs-meeting-backup` (database + upload
-folders, 14 days; `sudo mkdir -p /var/backups/bbs-meeting && sudo chown postgres:postgres /var/backups/bbs-meeting`).
-Copy them to a second machine regularly. Restore: `deploy/restore.md`.
+**A7. Backups** (v1.23) — script `deploy/linux/bbs-meeting-backup.sh` + cron `deploy/linux/bbs-meeting-backup.cron`:
+database dump every night (14 days) and ONE file mirror `/var/backups/bbs-meeting/files` that copies only new or
+changed files (rsync); files gone from the server stay 30 days in `files/_deleted/<date>/` (script header).
+
+```bash
+sudo install -m 750 deploy/linux/bbs-meeting-backup.sh /usr/local/sbin/bbs-meeting-backup
+sudo cp deploy/linux/bbs-meeting-backup.cron /etc/cron.d/bbs-meeting-backup
+sudo /usr/local/sbin/bbs-meeting-backup && tail -1 /var/backups/bbs-meeting/backup.log   # "OK  dump …"
+```
+
+Copy `/var/backups/bbs-meeting` to a second machine regularly. Restore: `deploy/restore.md`.
 
 **A8. Smoke check**
 
@@ -358,7 +366,7 @@ Windows চলমান program এর ফাইল আটকে রাখে, �
 
 ```powershell
 # 1. আগে backup (B13 এর script একবার হাতে)
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1
+C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1
 # 2. Code
 cd C:\bbs-meeting\app
 git fetch --tags
@@ -399,7 +407,7 @@ Start-Service bbs-meeting-api, bbs-meeting-web
 `npx typeorm -d dist/database/data-source.js migration:revert` (backend folder এ), অথবা B11 এর backup থেকে
 restore (`deploy/restore.md`)।
 
-## B13. Backup (প্রতিদিন, 14 দিন রাখা হয়)
+## B13. Backup (প্রতিদিন: database 14 দিন, ফাইলের mirror)
 
 Database এর password script এ থাকে না; থাকে একটা সুরক্ষিত ফাইলে:
 
@@ -411,14 +419,24 @@ notepad C:\bbs-meeting\secrets\pgpass.conf
 প্রতিদিন রাত 2:30 এ SYSTEM হিসেবে চালানো (Task Scheduler):
 
 ```powershell
-$action  = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1'
+# powershell.exe এর পুরো path দিন: SYSTEM account এর PATH এ এটা নাও থাকতে পারে
+$action  = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1'
 $trigger = New-ScheduledTaskTrigger -Daily -At 2:30am
 $setting = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 Register-ScheduledTask -TaskName 'BBS Meeting backup' -Action $action -Trigger $trigger -Settings $setting -User 'SYSTEM' -RunLevel Highest
 Start-ScheduledTask -TaskName 'BBS Meeting backup'
-Get-Content C:\bbs-meeting\backups\backup.log -Tail 3      # "OK ..." দেখা উচিত
+Get-Content C:\bbs-meeting\backups\backup.log -Tail 3      # "OK  dump … files copied …" দেখা উচিত
 ```
 
-ফল: `C:\bbs-meeting\backups\bbs_meeting-YYYY-MM-DD.dump` (pg_dump custom format) আর `uploads-YYYY-MM-DD.zip`
-(`uploads` + `decisions`)। `backups` folder নিয়মিত অন্য disk / অন্য কম্পিউটারে কপি করুন।
+ফল (v1.23):
+- `C:\bbs-meeting\backups\bbs_meeting-YYYY-MM-DD.dump` (pg_dump custom format), 14 দিন রাখা হয় (`-KeepDays`)।
+- **একটাই** ফাইলের mirror `C:\bbs-meeting\backups\files\uploads` আর `files\decisions`: প্রতি রাতে robocopy শুধু নতুন বা
+  বদলানো ফাইল কপি করে (আর রোজ পুরো zip হয় না)।
+- Server থেকে যে ফাইল চলে গেছে (যেমন storage limit এ মুছে ফেলা, SPEC.md §6.14) সেটা mirror থেকে
+  `files\_deleted\<যেদিন গেছে>\` এ সরানো হয় আর 30 দিন (`-KeepDeletedDays`) পরে মুছে যায়। নিয়মটা script এর শুরুতে লেখা।
+- `backup.log` এ প্রতি run এ একটা লাইন: copied, moved to _deleted, kept-deleted, purged আর dump এর size; কোনো ভুল হলে
+  `ERROR …` আর exit code 1।
+- আগের version এর `uploads-YYYY-MM-DD.zip` গুলো 14 দিন পরে নিজে থেকেই মুছে যায়।
+
+`backups` folder নিয়মিত অন্য disk / অন্য কম্পিউটারে কপি করুন।
 Restore আর তিন মাসে একবার restore test: `deploy/restore.md`।
