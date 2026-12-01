@@ -342,9 +342,13 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
 
     it('default: OCR, AI not available (no key); the key is never returned', async () => {
       const res = await settings('admin').expect(200);
+      // v1.23 (SPEC.md §6.13): the three storage settings are returned too, with their defaults.
       expect(res.body).toEqual({
         noticeExtractionMethod: 'OCR',
         aiAvailable: false,
+        storageLimitGb: 100,
+        storageWarningPercent: 80,
+        storageCleanupEnabled: true,
       });
       await settings('super').expect(200);
     });
