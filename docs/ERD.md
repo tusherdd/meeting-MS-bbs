@@ -2,7 +2,7 @@
 
 Source of truth: the TypeORM entities in `backend/src/modules/*/entities/` and **all** migrations in
 `backend/src/database/migrations/` (list at the end). Business rules: [`SPEC.md`](../SPEC.md) §6–7.
-Last checked against the code: 2026-11-23 (v1.19).
+Last checked against the code: 2026-12-01 (v1.23).
 
 Every table also has `id uuid PK DEFAULT gen_random_uuid()`, `createdAt timestamptz` and
 `updatedAt timestamptz` (left out of the boxes below to keep the diagram readable).
@@ -42,6 +42,7 @@ erDiagram
 
     users ||--o{ notifications : "receives (CASCADE)"
     users |o--o{ audit_logs : "acts (RESTRICT)"
+    users |o--o{ app_settings : "last changed by (SET NULL, v1.21)"
 
     designations {
         varchar nameBn
@@ -213,6 +214,11 @@ erDiagram
         jsonb after
         varchar ip
     }
+    app_settings {
+        varchar key "unique, max 100: noticeExtractionMethod; v1.23 storageLimitGb, storageWarningPercent, storageCleanupEnabled, storageWarningSentOn, storageOverLimitSentOn"
+        varchar value "max 500; never secrets"
+        uuid updatedById FK "nullable"
+    }
 ```
 
 ## Indexes
@@ -234,6 +240,7 @@ erDiagram
 | meeting_decision_files | `IDX_meeting_decision_files_meetingId` | minutes files "সভা কার্যবিবরণী" of a meeting; status (v1.11) |
 | meeting_notice_files | `UQ_meeting_notice_files_meetingId` (unique) | one uploaded notice "সভার নোটিশ" per meeting (v1.13) |
 | meeting_attachments | `IDX_meeting_attachments_meetingId` | other attachments "অন্যান্য সংযুক্তি" of a meeting (v1.17) |
+| app_settings | `UQ_app_settings_key` (unique) | one row per setting key (v1.21; storage keys v1.23) |
 | meeting_conflicts | `IDX_meeting_conflicts_higherMeetingId`, `IDX_meeting_conflicts_lowerMeetingId` | conflicts of a meeting (detail page, auto-resolve) |
 | meeting_conflicts | `IDX_meeting_conflicts_userId_status` | "my pending conflicts" |
 | notifications | `IDX_notifications_userId_readAt` | bell list and unread count |
@@ -253,7 +260,8 @@ erDiagram
 - A designation or wing cannot be deleted while any user uses it (`RESTRICT`).
 - v1.23 (SPEC.md §6.14): the nightly storage cleanup never deletes file rows. It removes the bytes from disk and sets
   `deletedAt` + `deletedReason` (`STORAGE_LIMIT`) on `meeting_notice_files`, `meeting_attachments` and
-  `meeting_decision_files` (soft delete); used space = sum of `size` where `deletedAt` IS NULL.
+  `meeting_decision_files` (soft delete); used space = sum of `size` where `deletedAt` IS NULL. The nightly backup
+  keeps a removed file 30 more days in its file mirror (`files/_deleted/<date>/`, SPEC.md §14).
 
 ## Migrations (in order)
 

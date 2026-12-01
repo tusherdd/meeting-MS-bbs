@@ -22,9 +22,10 @@ downloadable as PDF.
 bbs-meeting/
 ├── SPEC.md            ← this file
 ├── README.md          ← overview, local setup, production deployment guide (Ubuntu details)
-├── DEPLOY.md          ← deployment for Ubuntu (Part A) and Windows Server (Part B), v1.22.1 (§14)
-├── deploy/            ← linux/ (systemd, nginx, backup cron), windows/ (NSSM, IIS, Caddy, backup, firewall),
-│                        production .env examples, restore.md, check-npm-scripts.mjs (v1.22.1)
+├── DEPLOY.md          ← deployment for Ubuntu (Part A) and Windows Server (Part B), v1.22.1 / v1.23 (§14)
+├── deploy/            ← linux/ (systemd, nginx, backup script + cron), windows/ (NSSM, IIS, Caddy, backup, firewall),
+│                        production .env examples, restore.md, check-npm-scripts.mjs (v1.22.1, v1.23)
+├── scripts/           ← check-lockfile.mjs (v1.23: every lockfile entry has a version; runs in `npm run lint`)
 ├── CLAUDE.md          ← working rules for the AI assistant
 ├── docs/              ← API.md + openapi.json (generated), ERD.md, SECURITY.md
 ├── backend/           ← NestJS API + database (entities, migrations, seeds live here)
@@ -1103,6 +1104,9 @@ the nightly cleanup of old files of completed / cancelled meetings, the admin wa
 `SETTINGS_STORAGE_LIMIT_INVALID`, `SETTINGS_STORAGE_WARNING_INVALID`, `SETTINGS_STORAGE_CLEANUP_INVALID`,
 `SETTINGS_NOTHING_TO_CHANGE`, `FILE_REMOVED_FOR_STORAGE`; audit `STORAGE_FILE_REMOVED`, `STORAGE_CLEANUP_RUN`;
 notifications `STORAGE_WARNING`, `STORAGE_OVER_LIMIT`.
+Prompt 2 (parts 2–4, 2026-12-01, no tag): backups copy only new files with a 30-day keep for removed ones, lockfiles
+that install with npm 11.19 on Windows + `scripts/check-lockfile.mjs`, Windows Server 2016 lessons in the deploy files
+and DEPLOY.md Part B (§14). No migration, no API change.
 
 ## 13. Frontend (`frontend/`)
 
@@ -1793,7 +1797,7 @@ toasts), no animation beyond short colour transitions on hover / focus, and no i
   listed, §13.22) for PDF / images, "ডাউনলোড" / "Download" for a DOCX —, then Delete with confirmation when allowed). Upload progress uses `apiUpload()` in `lib/api.ts` (XMLHttpRequest, same refresh and error rules).
 - All texts in `messages/en.ts` / `bn.ts` (`decisions.*`, `rowMenu.upload`, `nav.decisions`). After an upload or
   delete every "decisions" query is refreshed with the meeting data (`lib/invalidate.ts`).
-- Deployment (README §4.4 / §4.7 / §4.8): `DECISION_UPLOAD_DIR` on persistent storage, in the backups, writable only by
+- Deployment (README §4.4 / §4.7 / §4.8; v1.23 file mirror §14): `DECISION_UPLOAD_DIR` on persistent storage, in the backups, writable only by
   the app user; `client_max_body_size` `6m` in nginx, 6 MB in IIS / Caddy (v1.22.1: one file of at most 5 MB per request).
 - v1.13 wording guard: `backend/src/common/utils/wording.spec.ts` (the old name never in message files) and
   `frontend/tests/unit/messages.test.ts`.
@@ -1876,9 +1880,9 @@ the minutes page file list.
   `decision-file.spec.ts`, `notice-mime.spec.ts`, `test/notices.e2e-spec.ts`, `test/decisions.e2e-spec.ts`,
   `test/reports-admin.e2e-spec.ts`, `test/office-report.e2e-spec.ts`.
 
-## 14. Deployment (v1.22.1)
+## 14. Deployment (v1.22.1, v1.23)
 
-The server may be **Ubuntu** or **Windows Server 2019 / 2022** (not decided yet); both are supported with the same
+The server may be **Ubuntu** or **Windows Server 2016 / 2019 / 2022** (first deployment: Server 2016); both are supported with the same
 code. Everything is in [DEPLOY.md](DEPLOY.md): shared rules (backend order `npm ci` → `npm run build` →
 `npm run migration:run:prod` → `npm run seed` → `npm prune --omit=dev`; new secrets on the server; only ports 80 / 443
 open; `officers.csv` copied securely and deleted after the import; smoke check with `/api/v1/health`), **Part A:
@@ -1886,3 +1890,27 @@ Ubuntu** (systemd, nginx + certbot, ufw, cron backups; files in `deploy/linux/`)
 (NSSM services under a non-admin account, IIS or Caddy, Windows Firewall, Task Scheduler backups; files in
 `deploy/windows/`). Restore: `deploy/restore.md`. Production npm scripts must stay Windows-safe
 (`node deploy/check-npm-scripts.mjs`). Upload limit at the proxy: 6 MB; notice-extract timeout 180 s.
+
+**v1.23 (2026-12-01)** — backups, lockfiles and the lessons of the first real deployment (Windows Server 2016):
+- **Backups** (`deploy/windows/backup.ps1`, `deploy/linux/bbs-meeting-backup.sh` + cron 02:30, after the storage cleanup
+  of §6.14 at 02:00): daily `pg_dump -Fc`, kept `KeepDays` (14). Files: no daily full archive any more but ONE mirror
+  `<BackupDir>/files/{uploads,decisions}` that copies only new or changed files (robocopy `/E /XX` / rsync without
+  `--delete`). Files gone from the source are first moved to `files/_deleted/<YYYY-MM-DD>/…` (the day they
+  disappeared); date folders older than `KeepDeletedDays` (30) are purged — the folder name is the only state. A missing
+  source folder stops the run before anything is moved. `backup.log`: one line per run (copied, moved to _deleted,
+  kept-deleted, purged, dump size); exit code 1 on any error. The scheduled task uses the full path
+  `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`. Restore (`deploy/restore.md`) = `pg_restore` + copy the
+  mirror back (+ the `_deleted/<date>` folders after the dump's date for an older dump).
+- **Lockfiles:** every `packages` entry of `backend/` and `frontend/package-lock.json` has a `version`
+  (npm ci 11.19+ fails with "Invalid Version" otherwise); checked by `scripts/check-lockfile.mjs`, which runs first in
+  `npm run lint` of both packages. Fix: delete the bad entry, `npx npm@11.19.1 install --package-lock-only
+  --ignore-scripts`, review that no version changed.
+- **Windows (DEPLOY.md Part B):** Server 2016 supported; machine PATH must contain `System32\WindowsPowerShell\v1.0` and
+  `System32\Wbem`; PowerShell 5.1 needs `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'`; npm 11.19+ runs no
+  install scripts → `npx puppeteer browsers install chrome` after every backend `npm ci` (argon2 uses its prebuilt
+  binary); `UPLOAD_DIR` and `DECISION_UPLOAD_DIR` are sibling folders; test phase without a domain on IIS `<IP>:8443`
+  with a self-signed IP certificate; SMTP with Gmail (465, `SMTP_SECURE=true`, App Password, ~500 mails / day, quoted
+  `MAIL_FROM`); "Update to a new version" = stop services → fetch → checkout tag → npm ci → build →
+  `migration:run:prod` → prune → start → health check. `install-services.ps1` sets the password of an existing service
+  account, gives the web service `BACKEND_URL=http://127.0.0.1:4000` and makes `.next/standalone/.next/cache` writable
+  for the service account.
