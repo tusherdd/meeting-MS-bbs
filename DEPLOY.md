@@ -526,6 +526,8 @@ Get-Content C:\bbs-meeting\backups\backup.log -Tail 3      # "OK  dump … files
 - `backup.log` এ প্রতি run এ একটা লাইন: copied, moved to _deleted, kept-deleted, purged আর dump এর size; কোনো ভুল হলে
   `ERROR …` আর exit code 1।
 - আগের version এর `uploads-YYYY-MM-DD.zip` গুলো 14 দিন পরে নিজে থেকেই মুছে যায়।
+- প্রতি run এ script টা `backups` folder এর অধিকার শুধু SYSTEM আর Administrators এ রাখে (dump এ ব্যক্তিগত তথ্য আছে;
+  Linux এর `chmod 700` এর মতো)। Dump আগে `.tmp` নামে লেখা হয়, ভুল হলে মুছে ফেলা হয়।
 
 `backups` folder নিয়মিত অন্য disk / অন্য কম্পিউটারে কপি করুন।
 Restore আর তিন মাসে একবার restore test: `deploy/restore.md`।
