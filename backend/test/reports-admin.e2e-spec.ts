@@ -47,6 +47,8 @@ describe('Reports, admin stats, audit log, hardening (e2e)', () => {
       .toISO({ suppressMilliseconds: true })!;
   };
   const dateParam = day.toFormat('yyyy-MM-dd');
+  // The wing of this file's officers; filters the month PDF to this file's meetings.
+  let reportWingId: string;
 
   const http = () => request(app.getHttpServer());
   const as = (who: keyof typeof tokens) => ({
@@ -75,6 +77,7 @@ describe('Reports, admin stats, audit log, hardening (e2e)', () => {
         .getRepository(Wing)
         .insert({ nameBn: 'রিপোর্ট উইং', nameEn: 'E2ER Wing' })
     ).identifiers[0].id as string;
+    reportWingId = wingId;
     const passwordHash = await hashPassword(PASSWORD);
     for (const [who, role] of [
       ['officer', UserRole.OFFICER],
@@ -324,7 +327,13 @@ describe('Reports, admin stats, audit log, hardening (e2e)', () => {
       const spy = jest.spyOn(app.get(PdfService), 'render');
       const pdf = await http()
         .get(`${API}/reports/office/pdf`)
-        .query({ period: 'month', date: dateParam })
+        // Filtered to this file's wing: the PDF holds only page 1 of the list (SPEC.md §6.10), and in
+        // a month other e2e files also create meetings, which could push this file's rows to page 2.
+        .query({
+          period: 'month',
+          date: dateParam,
+          organizerWingId: reportWingId,
+        })
         .set(as('admin'))
         .buffer(true)
         .parse(binary)
