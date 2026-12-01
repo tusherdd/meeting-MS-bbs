@@ -84,6 +84,9 @@ export type AuditLogItem = S["AuditLogItemDto"];
 export type AppSettings = S["AppSettingsDto"];
 export type UpdateAppSettingsInput = S["UpdateAppSettingsDto"];
 export type NoticeExtractionMethod = AppSettings["noticeExtractionMethod"];
+// v1.23 part 1: storage limit of meeting files (SPEC.md §6.14).
+export type StorageUsage = S["StorageUsageDto"];
+export type StoragePreview = S["StoragePreviewDto"];
 // v1.21 part 3: "fill the meeting form from the notice" (SPEC.md §6.12).
 export type NoticeExtractResult = S["NoticeExtractResponseDto"];
 export type NoticeMatchedOfficer = S["MatchedOfficerDto"];

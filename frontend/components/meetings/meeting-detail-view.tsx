@@ -87,16 +87,29 @@ function ConflictList({ title, items }: { title: string; items: MeetingConflict[
 }
 
 /** One file of a detail-page file list: its name, then View (panel) or Download (DOCX). */
+/** v1.23 (SPEC.md §6.14): the muted text instead of View / Download for a removed file. */
+function RemovedText() {
+  const t = useT();
+  return (
+    <span className="text-sm text-slate-600" data-testid="file-removed">
+      {t.fileViewer.removedForStorage}
+    </span>
+  );
+}
+
 function FileLine({
   label,
   fileName,
   file,
   headerLink,
+  removed = false,
 }: {
   label: string;
   fileName?: string;
   file: ViewerFile;
   headerLink?: { href: string; label: string };
+  /** v1.23: removed by the storage cleanup → text only, no View / Download. */
+  removed?: boolean;
 }) {
   const t = useT();
   return (
@@ -105,12 +118,16 @@ function FileLine({
         <span className="font-medium">{label}</span>
         {fileName && <span className="block text-sm break-all text-slate-600">{fileName}</span>}
       </span>
-      <FileViewButton
-        file={file}
-        viewLabel={t.fileViewer.view}
-        downloadLabel={t.fileViewer.download}
-        headerLink={headerLink}
-      />
+      {removed ? (
+        <RemovedText />
+      ) : (
+        <FileViewButton
+          file={file}
+          viewLabel={t.fileViewer.view}
+          downloadLabel={t.fileViewer.download}
+          headerLink={headerLink}
+        />
+      )}
     </li>
   );
 }
@@ -152,6 +169,7 @@ function MeetingFiles({
               <FileLine
                 key={a.id}
                 label={a.name}
+                removed={a.removed}
                 file={{
                   id: a.id,
                   name: a.originalName,
@@ -178,6 +196,7 @@ function MeetingFiles({
               <FileLine
                 key={f.id}
                 label={f.originalName}
+                removed={f.removed}
                 file={{
                   id: f.id,
                   name: f.originalName,
@@ -263,16 +282,21 @@ function Detail({ meeting }: { meeting: MeetingDetail }) {
                   <Row label={t.notice.label}>
                     <div className="flex flex-wrap items-center gap-2" data-testid="meeting-notice">
                       <span className="break-all">{meeting.notice.originalName}</span>
-                      <FileViewButton
-                        file={{
-                          id: "notice",
-                          name: meeting.notice.originalName,
-                          mime: meeting.notice.mime,
-                          load: () => noticesApi.download(meeting.id),
-                        }}
-                        viewLabel={t.fileViewer.view}
-                        downloadLabel={t.fileViewer.download}
-                      />
+                      {/* v1.23: removed by the storage cleanup → text only. */}
+                      {meeting.notice.removed ? (
+                        <RemovedText />
+                      ) : (
+                        <FileViewButton
+                          file={{
+                            id: "notice",
+                            name: meeting.notice.originalName,
+                            mime: meeting.notice.mime,
+                            load: () => noticesApi.download(meeting.id),
+                          }}
+                          viewLabel={t.fileViewer.view}
+                          downloadLabel={t.fileViewer.download}
+                        />
+                      )}
                     </div>
                   </Row>
                 )}

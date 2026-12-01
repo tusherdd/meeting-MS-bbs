@@ -383,6 +383,8 @@ export const en: Messages = {
   },
   /** v1.17: the shared file viewer side panel (SPEC.md §13.22). */
   fileViewer: {
+    /** v1.23 (SPEC.md §6.14): a file removed by the storage cleanup (no view / download). */
+    removedForStorage: "This file was removed to free up storage.",
     view: "View",
     download: "Download",
     close: "Close",
@@ -976,6 +978,33 @@ export const en: Messages = {
       },
       aiNoKey: "The API key is not set.",
       saved: "Settings saved.",
+      /** v1.23 part 1 (SPEC.md §6.14): storage limit of meeting files. */
+      storage: {
+        title: "File storage",
+        intro:
+          "Meeting notices, other attachments and minutes files count against this limit (profile photos do not). The limit never blocks an upload.",
+        usageLabel: "Used space",
+        usage: (used: string, limit: string) => `${used} / ${limit}`,
+        fileCount: (n: string) => `${n} files`,
+        percent: (p: string) => `${p}%`,
+        limitGb: "Storage limit (GB)",
+        limitHint: "1 to 10000 GB.",
+        warningPercent: "Warning threshold (%)",
+        warningHint:
+          "When the used space reaches this percent of the limit, the admins are told at most once a day.",
+        cleanup: "Automatic cleanup on",
+        cleanupHint:
+          "Every night at 02:00, above the limit, the oldest files of completed or cancelled meetings are removed. Files of scheduled meetings are never removed.",
+        invalidLimit: "The storage limit must be a whole number from 1 to 10000 GB.",
+        invalidWarning: "The warning threshold must be a whole percent from 1 to 100.",
+        preview: "Preview",
+        previewResult: (files: string, size: string) =>
+          `The next run would remove ${files} files (${size}). Nothing has been removed now.`,
+        previewNothing: "The next run would not remove any file.",
+        previewOff: "Automatic cleanup is off, so no file would be removed.",
+        previewStillOver:
+          "The used space would still be above the limit, because the remaining files belong to scheduled meetings.",
+      },
     },
     outboxTitle: "Email queue",
     outboxStatus: {
@@ -1057,6 +1086,8 @@ export const en: Messages = {
       MEETING_ATTACHMENT_REMOVED: "Attachment removed",
       NOTICE_EXTRACTED: "Form filled from notice",
       SETTING_CHANGED: "Settings changed",
+      STORAGE_FILE_REMOVED: "File removed to free up storage",
+      STORAGE_CLEANUP_RUN: "Automatic file cleanup",
       OFFICE_REPORT_EXPORTED: "Office report PDF downloaded",
       MEETING_DECISION_UPLOADED: "Meeting minutes uploaded",
       MEETING_DECISION_DELETED: "Meeting minutes file deleted",

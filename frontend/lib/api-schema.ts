@@ -1117,6 +1117,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Storage usage of meeting files (ADMIN)
+         * @description Used bytes, limit, file count, percent, warning threshold and whether the automatic cleanup is on. The settings themselves are changed with PATCH /admin/settings.
+         */
+        get: operations["StorageController_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settings/storage/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the next storage cleanup (ADMIN)
+         * @description How many files and how many bytes the next nightly run (02:00 Asia/Dhaka) WOULD remove: oldest uploads of completed / cancelled meetings until the used space is within the limit. Nothing is deleted.
+         */
+        get: operations["StorageController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1166,7 +1206,7 @@ export interface components {
              * @example MEETING_CREATE
              * @enum {string}
              */
-            action: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
+            action: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
             /** @example meeting */
             entityType: string;
             entityId: string | null;
@@ -2075,6 +2115,16 @@ export interface components {
              * @example true
              */
             decisionViewable: boolean;
+            /**
+             * @description v1.23: the uploaded notice was removed by the storage cleanup (row menu shows "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।", no view / download)
+             * @example false
+             */
+            noticeRemoved: boolean;
+            /**
+             * @description v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)
+             * @example false
+             */
+            decisionFilesRemoved: boolean;
         };
         MeetingGuestInputDto: {
             /** @example ড. ফারহানা ইসলাম */
@@ -2310,6 +2360,11 @@ export interface components {
              * @example application/pdf
              */
             noticeMime: string | null;
+            /**
+             * @description v1.23: the uploaded notice was removed by the storage cleanup (row menu shows "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।", no view / download)
+             * @example false
+             */
+            noticeRemoved: boolean;
         };
         MeetingConflictDto: {
             /** Format: uuid */
@@ -2358,6 +2413,11 @@ export interface components {
              * @example true
              */
             canManage: boolean;
+            /**
+             * @description v1.23: true when the storage cleanup removed the file to free space (the row stays; no view / download, the download answers 410 Gone).
+             * @example false
+             */
+            removed: boolean;
         };
         MeetingDetailDto: {
             /** Format: uuid */
@@ -2412,6 +2472,16 @@ export interface components {
              * @example true
              */
             decisionViewable: boolean;
+            /**
+             * @description v1.23: the uploaded notice was removed by the storage cleanup (row menu shows "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।", no view / download)
+             * @example false
+             */
+            noticeRemoved: boolean;
+            /**
+             * @description v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)
+             * @example false
+             */
+            decisionFilesRemoved: boolean;
             agenda: string | null;
             /** @description Internal chair (null when the chair is a guest, see guests[].isChair) */
             chair: components["schemas"]["PersonDto"] | null;
@@ -2600,6 +2670,11 @@ export interface components {
             uploadedBy: components["schemas"]["DecisionUploaderDto"];
             /** @description The current user may delete it (uploader, organizer or chair) */
             canDelete: boolean;
+            /**
+             * @description v1.23: true when the storage cleanup removed the file to free space (the row stays; no view / download, the download answers 410 Gone).
+             * @example false
+             */
+            removed: boolean;
         };
         DecisionDetailDto: {
             meeting: components["schemas"]["MeetingSummaryDto"];
@@ -2783,13 +2858,43 @@ export interface components {
              * @example false
              */
             aiAvailable: boolean;
+            /**
+             * @description v1.23: storage limit for meeting files (notice, other attachments, minutes) in GB (1 GB = 1024³ bytes). Default 100.
+             * @example 100
+             */
+            storageLimitGb: number;
+            /**
+             * @description v1.23: the admins are warned (at most once per day) when the used space reaches this percent of the limit. Default 80.
+             * @example 80
+             */
+            storageWarningPercent: number;
+            /**
+             * @description v1.23: the nightly job (02:00 Asia/Dhaka) removes the oldest files of completed / cancelled meetings while the used space is above the limit. Default true.
+             * @example true
+             */
+            storageCleanupEnabled: boolean;
         };
         UpdateAppSettingsDto: {
             /**
              * @example AI
              * @enum {string}
              */
-            noticeExtractionMethod: "OCR" | "AI";
+            noticeExtractionMethod?: "OCR" | "AI";
+            /**
+             * @description v1.23: whole GB, 1–10000.
+             * @example 100
+             */
+            storageLimitGb?: number;
+            /**
+             * @description v1.23: whole percent, 1–100.
+             * @example 80
+             */
+            storageWarningPercent?: number;
+            /**
+             * @description v1.23: on / off.
+             * @example true
+             */
+            storageCleanupEnabled?: boolean;
         };
         AttachmentDto: {
             /** Format: uuid */
@@ -2816,6 +2921,11 @@ export interface components {
             size: number;
             /** Format: date-time */
             uploadedAt: string;
+            /**
+             * @description v1.23: true when the storage cleanup removed the file to free space (the row stays; no view / download, the download answers 410 Gone).
+             * @example false
+             */
+            removed: boolean;
         };
         AttachmentListDto: {
             /** @description Oldest first */
@@ -2992,6 +3102,16 @@ export interface components {
              * @example true
              */
             decisionViewable: boolean;
+            /**
+             * @description v1.23: the uploaded notice was removed by the storage cleanup (row menu shows "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।", no view / download)
+             * @example false
+             */
+            noticeRemoved: boolean;
+            /**
+             * @description v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)
+             * @example false
+             */
+            decisionFilesRemoved: boolean;
         };
         ReportMeetingPageDto: {
             items: components["schemas"]["ReportMeetingDto"][];
@@ -3146,6 +3266,16 @@ export interface components {
              * @example true
              */
             decisionViewable: boolean;
+            /**
+             * @description v1.23: the uploaded notice was removed by the storage cleanup (row menu shows "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।", no view / download)
+             * @example false
+             */
+            noticeRemoved: boolean;
+            /**
+             * @description v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)
+             * @example false
+             */
+            decisionFilesRemoved: boolean;
         };
         OfficeMeetingPageDto: {
             items: components["schemas"]["OfficeMeetingRowDto"][];
@@ -3215,6 +3345,69 @@ export interface components {
             /** Format: date-time */
             generatedAt: string;
         };
+        StorageUsageDto: {
+            /**
+             * @description Bytes used by stored meeting files (notice, other attachments, minutes; not soft-deleted). Profile photos are not counted.
+             * @example 5368709120
+             */
+            usedBytes: number;
+            /**
+             * @description The limit in bytes (storageLimitGb × 1024³).
+             * @example 107374182400
+             */
+            limitBytes: number;
+            /**
+             * @description Number of stored meeting files.
+             * @example 812
+             */
+            fileCount: number;
+            /**
+             * @description usedBytes in percent of the limit, one decimal (may be above 100).
+             * @example 5
+             */
+            usedPercent: number;
+            /**
+             * @description The warning threshold in percent.
+             * @example 80
+             */
+            warningPercent: number;
+            /**
+             * @description Automatic cleanup on / off.
+             * @example true
+             */
+            cleanupEnabled: boolean;
+        };
+        StoragePreviewDto: {
+            /**
+             * @description Automatic cleanup on / off (off → the run removes nothing).
+             * @example true
+             */
+            cleanupEnabled: boolean;
+            /** @example 110000000000 */
+            usedBytes: number;
+            /** @example 107374182400 */
+            limitBytes: number;
+            /**
+             * @description Files the next run would remove (oldest first, completed / cancelled meetings only).
+             * @example 120
+             */
+            fileCount: number;
+            /**
+             * @description Bytes those files use.
+             * @example 2700000000
+             */
+            bytes: number;
+            /**
+             * @description Used bytes after that run.
+             * @example 107300000000
+             */
+            usedAfterBytes: number;
+            /**
+             * @description Still above the limit after the run (the rest belongs to scheduled meetings, or cleanup is off).
+             * @example false
+             */
+            stillOverLimit: boolean;
+        };
         DatabaseHealthDto: {
             /**
              * @example up
@@ -3258,7 +3451,7 @@ export interface operations {
                 limit?: number;
                 /** @description Who did it */
                 actorId?: string;
-                action?: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
+                action?: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
                 /** @description user, meeting, designation, change_request, … */
                 entityType?: string;
                 /** @description Id of the changed record */
@@ -5471,6 +5664,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     DecisionsController_remove: {
@@ -5549,6 +5749,13 @@ export interface operations {
             };
             /** @description Meeting not found or it has no notice */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE) */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5935,6 +6142,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AttachmentsController_remove: {
@@ -6178,6 +6392,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminStatsDto"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StorageController_usage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUsageDto"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StorageController_preview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePreviewDto"];
                 };
             };
             /** @description Not an admin */

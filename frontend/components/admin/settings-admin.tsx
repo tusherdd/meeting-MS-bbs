@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { LoadingBlock } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
+import { StorageSettings } from "./storage-settings";
 import { adminApi, queryKeys } from "@/lib/endpoints";
 import type { NoticeExtractionMethod } from "@/lib/types";
 import { useT } from "@/providers/locale-provider";
@@ -14,8 +15,9 @@ import { useT } from "@/providers/locale-provider";
 const METHODS: NoticeExtractionMethod[] = ["OCR", "AI"];
 
 /**
- * /admin/settings (v1.21 part 2, SPEC.md §6.13): app-wide settings. Now one radio group: how the
+ * /admin/settings (v1.21 part 2, SPEC.md §6.13): app-wide settings. One radio group: how the
  * notice is read for "fill the form from the notice". AI is disabled while the server has no key.
+ * v1.23 part 1 (§6.14): the "ফাইল সংরক্ষণ" section below (storage limit, cleanup, preview).
  */
 export function SettingsAdmin() {
   const t = useT();
@@ -99,6 +101,7 @@ export function SettingsAdmin() {
           )}
         </CardBody>
       </Card>
+      {settings.data && <StorageSettings settings={settings.data} />}
     </div>
   );
 }
