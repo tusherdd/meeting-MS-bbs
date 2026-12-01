@@ -693,7 +693,10 @@ A limit for the disk space of **meeting files**: the notice (§6.8), the other a
   files are left out of the file viewer panel).
 - Tests: `storage-rules.spec.ts`, `storage.service.spec.ts`, `decision-storage.service.spec.ts` (path safety),
   `decision-viewable.spec.ts`, `notice-mime.spec.ts`, `settings.service.spec.ts`, `test/storage.e2e-spec.ts`;
-  frontend `tests/unit/{row-actions,storage}.test.ts`, `e2e/v123-storage.spec.ts`.
+  frontend `tests/unit/{row-actions,storage}.test.ts`, `e2e/v123-storage.spec.ts`. The REAL cleanup run (files removed
+  from disk, audit, 410, notices once per day, cleanup off, preview = run) is `npm run test:e2e:cleanup`
+  (`backend/test/storage-cleanup/`, test-v1.23 part 4): a throwaway PostgreSQL server (`initdb`, own port) and
+  temporary upload folders, deleted afterwards; it never touches the dev or the shared test database.
 
 ## 7. Data model (TypeORM entities)
 
