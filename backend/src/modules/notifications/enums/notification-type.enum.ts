@@ -18,6 +18,10 @@ export enum NotificationType {
   MEETING_CONFLICT = 'MEETING_CONFLICT',
   /** v1.5: an officer became chair, the meeting took their designation priority. */
   MEETING_CHAIR_ASSIGNED = 'MEETING_CHAIR_ASSIGNED',
+  /** v1.23: used storage reached the warning threshold (admins, at most once per day; SPEC.md §6.14). */
+  STORAGE_WARNING = 'STORAGE_WARNING',
+  /** v1.23: still over the limit after the cleanup (only files of scheduled meetings are left). */
+  STORAGE_OVER_LIMIT = 'STORAGE_OVER_LIMIT',
   // bell only
   /** v1.11: a decision file was uploaded (organizer and chair, never the uploader; no e-mail). */
   MEETING_DECISION_UPLOADED = 'MEETING_DECISION_UPLOADED',

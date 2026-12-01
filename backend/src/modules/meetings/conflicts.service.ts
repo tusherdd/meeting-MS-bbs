@@ -130,7 +130,8 @@ export class ConflictsService {
       organizedByMe: m.organizerId === actor.id,
       chairedByMe: m.chairId === actor.id,
       hasNotice: (m.noticeFileCount ?? 0) > 0,
-      noticeMime: mimes.get(m.id) ?? null,
+      noticeMime: mimes.get(m.id)?.mime ?? null,
+      noticeRemoved: mimes.get(m.id)?.removed ?? false,
     });
     return rows.map((r) => ({
       id: r.id,

@@ -30,6 +30,7 @@ import { isAdmin } from '../meetings/meetings.service';
 import type { NoticeFileDto } from './dto/notice.dto';
 import { noticeDto } from './notice-view';
 import { MeetingNoticeFile } from './entities/meeting-notice-file.entity';
+import { assertFileStored } from '../storage/file-removed';
 import {
   canViewNotice,
   MAX_NOTICE_FILE_BYTES,
@@ -104,6 +105,7 @@ export class NoticesService {
     await this.loadVisible(actor, id);
     const file = await this.files.findOneBy({ meetingId: id });
     if (!file) throw new NotFoundException(MSG.notFound);
+    assertFileStored(file); // v1.23: removed by the storage cleanup → 410
     return { file, stream: this.storage.open(id, file.storedName, AREA) };
   }
 

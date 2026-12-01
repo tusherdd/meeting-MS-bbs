@@ -23,6 +23,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
+  ApiGoneResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -88,6 +89,10 @@ export class NoticesController {
   }
 
   @Get()
+  @ApiGoneResponse({
+    description:
+      'v1.23: the file was removed by the storage cleanup to free space (FILE_REMOVED_FOR_STORAGE)',
+  })
   @ApiOperation({
     summary:
       'Download or show the meeting notice (PDF / image inline, an old DOCX as attachment)',

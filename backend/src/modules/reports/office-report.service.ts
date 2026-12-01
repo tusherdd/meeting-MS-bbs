@@ -14,7 +14,7 @@ import { OfficeReportScope } from '../designations/enums/office-report-scope.enu
 import { MeetingParticipant } from '../meetings/entities/meeting-participant.entity';
 import { Meeting } from '../meetings/entities/meeting.entity';
 import { noticeMimes } from '../notices/notice-mime';
-import { decisionViewableIds } from '../decisions/decision-viewable';
+import { decisionFileFlags } from '../decisions/decision-viewable';
 import { OfficeScopeService } from '../office-scope/office-scope.service';
 import { User } from '../users/entities/user.entity';
 import { Wing } from '../wings/entities/wing.entity';
@@ -297,7 +297,7 @@ export class OfficeReportService {
       this.dataSource.manager,
       rows.filter((m) => (m.noticeFileCount ?? 0) > 0).map((m) => m.id),
     );
-    const viewable = await decisionViewableIds(
+    const minutesFlags = await decisionFileFlags(
       this.dataSource.manager,
       rows.filter((m) => (m.decisionFileCount ?? 0) > 0).map((m) => m.id),
     );
@@ -342,8 +342,10 @@ export class OfficeReportService {
         })),
         decisionFileCount: m.decisionFileCount ?? 0,
         hasNotice: (m.noticeFileCount ?? 0) > 0,
-        noticeMime: mimes.get(m.id) ?? null,
-        decisionViewable: viewable.has(m.id),
+        noticeMime: mimes.get(m.id)?.mime ?? null,
+        noticeRemoved: mimes.get(m.id)?.removed ?? false,
+        decisionViewable: minutesFlags.viewable.has(m.id),
+        decisionFilesRemoved: minutesFlags.removed.has(m.id),
         people: people.get(m.id) ?? [],
       };
     });
@@ -402,6 +404,8 @@ function toRow(
     hasNotice: m.hasNotice ?? false,
     noticeMime: m.noticeMime ?? null,
     decisionViewable: m.decisionViewable ?? false,
+    noticeRemoved: m.noticeRemoved ?? false,
+    decisionFilesRemoved: m.decisionFilesRemoved ?? false,
   };
 }
 

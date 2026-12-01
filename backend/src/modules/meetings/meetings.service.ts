@@ -21,7 +21,7 @@ import { DecisionStorageService } from '../decisions/decision-storage.service';
 import { decisionStatus } from '../decisions/decision-rules';
 import { MeetingNoticeFile } from '../notices/entities/meeting-notice-file.entity';
 import { noticeMimes } from '../notices/notice-mime';
-import { decisionViewableIds } from '../decisions/decision-viewable';
+import { decisionFileFlags } from '../decisions/decision-viewable';
 import { noticeDto } from '../notices/notice-view';
 import { User } from '../users/entities/user.entity';
 import { UserRole } from '../users/enums/user-role.enum';
@@ -742,6 +742,11 @@ export class MeetingsService {
       .findOne({ where: { meetingId: id }, relations: { uploadedBy: true } });
     meeting.noticeFileCount = notice ? 1 : 0;
     meeting.noticeMime = notice?.mime ?? null;
+    // v1.23 (SPEC.md §6.14): files removed by the storage cleanup.
+    meeting.noticeRemoved = notice ? Boolean(notice.deletedAt) : false;
+    meeting.decisionFilesRemoved = (
+      await decisionFileFlags(this.dataSource.manager, [id])
+    ).removed.has(id);
     return {
       ...this.summary(meeting, actor),
       notice: notice ? noticeDto(notice, meeting, actor.id) : null,
@@ -1416,14 +1421,16 @@ export class MeetingsService {
       rows.filter((m) => (m.noticeFileCount ?? 0) > 0).map((m) => m.id),
     );
     // v1.17: "কার্যবিবরণী দেখুন" or, for DOCX-only minutes, "কার্যবিবরণী ডাউনলোড".
-    const viewable = await decisionViewableIds(
+    const minutesFlags = await decisionFileFlags(
       this.dataSource.manager,
       rows.filter((m) => (m.decisionFileCount ?? 0) > 0).map((m) => m.id),
     );
     return rows.map((m) => ({
       ...this.summary(m, actor),
-      noticeMime: mimes.get(m.id) ?? null,
-      decisionViewable: viewable.has(m.id),
+      noticeMime: mimes.get(m.id)?.mime ?? null,
+      noticeRemoved: mimes.get(m.id)?.removed ?? false,
+      decisionViewable: minutesFlags.viewable.has(m.id),
+      decisionFilesRemoved: minutesFlags.removed.has(m.id),
       myRole: roleOf.get(m.id) ?? null,
     }));
   }
@@ -1446,6 +1453,8 @@ export class MeetingsService {
       hasNotice: (m.noticeFileCount ?? 0) > 0,
       noticeMime: m.noticeMime ?? null,
       decisionViewable: m.decisionViewable ?? false,
+      noticeRemoved: m.noticeRemoved ?? false,
+      decisionFilesRemoved: m.decisionFilesRemoved ?? false,
     };
   }
 
@@ -1490,7 +1499,8 @@ export class MeetingsService {
           organizedByMe: other.organizerId === actor.id,
           chairedByMe: other.chairId === actor.id,
           hasNotice: withNotice.has(other.id),
-          noticeMime: withNotice.get(other.id) ?? null,
+          noticeMime: withNotice.get(other.id)?.mime ?? null,
+          noticeRemoved: withNotice.get(other.id)?.removed ?? false,
         },
         officer: {
           id: r.user.id,

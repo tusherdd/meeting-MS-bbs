@@ -218,6 +218,20 @@ export class ReportMeetingDto {
       'v1.17: at least one minutes file is a PDF or an image → row menu "কার্যবিবরণী দেখুন" (file viewer); with files but false (DOCX only) → "কার্যবিবরণী ডাউনলোড"',
   })
   decisionViewable!: boolean;
+
+  @ApiProperty({
+    example: false,
+    description:
+      'v1.23: the uploaded notice was removed by the storage cleanup (row menu shows "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।", no view / download)',
+  })
+  noticeRemoved!: boolean;
+
+  @ApiProperty({
+    example: false,
+    description:
+      'v1.23: the meeting has minutes files and ALL of them were removed by the storage cleanup (status stays COMPLETE; row menu shows the removed text)',
+  })
+  decisionFilesRemoved!: boolean;
 }
 
 export class ReportMeetingPageDto {

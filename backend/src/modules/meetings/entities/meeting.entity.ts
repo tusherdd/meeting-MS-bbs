@@ -116,4 +116,10 @@ export class Meeting extends BaseEntity {
 
   /** Not a column (v1.17): a minutes file is PDF / image, filled by `decisionViewableIds()`. */
   decisionViewable?: boolean;
+
+  /** Not a column (v1.23): the notice was removed by the storage cleanup. */
+  noticeRemoved?: boolean;
+
+  /** Not a column (v1.23): every minutes file was removed by the storage cleanup. */
+  decisionFilesRemoved?: boolean;
 }

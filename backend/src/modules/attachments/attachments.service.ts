@@ -9,7 +9,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { ReadStream } from 'node:fs';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
+import { assertFileStored } from '../storage/file-removed';
 import type { AuthUser } from '../../common/types/auth-user';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/enums/audit-action.enum';
@@ -57,6 +58,7 @@ function attachmentDto(row: MeetingAttachment): AttachmentDto {
     mime: row.mime,
     size: row.size,
     uploadedAt: row.createdAt,
+    removed: Boolean(row.deletedAt),
   };
 }
 
@@ -112,6 +114,7 @@ export class AttachmentsService {
     if (block === 'cancelled') throw new ConflictException(MSG.cancelled);
   }
 
+  /** v1.23: removed files (storage cleanup) stay in the list with `removed: true`; the limit counts stored files only. */
   async list(actor: AuthUser, id: string): Promise<AttachmentListDto> {
     const meeting = await this.loadVisible(actor, id);
     const rows = await this.files.find({
@@ -136,6 +139,7 @@ export class AttachmentsService {
       meetingId: id,
     });
     if (!file) throw new NotFoundException(MSG.notFound);
+    assertFileStored(file); // v1.23: removed by the storage cleanup → 410
     return { file, stream: this.storage.open(id, file.storedName, AREA) };
   }
 
@@ -149,7 +153,11 @@ export class AttachmentsService {
     const meeting = await this.loadVisible(actor, id);
     // Cheap checks first: no file is read unless the organizer may add one and there is room.
     this.assertChange(attachmentChangeBlock(meeting, actor.id));
-    if (attachmentLimitReached(await this.files.countBy({ meetingId: id })))
+    if (
+      attachmentLimitReached(
+        await this.files.countBy({ meetingId: id, deletedAt: IsNull() }),
+      )
+    )
       throw new ConflictException(MSG.tooMany);
     if (!incoming) throw new BadRequestException(MSG.fileMissing);
     if (
@@ -188,7 +196,11 @@ export class AttachmentsService {
           .getOneOrFail();
         this.assertChange(attachmentChangeBlock(locked, actor.id));
         const repo = manager.getRepository(MeetingAttachment);
-        if (attachmentLimitReached(await repo.countBy({ meetingId: id })))
+        if (
+          attachmentLimitReached(
+            await repo.countBy({ meetingId: id, deletedAt: IsNull() }),
+          )
+        )
           throw new ConflictException(MSG.tooMany);
 
         written = await this.storage.save(

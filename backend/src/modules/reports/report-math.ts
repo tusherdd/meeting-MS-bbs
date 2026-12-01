@@ -51,6 +51,10 @@ export interface ReportMeeting {
   noticeMime?: string | null;
   /** v1.17: a minutes file is PDF / image (row menu "কার্যবিবরণী দেখুন" vs "ডাউনলোড"). */
   decisionViewable?: boolean;
+  /** v1.23: the notice was removed by the storage cleanup. */
+  noticeRemoved?: boolean;
+  /** v1.23: every minutes file was removed by the storage cleanup. */
+  decisionFilesRemoved?: boolean;
 }
 
 type StatusCounts = Record<MeetingStatus, number>;

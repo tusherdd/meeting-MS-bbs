@@ -20,5 +20,6 @@ export function noticeDto(
       nameEn: file.uploadedBy.nameEn,
     },
     canManage: canChangeNotice(meeting, actorId),
+    removed: Boolean(file.deletedAt),
   };
 }
