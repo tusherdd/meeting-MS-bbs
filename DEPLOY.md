@@ -1,6 +1,7 @@
 # Deployment
 
-The production server is not decided yet: **Ubuntu** (Part A) or **Windows Server 2019 / 2022** (Part B).
+The production server is not decided yet: **Ubuntu** (Part A) or **Windows Server 2016 / 2019 / 2022** (Part B; the
+first real deployment ran on Server 2016, v1.23).
 Both are supported with the same code. Files: `deploy/linux/`, `deploy/windows/`, restore: `deploy/restore.md`.
 
 ## Rules for both systems
@@ -159,7 +160,7 @@ Then A8. Restore the database from the A9 dump only if a migration damaged data 
 
 ---
 
-# Part B: Windows Server (2019 / 2022)
+# Part B: Windows Server (2016 / 2019 / 2022)
 
 সব command **Administrator PowerShell** এ চালাবেন (Start → PowerShell → Run as administrator)।
 উদাহরণের folder: code `C:\bbs-meeting\app`, data `C:\bbs-meeting\{uploads,decisions,logs,backups,secrets}`।
@@ -168,6 +169,27 @@ Domain উদাহরণ `meeting.bbs.gov.bd` — আসল নাম দিন
 > **WSL2 বিকল্প:** IT অনুমতি দিলে Windows Server **2022** এ WSL2 Ubuntu তে Part A অনুযায়ী চালানো যায়
 > (Server 2019 এ শুধু WSL1, সেটা চলবে না)। তবে WSL নিজে থেকে boot এ চালু হয় না, তাই আলাদা ব্যবস্থা লাগে।
 > সাধারণভাবে নিচের native Windows পদ্ধতিই সহজ।
+
+## B0. শুরুর আগে (v1.23: Windows Server 2016 এ শেখা)
+
+**Machine PATH:** কিছু server এ এই দুটো folder machine PATH এ থাকে না। তখন service, Task Scheduler আর অনেক script
+ভেঙে যায় (`powershell.exe` বা `wmic` খুঁজে পায় না)। দেখে নিন:
+
+```powershell
+$path = [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';'
+'C:\Windows\System32\WindowsPowerShell\v1.0', 'C:\Windows\System32\Wbem' | ForEach-Object {
+  if ($path -notcontains $_) { "MISSING in machine PATH: $_" } else { "ok: $_" }
+}
+# কোনোটা MISSING হলে যোগ করুন (তারপর নতুন PowerShell window খুলুন):
+# [Environment]::SetEnvironmentVariable('Path', (($path + '<missing folder>') -join ';'), 'Machine')
+```
+
+**HTTPS download / test (Windows PowerShell 5.1):** 5.1 নিজে থেকে TLS 1.2 ব্যবহার করে না। তাই প্রতিটা নতুন PowerShell
+window এ `Invoke-WebRequest` / `Invoke-RestMethod` দিয়ে HTTPS এ যাওয়ার আগে একবার চালান:
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+```
 
 ## B1. Folder
 
@@ -254,7 +276,20 @@ notepad .env
 | `SWAGGER_PASSWORD` | শুধু Swagger চালু করলে — secret command দিয়ে বানানো |
 | SMTP, `SEED_SUPER_ADMIN_PASSWORD`, `DEFAULT_OFFICER_PASSWORD`, `ANTHROPIC_API_KEY` | README §4.4 অনুযায়ী |
 
-Path এ `/` ব্যবহার করুন (`C:/...`), Windows এ এটা ঠিকমতো চলে। `MAIL_REDIRECT_TO` খালি আর `E2E_TEST_HOOKS=false`
+Path এ `/` ব্যবহার করুন (`C:/...`), Windows এ এটা ঠিকমতো চলে। `UPLOAD_DIR` আর `DECISION_UPLOAD_DIR` **পাশাপাশি
+দুটো folder** হবে (যেমন `<DataRoot>\uploads` আর `<DataRoot>\decisions`)। একটা কখনো আরেকটার ভেতরে নয়: profile
+ছবির folder বাইরে থেকে দেখা যায়, তাই একটা আরেকটার ভেতরে থাকলে API চালুই হয় না।
+
+**SMTP Gmail দিয়ে** (office mail server না থাকলে):
+
+| Variable | মান |
+|---|---|
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `smtp.gmail.com` / `465` / `true` |
+| `SMTP_USER` | Gmail address টি |
+| `SMTP_PASSWORD` | Google এর **App Password** (account এ 2-Step Verification চালু থাকতে হবে; সাধারণ password চলবে না) |
+| `MAIL_FROM` | display name থাকলে **double quote এ**: `MAIL_FROM="BBS Meeting <ঠিকানা>"` (quote ছাড়া `.env` ভুল পড়ে) |
+
+Gmail দিনে মোটামুটি 500 টা mail পাঠাতে দেয়; বেশি লাগলে office SMTP নিন। `MAIL_REDIRECT_TO` খালি আর `E2E_TEST_HOOKS=false`
 রাখুন — নইলে API চালু হবে না। কোনো secret খালি, ছোট বা example এর মতো থাকলেও API চালু হবে না (error এ শুধু
 variable এর নাম থাকে, মান নয়)। Frontend:
 
@@ -270,7 +305,8 @@ Copy-Item C:\bbs-meeting\app\deploy\frontend.env.production.example C:\bbs-meeti
 
 ```powershell
 cd C:\bbs-meeting\app\backend
-npm ci                          # PDF এর Chrome নিজে থেকে backend\.cache\puppeteer এ আসে (.puppeteerrc.cjs)
+npm ci
+npx puppeteer browsers install chrome   # PDF এর Chrome → backend\.cache\puppeteer (.puppeteerrc.cjs); নিচের নোট দেখুন
 npm run build
 Test-Path dist\assets\fonts\NikoshBAN.ttf, dist\assets\tessdata\ben.traineddata.gz   # দুটোই True
 npm run migration:run:prod
@@ -285,7 +321,10 @@ npm ci
 npm run build                   # public\ আর .next\static\ নিজে থেকে .next\standalone\ এ কপি হয়
 ```
 
-Chrome না এলে (`npm ci` এর সময় internet ছিল না): `cd backend; npx puppeteer browsers install chrome`।
+**npm 11.19 বা নতুন version install script চালায় না** (npm ci এর শেষে `install-scripts` warning দেখাবে)। তাই
+puppeteer নিজে Chrome নামায় না। প্রতিবার backend এ `npm ci` এর পরে `npx puppeteer browsers install chrome` চালান।
+এর internet লাগে, আর B0 এর TLS লাইনটা আগে চালাতে হয়। `argon2` (password hash) এর install script ও চলে না। তাতে
+সমস্যা নেই: package এর সাথে আসা prebuilt binary (Windows x64) ব্যবহার হয়, কিছু compile করতে হয় না।
 OCR এর ভাষা ফাইল code এর সাথেই আছে (`backend\assets\tessdata`), কিছু install লাগে না।
 
 ## B7. Windows Service (NSSM)
@@ -301,6 +340,13 @@ Script যা করে: `bbsmeeting` নামে local account (Administrator 
 `bbs-meeting-api` আর `bbs-meeting-web` service বানায় (automatic start, crash হলে ৫ সেকেন্ড পরে আবার চালু,
 log `C:\bbs-meeting\logs` এ, 10 MB এ নতুন ফাইল); account কে শুধু দরকারি folder এর অনুমতি দেয়;
 `backend\.env` শুধু SYSTEM, Administrators আর `bbsmeeting` পড়তে পারে। সরাতে: `.\uninstall-services.ps1`।
+
+v1.23 থেকে script আরও তিনটা কাজ করে:
+- **আবার চালালে** (account আগে থেকেই আছে) account এর password এখন টাইপ করা password এ বদলে দেয়। Service আর account
+  এর password তাই সবসময় একই থাকে, আর start এর সময় "logon failure" হয় না।
+- Web service কে `BACKEND_URL=http://127.0.0.1:4000` দেয়, যাতে frontend `/api/v1` backend এ পাঠাতে পারে।
+- `frontend\.next\standalone\.next\cache` folder বানায় আর `bbsmeeting` কে এতে Modify অনুমতি দেয়। Next.js এখানে
+  লেখে; বাকি code শুধু পড়া যায়।
 
 ## B8. Reverse proxy — দুটোর একটা বেছে নিন
 
@@ -337,6 +383,34 @@ icacls C:\caddy /grant "LocalService:(OI)(CI)RX"
 Automatic HTTPS এর জন্য domain এর public DNS আর internet থেকে 80/443 খোলা লাগে; শুধু office network হলে
 Caddyfile এর মন্তব্য অনুযায়ী office certificate দিন। Upload সীমা (6 MB) আর notice-extract এর 180 সেকেন্ড Caddyfile এ আছে।
 
+**Test phase, domain ছাড়া (IIS, `https://<IP>:8443`, v1.23):** domain আর certificate আসার আগে server এর IP
+দিয়েই HTTPS এ test করা যায়। নিচে `<IP>` এর জায়গায় server এর আসল IP দিন।
+
+```powershell
+# 1. IIS + "URL Rewrite 2.1" + "Application Request Routing 3.0" (বিকল্প ১ এর মতো), web.config.example কপি করুন
+#    আর তার ওপরের দুটো appcmd লাইন চালান: proxy চালু, 180 s timeout, X-Forwarded-Proto।
+#    এতে rule আছে: /api আর /uploads → 127.0.0.1:4000, বাকি সব → 127.0.0.1:3000, upload সীমা 6 MB।
+# 2. IP এর জন্য self-signed certificate (Subject Alternative Name এ IP)
+$ip   = '<IP>'
+$cert = New-SelfSignedCertificate -Subject "CN=$ip" -TextExtension @("2.5.29.17={text}IPAddress=$ip") `
+          -CertStoreLocation Cert:\LocalMachine\My -KeyExportPolicy Exportable -NotAfter (Get-Date).AddYears(1)
+# 3. Site + https binding 8443
+Import-Module WebAdministration
+New-Website -Name bbs-meeting-test -PhysicalPath C:\inetpub\bbs-meeting -IPAddress * -Port 8443 -Ssl
+(Get-WebBinding -Name bbs-meeting-test -Protocol https -Port 8443).AddSslCertificate($cert.Thumbprint, 'my')
+# 4. Firewall: 8443 শুধু office network থেকে
+New-NetFirewallRule -DisplayName 'BBS Meeting test 8443' -Direction Inbound -Protocol TCP -LocalPort 8443 `
+  -RemoteAddress 10.10.0.0/16 -Action Allow
+# 5. Test PC গুলো যাতে certificate বিশ্বাস করে: শুধু public অংশ (.cer) export করে প্রতিটা test PC তে
+#    "Trusted Root Certification Authorities" এ import করুন (private key কখনো export নয়)।
+Export-Certificate -Cert $cert -FilePath C:\bbs-meeting\secrets\test-ip.cer
+```
+
+Test phase এ `backend\.env` এর `APP_URL`, `FRONTEND_URL`, `CORS_ORIGINS` হবে `https://<IP>:8443`। তারপর
+`Restart-Service bbs-meeting-api`। PowerShell 5.1 থেকে পরীক্ষা: আগে B0 এর TLS লাইন, তারপর
+`Invoke-RestMethod https://<IP>:8443/api/v1/health` (certificate trust করা থাকলে)। Domain আসার পরে site এর binding
+443 + office certificate করুন, `.env` এর URL গুলো domain এ বদলান, test site / 8443 firewall rule মুছে দিন।
+
 ## B9. Firewall
 
 ```powershell
@@ -360,32 +434,46 @@ Get-Content C:\bbs-meeting\logs\bbs-meeting-api.err.log -Tail 20
 (PDF) → "নোটিশ থেকে পূরণ করুন" → একটা রিপোর্ট PDF দেখুন → profile photo বদলান।
 প্রথম Login এর নিয়ম README §4.9।
 
-## B11. নতুন version এ update
+## B11. নতুন version এ update (Update to a new version)
 
-Windows চলমান program এর ফাইল আটকে রাখে, তাই **আগে service বন্ধ** করুন।
+Windows চলমান program এর ফাইল আটকে রাখে, তাই **আগে service বন্ধ** করুন। ক্রম: service বন্ধ → git fetch →
+tag checkout → npm ci → build → `migration:run:prod` → prune → service চালু → health check।
 
 ```powershell
-# 1. আগে backup (B13 এর script একবার হাতে)
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'     # B0: PowerShell 5.1 এ HTTPS download এর জন্য
+# 0. আগে backup (B13 এর script একবার হাতে)
 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1
+# 1. Service বন্ধ
+Stop-Service bbs-meeting-web, bbs-meeting-api
 # 2. Code
 cd C:\bbs-meeting\app
 git fetch --tags
 git checkout <new tag>
-# 3. বন্ধ → build → চালু
-Stop-Service bbs-meeting-web, bbs-meeting-api
+# 3. Backend
 cd backend
 npm ci
+npx puppeteer browsers install chrome     # npm 11.19+ install script চালায় না (B6)
 npm run build
 npm run migration:run:prod
 npm prune --omit=dev
+# 4. Frontend
 cd ..\frontend
 npm ci
 npm run build
+# 5. চালু + health check
 Start-Service bbs-meeting-api, bbs-meeting-web
+Start-Sleep -Seconds 10
+$h = Invoke-RestMethod http://127.0.0.1:4000/api/v1/health
+$h.status; $h.database.status                              # ok, up
+Get-Service bbs-meeting-api, bbs-meeting-web               # দুটোই Running
 ```
 
 একটা একটা করে চালান; কোনোটায় `ERR!` / error এলে **থামুন**, পরেরটা চালাবেন না (PowerShell 5.1 এ `&&` নেই,
-আর `;` ভুলের পরেও চালিয়ে যায়)। Release note এ নতুন `.env` variable থাকলে `backend\.env` এ যোগ করুন। তারপর B10 এর smoke check।
+আর `;` ভুলের পরেও চালিয়ে যায়)। Release note এ নতুন `.env` variable থাকলে `backend\.env` এ যোগ করুন।
+`npm run build` এর পরে `frontend\.next\standalone\.next\cache` নতুন করে তৈরি হয়। তাই
+`deploy\windows\install-services.ps1` আবার চালান (একই password দিন) অথবা হাতে অনুমতি দিন:
+`icacls C:\bbs-meeting\app\frontend\.next\standalone\.next\cache /grant "bbsmeeting:(OI)(CI)M"`।
+তারপর B10 এর browser check।
 
 ## B12. Rollback (নতুন version এ সমস্যা হলে)
 
@@ -395,6 +483,7 @@ git checkout <previous tag>
 Stop-Service bbs-meeting-web, bbs-meeting-api
 cd backend
 npm ci
+npx puppeteer browsers install chrome     # npm 11.19+ (B6)
 npm run build
 npm prune --omit=dev
 cd ..\frontend

@@ -15,7 +15,7 @@ Backup দুই ভাগে থাকে:
 নিয়ম:
 - পুরনো database মুছবেন না, আগে নাম বদলে রাখুন (`bbs_meeting_old`)। সব ঠিক থাকলে পরে মুছবেন।
 - Restore এর আগে আজকের একটা backup নিন (backup script একবার হাতে চালান)।
-- Restore এর সময় backup script চালাবেন না (Task Scheduler / cron বন্ধ রাখুন বা রাত 2:30 এড়িয়ে চলুন)।
+- Restore এর সময় backup script চালাবেন না (Task Scheduler / cron বন্ধ রাখুন বা রাত 2:30 এড়িয়ে চলুন)।
 - Password কোথাও লিখবেন না; `postgres` superuser এর password চাইলে টাইপ করুন।
 - v1.23 এর আগের backup (`uploads-YYYY-MM-DD.zip` / `.tar.gz`) থাকলে সেগুলো আগের মতোই খুলে ফেরত দেওয়া যায়।
 
