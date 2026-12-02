@@ -925,8 +925,13 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
     (`MEETING_DECISION_UPLOADED` / `_DELETED`, v1.11), designation priority changes.
 14. Swagger enabled only when `SWAGGER_ENABLED=true` (off by default); in production only behind HTTP basic auth
     (`SWAGGER_USER`, `SWAGGER_PASSWORD`).
-15. Errors never leak stack traces or SQL in production. Every response has an `X-Request-Id` (also in error bodies
-    and error logs). Logs never contain query parameters, request bodies, passwords or tokens.
+15. Errors never leak stack traces or SQL in production. Every request gets a request id, and the access log always
+    writes it. **v1.24 (owner request 2026-12-02):** the id is sent back — the `X-Request-Id` header and the `requestId`
+    field of error bodies — **only when the logged-in user is SUPER_ADMIN** (`req.user` from JwtAuthGuard;
+    `visibleRequestId()` in `common/middleware/request-id.middleware.ts`, `RequestIdHeaderInterceptor`,
+    `AllExceptionsFilter`). ADMIN, OFFICER and requests without a session (login, forgot password) never get it, nor do
+    errors raised before the login check (rate limit, CSRF origin, unknown route). The messages themselves do not change;
+    a 500 keeps the generic message. Logs never contain query parameters, request bodies, passwords or tokens.
 16. Personal data seed files (officer list) are git-ignored.
 17. AI notice reading (v1.21 part 2, §6.12–6.13): off by default; when on, only the notice content goes to Anthropic (office
     approval required), never the officer list. `ANTHROPIC_API_KEY` only in `.env`, never logged, printed, stored or
@@ -1111,6 +1116,9 @@ Prompt 2 (parts 2–4, 2026-12-01, no tag): backups copy only new files with a 3
 that install with npm 11.19 on Windows + `scripts/check-lockfile.mjs`, Windows Server 2016 lessons in the deploy files
 and DEPLOY.md Part B (§14). No migration, no API change.
 
+Release **v1.24** prompt 1 (2026-12-02, no tag; progress in `docs/progress/v1.24.md`): part 1 — the request id
+("অনুরোধ নম্বর") only for a SUPER_ADMIN (§9.15, §13.5). No migration, no new message code.
+
 ## 13. Frontend (`frontend/`)
 
 ### 13.1 Stack
@@ -1164,7 +1172,8 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
 - The browser talks only to the Next.js server. `next.config.ts` rewrites `/api/v1/*` and `/uploads/*` to
   `BACKEND_URL` (`frontend/.env.local`), so the backend's httpOnly cookies are same-origin. Tokens are never
   read by JavaScript and never stored in localStorage/sessionStorage.
-- `lib/api.ts`: `credentials: "include"`, JSON parsing, errors → `ApiError` (Bangla backend message + `requestId`).
+- `lib/api.ts`: `credentials: "include"`, JSON parsing, errors → `ApiError` (Bangla backend message + `requestId`,
+  present only for a SUPER_ADMIN since v1.24, §9.15; `requestIdOf()`).
   On 401 it calls `POST /auth/refresh` once (one refresh in flight, shared) and retries the request once.
 - `AuthProvider` loads `GET /auth/me`. `(app)` layout guard: no session → `/login?next=<path>` (only same-site
   paths are accepted; a session that ends while the user is working → `/login?next=<path>&reason=expired`
@@ -1203,7 +1212,9 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
     user's name; opens the menu with the name and designation on top, then প্রোফাইল, Password পরিবর্তন, লগআউট.
   - The Playwright "no icons" test allows exactly these two (`data-header-icon`, inside their header buttons)
     and fails for any other icon or `<svg>`.
-- Every data view has loading, empty and error states; errors show the backend message and the `requestId`.
+- Every data view has loading, empty and error states; errors show the backend message. The line
+  "অনুরোধ নম্বর: …" / "Request ID: …" (`components/ui/request-id-line.tsx`) appears only when the response carried an id,
+  i.e. only for a SUPER_ADMIN (v1.24, §9.15): error alerts, forms, toasts, the 500 pages and the notice fill.
 
 ### 13.6 Meeting form and live conflict check (F2)
 - One form for create and edit; Dhaka date + start/end time (both typed; end after start, Asia/Dhaka logic

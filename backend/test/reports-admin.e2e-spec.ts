@@ -449,22 +449,26 @@ describe('Reports, admin stats, audit log, hardening (e2e)', () => {
   // ---------------------------------------------------------------- hardening
 
   describe('hardening', () => {
-    it('every response has X-Request-Id; error bodies include it; a valid client id is kept', async () => {
+    it('v1.24: no X-Request-Id and no body requestId for anonymous, officer or admin (also a client-sent id is not echoed)', async () => {
       const res = await http()
         .get(`${API}/nope`)
         .set('X-Request-Id', 'client-req-12345')
         .expect(404);
-      expect(res.headers['x-request-id']).toBe('client-req-12345');
-      expect(res.body).toMatchObject({
-        statusCode: 404,
-        requestId: 'client-req-12345',
-      });
+      expect(res.headers['x-request-id']).toBeUndefined();
+      expect(res.body).toMatchObject({ statusCode: 404 });
+      expect(res.body).not.toHaveProperty('requestId');
       const fresh = await http().get(`${API}/health`);
-      expect(fresh.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
-      const unsafe = await http()
-        .get(`${API}/health`)
-        .set('X-Request-Id', 'bad\tid');
-      expect(unsafe.headers['x-request-id']).not.toContain('bad');
+      expect(fresh.headers['x-request-id']).toBeUndefined();
+      for (const who of ['officer', 'admin'] as const) {
+        const ok = await http().get(`${API}/auth/me`).set(as(who)).expect(200);
+        expect(ok.headers['x-request-id']).toBeUndefined();
+        const bad = await http()
+          .get(`${API}/meetings/00000000-0000-4000-8000-000000000000`)
+          .set(as(who))
+          .expect(404);
+        expect(bad.headers['x-request-id']).toBeUndefined();
+        expect(bad.body).not.toHaveProperty('requestId');
+      }
     });
 
     it('security headers: CSP, no HSTS outside production, nosniff, frame-ancestors none', async () => {

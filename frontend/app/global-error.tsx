@@ -1,6 +1,7 @@
 "use client";
 
 import { createFormatter } from "@/lib/format";
+import { requestIdOf } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n";
 import { messagesFor } from "@/messages";
 import "./globals.css";
@@ -16,6 +17,8 @@ export default function GlobalError({
   // No providers here: the language comes straight from the `lang` cookie.
   const locale = currentLocale();
   const t = messagesFor(locale);
+  // v1.24: only when the failed backend call carried an id (SUPER_ADMIN only).
+  const requestId = requestIdOf(error);
   return (
     <html lang={locale}>
       <body className="bg-slate-50 font-sans text-slate-900">
@@ -26,6 +29,11 @@ export default function GlobalError({
           {error.digest && (
             <p className="text-xs text-slate-600">
               {t.errors.errorCode}: <span className="font-mono">{error.digest}</span>
+            </p>
+          )}
+          {requestId && (
+            <p className="text-xs text-slate-600" data-request-id>
+              {t.common.requestId}: <span className="font-mono">{requestId}</span>
             </p>
           )}
           <div className="mt-2 flex gap-2">

@@ -46,9 +46,9 @@ describe('Health (e2e)', () => {
       'code', // v1.6: stable message code (HTTP_404 for texts outside the catalog)
       'error',
       'message',
-      'requestId', // step 10: matches the X-Request-Id header and the server log
-      'statusCode',
+      'statusCode', // v1.24: no requestId without a SUPER_ADMIN session
     ]);
+    expect(res.headers['x-request-id']).toBeUndefined();
   });
 
   it('routes outside the /api/v1 prefix are not served', async () => {

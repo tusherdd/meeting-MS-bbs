@@ -8,12 +8,13 @@ import { Alert, ErrorAlert } from "@/components/ui/alert";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { RequestIdLine } from "@/components/ui/request-id-line";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldLabel } from "@/components/ui/field";
 import { LoadingBlock } from "@/components/ui/spinner";
 import { TBody, THead, Table, Td, Th, Tr } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
-import { isApiError, saveBlob } from "@/lib/api";
+import { isApiError, requestIdOf, saveBlob } from "@/lib/api";
 import { FileViewerPanel, type ViewerFile } from "@/components/files/file-viewer-panel";
 import { opensInPanel } from "@/lib/file-viewer";
 import { decisionsApi, queryKeys } from "@/lib/endpoints";
@@ -129,7 +130,8 @@ function UploadForm({ id, data }: { id: string; data: DecisionDetail }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<File[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  // v1.24: an upload failure keeps its request id (only a SUPER_ADMIN ever gets one).
+  const [errors, setErrors] = useState<Array<{ message: string; requestId?: string }>>([]);
   const [busy, setBusy] = useState(false);
   const maxMb = formatNumber(data.maxFileMb);
   const left = data.maxFiles - data.files.length;
@@ -149,11 +151,11 @@ function UploadForm({ id, data }: { id: string; data: DecisionDetail }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const problems = check(selected);
-    setErrors(problems);
+    setErrors(problems.map((message) => ({ message })));
     if (problems.length > 0 || selected.length === 0) return;
     setBusy(true);
     let done = 0;
-    const failures: string[] = [];
+    const failures: Array<{ message: string; requestId?: string }> = [];
     for (const file of selected) {
       setProgress({ name: file.name, percent: 0 });
       try {
@@ -162,7 +164,10 @@ function UploadForm({ id, data }: { id: string; data: DecisionDetail }) {
         );
         done++;
       } catch (err) {
-        failures.push(isApiError(err) ? err.message : t.errors.unknown);
+        failures.push({
+          message: isApiError(err) ? err.message : t.errors.unknown,
+          requestId: requestIdOf(err),
+        });
       }
     }
     setProgress(null);
@@ -195,7 +200,7 @@ function UploadForm({ id, data }: { id: string; data: DecisionDetail }) {
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 setSelected(files);
-                setErrors(check(files));
+                setErrors(check(files).map((message) => ({ message })));
               }}
               className="mt-2 block w-full text-sm text-slate-800 file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-800 hover:file:bg-slate-50"
             />
@@ -215,10 +220,11 @@ function UploadForm({ id, data }: { id: string; data: DecisionDetail }) {
           )}
           {errors.length > 0 && (
             <div role="alert" className="space-y-1">
-              {errors.map((message, i) => (
-                <p key={i} className="text-sm text-red-700">
-                  {message}
-                </p>
+              {errors.map((item, i) => (
+                <div key={i} className="text-sm text-red-700">
+                  <p>{item.message}</p>
+                  <RequestIdLine requestId={item.requestId} />
+                </div>
               ))}
             </div>
           )}

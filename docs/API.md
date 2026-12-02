@@ -6,7 +6,8 @@ All paths are under `/api/v1`. 77 endpoints. Interactive docs: `/api/docs` (when
 
 Access: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN. Request fields: `*` = required.
 
-Errors always have the shape `{ statusCode, message, error, code, requestId }`; a meeting clash (409) adds
+Errors always have the shape `{ statusCode, message, error, code }` — plus `requestId` (and the `X-Request-Id`
+response header, also on success) **only for a logged-in SUPER_ADMIN** (v1.24); a meeting clash (409) adds
 `blocking`, validation errors (400) add `codes` (one per message). Auth: Bearer access token (header) or the
 httpOnly `access_token` cookie.
 

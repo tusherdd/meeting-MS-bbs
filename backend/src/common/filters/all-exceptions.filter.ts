@@ -12,6 +12,11 @@ import { STATUS_CODES } from 'node:http';
 import type { Request, Response } from 'express';
 import { EnvVars } from '../../config/env.validation';
 import {
+  REQUEST_ID_HEADER,
+  visibleRequestId,
+  type RequestWithId,
+} from '../middleware/request-id.middleware';
+import {
   requestLanguage,
   translateMessage,
   type ApiLanguage,
@@ -168,7 +173,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    const requestId = (request as Request & { requestId?: string }).requestId;
+    // v1.24: only a SUPER_ADMIN sees the id (body + header); the access log keeps it for all.
+    const requestId = visibleRequestId(request as RequestWithId);
     const body = {
       ...localizeErrorBody(
         toErrorBody(exception, this.isProduction),
@@ -188,6 +194,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
 
+    if (requestId) response.setHeader(REQUEST_ID_HEADER, requestId);
+    else response.removeHeader(REQUEST_ID_HEADER);
     response.status(body.statusCode).json(body);
   }
 }

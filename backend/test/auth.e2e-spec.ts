@@ -265,17 +265,10 @@ describe('Auth (e2e)', () => {
         .post(`${API}/auth/login`)
         .send({ loginEmail: 'nobody@e2e.test', password: PASSWORD })
         .expect(401);
-      // Identical except the per-request id.
-      const { requestId: _a, ...wrongBody } = wrong.body as Record<
-        string,
-        unknown
-      >;
-      const { requestId: _b, ...unknownBody } = unknown.body as Record<
-        string,
-        unknown
-      >;
-      expect(_a).not.toBe(_b);
-      expect(wrongBody).toEqual(unknownBody);
+      // v1.24: no request id for anonymous requests, so the bodies are fully identical.
+      expect(wrong.body).not.toHaveProperty('requestId');
+      expect(wrong.headers['x-request-id']).toBeUndefined();
+      expect(wrong.body).toEqual(unknown.body);
       expect((wrong.body as { message: string }).message).toBe(
         AUTH_MESSAGES.invalidCredentials,
       );
