@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useT } from "@/providers/locale-provider";
+import { RequestIdLine } from "./request-id-line";
 
 type ToastTone = "success" | "error" | "info";
 
@@ -10,10 +11,12 @@ interface ToastItem {
   id: number;
   tone: ToastTone;
   message: string;
+  /** v1.24: only present for a SUPER_ADMIN (the backend sends it to nobody else). */
+  requestId?: string;
 }
 
 interface ToastApi {
-  show: (message: string, tone?: ToastTone) => void;
+  show: (message: string, tone?: ToastTone, requestId?: string) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -35,9 +38,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const show = useCallback(
-    (message: string, tone: ToastTone = "success") => {
+    (message: string, tone: ToastTone = "success", requestId?: string) => {
       const id = Date.now() + Math.random();
-      setItems((list) => [...list.slice(-3), { id, tone, message }]);
+      setItems((list) => [...list.slice(-3), { id, tone, message, requestId }]);
       setTimeout(() => dismiss(id), TOAST_MS);
     },
     [dismiss],
@@ -62,7 +65,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               tones[item.tone],
             )}
           >
-            <p className="flex-1">{item.message}</p>
+            <div className="flex-1">
+              <p>{item.message}</p>
+              <RequestIdLine requestId={item.requestId} />
+            </div>
             <button
               type="button"
               onClick={() => dismiss(item.id)}

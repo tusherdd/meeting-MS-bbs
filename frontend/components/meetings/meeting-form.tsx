@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { isApiError } from "@/lib/api";
+import { isApiError, requestIdOf } from "@/lib/api";
 import { attachmentsApi, meetingsApi, noticesApi } from "@/lib/endpoints";
 import { invalidateMeetingData } from "@/lib/invalidate";
 import {
@@ -233,9 +233,17 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
       if (noticeFailed !== null || attachmentFailed !== null) {
         const reasonOf = (err: unknown) => (err instanceof Error ? err.message : "");
         if (noticeFailed !== null)
-          toast.show(t.notice.createFailed(reasonOf(noticeFailed)), "error");
+          toast.show(
+            t.notice.createFailed(reasonOf(noticeFailed)),
+            "error",
+            requestIdOf(noticeFailed),
+          );
         if (attachmentFailed !== null)
-          toast.show(t.attachments.createFailed(reasonOf(attachmentFailed)), "error");
+          toast.show(
+            t.attachments.createFailed(reasonOf(attachmentFailed)),
+            "error",
+            requestIdOf(attachmentFailed),
+          );
         router.push(`/meetings/${saved.id}/edit`);
         return;
       }

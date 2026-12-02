@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ErrorAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { RequestIdLine } from "@/components/ui/request-id-line";
+import { requestIdOf } from "@/lib/api";
 import { noticeExtractApi } from "@/lib/endpoints";
 import {
   fillErrorKind,
@@ -195,9 +197,10 @@ export function NoticeFill({
 
       {error &&
         (error.kind === "failed" || error.kind === "rateLimited" ? (
-          <p role="alert" className="text-sm font-medium text-red-700">
-            {error.kind === "failed" ? f.failed : f.rateLimited}
-          </p>
+          <div role="alert" className="text-sm text-red-700">
+            <p className="font-medium">{error.kind === "failed" ? f.failed : f.rateLimited}</p>
+            <RequestIdLine requestId={requestIdOf(error.raw)} />
+          </div>
         ) : (
           <ErrorAlert error={error.raw} />
         ))}

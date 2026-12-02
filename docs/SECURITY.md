@@ -20,12 +20,12 @@ Paths are relative to `backend/`. Unit tests: `npm run test`. End-to-end tests: 
 | 12 | Link tokens: 32 random bytes, stored hashed, single use, expiring | `common/utils/token.ts`; reset / set-password (`password-tokens.ts`), notification-email verify (`profile.service.ts`) | `token.spec.ts`; e2e: single use, expiry, older links closed (`auth`, `profile`, `users` e2e) |
 | 13 | Audit log for login, user changes, change-request decisions, meeting changes, priority changes (+ more) | `audit/audit.service.ts`, called inside the same transactions; read API `GET /audit-logs` with redaction (`audit/redact.ts`) | Audit assertions in every e2e suite; `redact.spec.ts`; `reports-admin.e2e-spec.ts` (secrets / phones redacted); v1.21 `NOTICE_EXTRACTED` holds only method / success / duration (+ AI fallback, cache flag, latency, token counts, error class) — never notice text, names or the API key; v1.21 `SETTING_CHANGED` (key, old / new value) |
 | 14 | Swagger only when `SWAGGER_ENABLED=true`; in production only with basic auth | `src/app.setup.ts` (`basicAuth`), `productionProblems` | Manual check in step 1 (404 when disabled); `env.validation.spec.ts` |
-| 15 | Errors never leak stacks or SQL in production | `common/filters/all-exceptions.filter.ts` (uniform body + `requestId`), `common/logging/safe-typeorm-logger.ts` (never logs query parameters) | `all-exceptions.filter.spec.ts`, `safe-typeorm-logger.spec.ts` |
+| 15 | Errors never leak stacks or SQL in production | `common/filters/all-exceptions.filter.ts` (uniform body; `requestId` only for a SUPER_ADMIN, v1.24), `common/logging/safe-typeorm-logger.ts` (never logs query parameters) | `all-exceptions.filter.spec.ts`, `safe-typeorm-logger.spec.ts` |
 | 16 | Personal seed files git-ignored | `.gitignore` (`backend/src/database/seeds/data/`, `officers*.csv`, `.env*`, `backend/tmp/`) | `git check-ignore` (step 3); seed output prints only `source_sl` numbers |
 
 ## Additional measures
 
-- **Request ids:** every response carries `X-Request-Id`, which also appears in error bodies and error logs. Access logs show method, path without the query string, status, duration and id. No request body is ever logged.
+- **Request ids (v1.24):** every request gets an id, and the access log always writes it (method, path without the query string, status, duration, id). Only a logged-in SUPER_ADMIN gets it back (`X-Request-Id` header, and `requestId` in error bodies); admins, officers and requests without a session (login, forgot password) never receive it (`common/middleware/request-id.middleware.ts` `visibleRequestId()`, `common/interceptors/request-id-header.interceptor.ts`, the exception filter). No request body is ever logged.
 - **Mail privacy:**
   - mail bodies are deleted once sent, SENT rows are removed after 30 days, and `lastError` never contains SMTP credentials;
   - dry-run logs show only the masked recipient and the subject.

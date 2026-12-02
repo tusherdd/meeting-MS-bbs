@@ -2,9 +2,10 @@
 
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import { isApiError } from "@/lib/api";
+import { requestIdOf } from "@/lib/api";
 import { useT } from "@/providers/locale-provider";
 import { Button } from "./button";
+import { RequestIdLine } from "./request-id-line";
 
 type Tone = "error" | "success" | "warning" | "info";
 
@@ -37,7 +38,7 @@ export function Alert({
   );
 }
 
-/** Backend error: its Bangla message plus the request id (for reporting the problem). */
+/** Backend error: its message plus, for a SUPER_ADMIN only (v1.24), the request id. */
 export function ErrorAlert({
   error,
   onRetry,
@@ -49,15 +50,11 @@ export function ErrorAlert({
 }) {
   const t = useT();
   const message = error instanceof Error ? error.message : t.errors.unknown;
-  const requestId = isApiError(error) ? error.requestId : undefined;
+
   return (
     <Alert tone="error" className={className}>
       <p>{message}</p>
-      {requestId && (
-        <p className="mt-1 text-xs text-red-700/80">
-          {t.common.requestId}: <span className="font-mono select-all">{requestId}</span>
-        </p>
-      )}
+      <RequestIdLine requestId={requestIdOf(error)} className="text-red-800" />
       {onRetry && (
         <Button variant="secondary" size="sm" className="mt-2" onClick={onRetry}>
           {t.common.retry}

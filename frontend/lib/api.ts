@@ -34,6 +34,20 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/**
+ * v1.24: the request id of a failed call. The backend sends it (header / body) only to a
+ * SUPER_ADMIN, so for everybody else this is undefined and no "Request ID" line is shown.
+ */
+export function requestIdOf(error: unknown): string | undefined {
+  if (isApiError(error)) return error.requestId || undefined;
+  // Errors re-thrown during rendering may be plain objects that kept the field.
+  if (typeof error === "object" && error !== null && "requestId" in error) {
+    const id = (error as { requestId?: unknown }).requestId;
+    return typeof id === "string" && id ? id : undefined;
+  }
+  return undefined;
+}
+
 type QueryValue = string | number | boolean | null | undefined;
 
 interface RequestOptions {

@@ -16,7 +16,7 @@ test.describe("Login and session", () => {
     await page.goto("/login");
     await fillLogin(page, officer.loginEmail, `${officer.password}x`);
 
-    // The alert shows the backend's message (+ the request number). Next.js also has an
+    // The alert shows the backend's message (v1.24: no request number). Next.js also has an
     // empty role="alert" route announcer, so pick the alert that has text.
     await expect(
       page.getByRole("alert").filter({ hasText: /\S/ }).getByRole("paragraph").first(),

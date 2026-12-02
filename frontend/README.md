@@ -48,7 +48,7 @@ Browser ──► http://localhost:3000/api/v1/...  ──(Next.js rewrite)─�
 - The backend checks the `Origin` header on POST/PATCH/DELETE (CSRF). The frontend address
   (`http://localhost:3000`) must be in the backend's `CORS_ORIGINS`.
 - `lib/api.ts` is the only fetch client:
-  - it sends cookies, parses JSON and turns errors into `ApiError` (Bangla `message` + `requestId`);
+  - it sends cookies, parses JSON and turns errors into `ApiError` (Bangla `message` + `requestId`, which the backend sends only to a SUPER_ADMIN, v1.24);
   - on 401 it calls `POST /auth/refresh` once (shared by parallel requests) and retries once.
 - `lib/endpoints.ts` has one typed function per endpoint. The types come from `lib/api-schema.ts`, which is
   generated from `docs/openapi.json`; `lib/types.ts` gives them short names.

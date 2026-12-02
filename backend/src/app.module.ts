@@ -5,6 +5,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule, seconds } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { RequestIdHeaderInterceptor } from './common/interceptors/request-id-header.interceptor';
 import { MessageLanguageInterceptor } from './common/interceptors/message-language.interceptor';
 import { ShutdownLogger } from './common/shutdown-logger';
 import { ThrottleIdentity } from './common/throttling/throttle-identity';
@@ -129,6 +130,8 @@ import { testHooksEnabled } from './modules/test-hooks/test-hooks.guard';
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: MessageLanguageInterceptor },
+    // v1.24: X-Request-Id on success responses only for a SUPER_ADMIN.
+    { provide: APP_INTERCEPTOR, useClass: RequestIdHeaderInterceptor },
     ShutdownLogger,
   ],
 })
