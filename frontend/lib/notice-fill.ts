@@ -39,6 +39,15 @@ export type ChairPlan =
       reason: NoticeUnmatchedReason | null;
     };
 
+/** v1.24: a "sure" distribution line, shown in "নিশ্চিত মিল" with its result. */
+export interface SureLine {
+  line: number;
+  text: string;
+  person: FillPerson;
+  /** In the form after the fill (added now, or already there). False only when the form was full. */
+  added: boolean;
+}
+
 export interface MaybeLine {
   line: number;
   text: string;
@@ -64,6 +73,8 @@ export interface FillPlan {
   /** "sure" participants to add: without the organizer, people already chosen and repeats. */
   addPeople: FillPerson[];
   chair: ChairPlan;
+  /** v1.24: every sure line, for the review section "নিশ্চিত মিল". */
+  sure: SureLine[];
   maybe: MaybeLine[];
   unmatched: UnmatchedLine[];
   /** The counts of the summary box, as the backend sent them. */
@@ -144,6 +155,13 @@ export function planFill(
   }
 
   for (const s of res.participants.sure) add(s.match.officer);
+  // `taken` now holds everyone in the form after the fill (the organizer counts as present).
+  const sureLines: SureLine[] = res.participants.sure.map((s) => ({
+    line: s.line,
+    text: s.text,
+    person: officerToPerson(s.match.officer),
+    added: taken.has(s.match.officer.id),
+  }));
 
   const { sure, maybe, unmatched } = res.participants;
   const total = sure.length + maybe.length + unmatched.length;
@@ -153,6 +171,7 @@ export function planFill(
     filledFields,
     addPeople,
     chair,
+    sure: sureLines,
     maybe: maybe.map((m) => ({
       line: m.line,
       text: m.text,

@@ -1117,7 +1117,8 @@ that install with npm 11.19 on Windows + `scripts/check-lockfile.mjs`, Windows S
 and DEPLOY.md Part B (§14). No migration, no API change.
 
 Release **v1.24** prompt 1 (2026-12-02, no tag; progress in `docs/progress/v1.24.md`): part 1 — the request id
-("অনুরোধ নম্বর") only for a SUPER_ADMIN (§9.15, §13.5). No migration, no new message code.
+("অনুরোধ নম্বর") only for a SUPER_ADMIN (§9.15, §13.5); part 2 — buttons and cards of the notice-fill review and the
+shared button variants officer / guest / dismiss (§13.23). No migration, no new message code.
 
 ## 13. Frontend (`frontend/`)
 
@@ -1198,7 +1199,9 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
   decisions 2026-11-09 and 2026-11-14), **and the three-dot "⋮" button of the meeting row menu** (v1.10, owner
   decision 2026-11-17, §13.18), **and a small lock in the locked wing select of the office report** (v1.15, owner
   decision 2026-11-20, §13.21: `components/reports/lock-icon.tsx`, `data-lock-icon`, `aria-hidden`, only inside
-  `[data-locked-wing]` next to the disabled select). Everything else stays text-only: no other SVG icons, no icon components or
+  `[data-locked-wing]` next to the disabled select), **and, only inside the notice-fill review, the aria-hidden glyphs
+  "✓" of a done card and "▾ / ▴" of "আরও দেখুন / কম দেখুন"** (v1.24, owner decision 2026-12-02, §13.23,
+  `data-v124-glyph`). Everything else stays text-only: no other SVG icons, no icon components or
   libraries, no emoji or symbols used as icons, no other icon-only buttons. Examples: "মেনু", "বন্ধ করুন",
   "আগের" / "পরের", status and conflicts as coloured text badges, the protected SUPER_ADMIN as the text badge
   "সুরক্ষিত". The browser-tab favicon stays; charts are allowed. The BBS logo is not an icon and is allowed only in
@@ -1301,12 +1304,12 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
     chair, next to the candidates and "বাদ দিন". It works like the "মেলেনি" button: it prefills the guest-officer fields
     with the parsed name and designation of the line (`name` / `designation` of the response; the raw text as the name
     when there is none), moves the focus to the Email field (the email is still required) and removes the line from
-    the "সম্ভাব্য মিল" list. For the chair it also ticks "এই অতিথি কর্মকর্তাকে সভাপতি করুন" (the guest becomes the chair
+    the "সম্ভাব্য মিল" list (v1.24: the card stays and shows "অতিথি হিসেবে যোগ হয়েছে", §13.23). For the chair it also ticks "এই অতিথি কর্মকর্তাকে সভাপতি করুন" (the guest becomes the chair
     once added) and closes the chair chooser. Tests: `tests/unit/notice-fill.test.ts`, `e2e/v121-notice-fill.spec.ts`.
   - The concurrent-meeting check runs as usual after the fill. The file is still uploaded as the meeting's notice on
     save (create) or at once (edit), as before.
   - **Errors:** 422 or an empty result → "নোটিশ থেকে পড়া যায়নি, হাতে পূরণ করুন।"; 429 → "আজকের সীমা শেষ, কাল আবার চেষ্টা
-    করুন।"; other errors → the usual error box. No icons; all text in `messages/bn.ts` + `en.ts` (`noticeFill`).
+    করুন।"; other errors → the usual error box. No icons (v1.24: except the review glyphs of §13.23); all text in `messages/bn.ts` + `en.ts` (`noticeFill`).
 - **Other attachments (v1.17, §6.11)** `components/meetings/attachments-field.tsx`, lower in the form (below the minutes
   checkbox; v1.21 part 3 moved only the notice field to the top),
   only for the organizer (create, and edit while `canManage`; the chair and admins never see it): "অন্যান্য সংযুক্তি" /
@@ -1673,7 +1676,8 @@ Checked with fonttools, HarfBuzz and screenshots in Chromium and Firefox (the PD
 
 ### 13.16 Visual polish: theme tokens, logo, readability (v1.8)
 Simple and calm ("medium CSS"): no gradients, no heavy shadows (only `shadow-md` on floating menus, dialogs and
-toasts), no animation beyond short colour transitions on hover / focus, and no icons (§13.5).
+toasts), no animation beyond short colour transitions on hover / focus, and no icons (§13.5). v1.24 exception (owner
+decision 2026-12-02, §13.23): the officer "add" buttons lift by 1 px with `shadow-md` on hover / focus.
 - **Theme tokens** (`frontend/app/globals.css`, light theme only):
 
   | Token | Value | Use |
@@ -1893,6 +1897,35 @@ the minutes page file list.
   `e2e/v117.spec.ts` and the updated `reports`, `office-report`, `digits`, `v111`, `v113` specs; backend
   `decision-file.spec.ts`, `notice-mime.spec.ts`, `test/notices.e2e-spec.ts`, `test/decisions.e2e-spec.ts`,
   `test/reports-admin.e2e-spec.ts`, `test/office-report.e2e-spec.ts`.
+
+### 13.23 Notice-fill review buttons (v1.24 part 2, owner request 2026-12-02)
+Sample: `docs/samples/v1.24/notice-buttons-sample.png`. Applies to the review under "নোটিশ থেকে পূরণ করুন" (§6.12, §13.6).
+- **Button variants** (`components/ui/button.tsx`, theme tokens only, light theme — the app has no dark mode):
+  - `officer` (add an officer): green outline, green text; hover / keyboard focus: filled dark green (`brand-800`), white
+    text, 1 px lift and `shadow-md`; pressed: `brand-900`, no lift. The wide form is `CandidateButton`
+    (`components/ui/candidate-button.tsx`): the name in bold on line 1, "designation · wing" muted on line 2,
+    "+ যোগ করুন" on the right (accessible name stays "<name> — যোগ করুন" / "<name> — সভাপতি করুন").
+  - `guest` ("অতিথি হিসেবে যোগ করুন"): blue outline (`--color-info` `#1d4ed8`), bold; hover `info-tint`, pressed
+    `info-tint-strong`.
+  - `dismiss` ("বাদ দিন"): grey, low emphasis; hover light red background with red text; pressed `red-100`.
+  - All: pointer cursor, pressed state, the global `:focus-visible` ring, 150 ms transitions (none with reduced motion),
+    WCAG AA pairs in `tests/unit/contrast.test.ts`.
+  - Used for the same kind of button elsewhere without changing behaviour or labels: participant picker "যোগ করুন"
+    and "এই তালিকার সবাইকে যোগ করুন" (`officer`), guest "যোগ করুন" (`guest`), the "বাদ দিন" of participant and guest
+    chips (`dismissChipClass`), the chair candidates of the review (`CandidateButton`).
+- **Review layout** (`components/meetings/notice-fill.tsx`, `notice-review.tsx`): one instruction line on top
+  ("নোটিশে পাওয়া নামগুলো যাচাই করুন: সঠিক কর্মকর্তাকে **যোগ করুন**, তালিকায় না থাকলে **অতিথি হিসেবে যোগ করুন**,
+  অপ্রয়োজনীয় হলে **বাদ দিন**।"); sections "নিশ্চিত মিল" (green chip), "সম্ভাব্য মিল" (amber chip), "মেলেনি" (grey chip),
+  counts in the UI language's digits. Each open card: "নোটিশে লেখা:" / "In the notice:" (+ the group note as a small
+  badge) and the notice text in a light box, clamped to 2 lines with "আরও দেখুন ▾ / কম দেখুন ▴" when longer
+  (`components/ui/clamped-text.tsx`).
+- **Card states** (`lib/notice-review.ts`, pure): open → "✓ যোগ হয়েছে — <name>, <designation>" (green) / "✓ অতিথি
+  হিসেবে যোগ হয়েছে" / dismissed (collapsed: "বাদ দেওয়া হয়েছে · ফেরত আনুন", the undo reopens the card). Cards are never
+  removed, so the counts stay. Sure lines start as added; one that did not fit the participant limit starts open with
+  its officer as the only candidate. The chair box keeps its v1.21 / v1.22 behaviour with the new variants.
+- Tests: `tests/unit/notice-review.test.ts`, `tests/unit/notice-fill.test.ts` (sure lines), `e2e/v124-notice-buttons.spec.ts`
+  (chips, hover / focus styles, add / guest / dismiss / undo, clamp), `e2e/v121-notice-fill.spec.ts` (updated),
+  `e2e/no-icons.spec.ts` (the glyphs allowed only there).
 
 ## 14. Deployment (v1.22.1, v1.23)
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { ErrorAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CandidateButton } from "@/components/ui/candidate-button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { RequestIdLine } from "@/components/ui/request-id-line";
 import { requestIdOf } from "@/lib/api";
@@ -12,12 +13,12 @@ import {
   type FillErrorKind,
   type FillPerson,
   type FillPlan,
-  type MaybeLine,
-  type UnmatchedLine,
   planFill,
 } from "@/lib/notice-fill";
+import { initialReview, reviewKey, reviewReducer, type ReviewState } from "@/lib/notice-review";
 import type { NoticeUnmatchedReason } from "@/lib/types";
 import { useFormat, useNames, useT } from "@/providers/locale-provider";
+import { ReviewCard, ReviewHeading, ReviewInstruction, useCandidateDetail } from "./notice-review";
 
 /** A notice line handed to the guest-officer fields ("অতিথি হিসেবে যোগ করুন"). */
 export interface GuestLine {
@@ -72,8 +73,9 @@ export function NoticeFill({
   const [plan, setPlan] = useState<FillPlan | null>(null);
   const [chairDone, setChairDone] = useState<string | null>(null); // the chosen chair's name
   const [chairOpen, setChairOpen] = useState(false); // maybe / unmatched chair still to decide
-  const [maybe, setMaybe] = useState<MaybeLine[]>([]);
-  const [unmatched, setUnmatched] = useState<UnmatchedLine[]>([]);
+  // v1.24: one state per review card (open / added / guest / dismissed); cards are never removed.
+  const [review, dispatch] = useReducer(reviewReducer, {});
+  const detail = useCandidateDetail();
   const [announce, setAnnounce] = useState("");
   const abortRef = useRef<AbortController | null>(null);
 
@@ -120,8 +122,7 @@ export function NoticeFill({
       }
       onApply(next);
       setPlan(next);
-      setMaybe(next.maybe);
-      setUnmatched(next.unmatched);
+      dispatch({ type: "reset", states: initialReview(next) });
       setChairOpen(next.chair.kind === "maybe" || next.chair.kind === "unmatched");
       setChairDone(next.chair.kind === "sure" ? names.of(next.chair.person) : null);
       setAnnounce(summaryText(next));
@@ -164,6 +165,10 @@ export function NoticeFill({
           : null;
 
   const working = status === "working";
+  const OPEN: ReviewState = { kind: "open" };
+  const stateOf = (key: string): ReviewState => review[key] ?? OPEN;
+  const hasLines =
+    !!plan && plan.sure.length + plan.maybe.length + plan.unmatched.length > 0;
 
   return (
     <div className="mt-3 space-y-3" data-testid="notice-fill">
@@ -223,34 +228,42 @@ export function NoticeFill({
             </ul>
           )}
 
+          {hasLines && <ReviewInstruction />}
+
           {(chairDone || chairOpen) && (
             <section aria-labelledby="notice-fill-chair" data-testid="notice-fill-chair">
               <h4 id="notice-fill-chair" className="font-semibold">
                 {f.chairTitle}
               </h4>
-              {chairDone && <p>{f.chairSet(chairDone)}</p>}
+              {chairDone && (
+                <p className="mt-1 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2 text-brand-900">
+                  {f.chairSet(chairDone)}
+                </p>
+              )}
               {chairOpen && plan.chair.kind === "maybe" && (
                 <div className="mt-1 space-y-2">
                   <p>{f.chairMaybe(plan.chair.text)}</p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="space-y-2">
                     {plan.chair.candidates.map((c) => (
-                      <Button
+                      <CandidateButton
                         key={c.id}
-                        variant="secondary"
-                        size="sm"
+                        name={names.of(c)}
+                        detail={detail(c)}
+                        action={f.chairAction}
+                        aria-label={f.choose(person(c))}
                         onClick={() => {
                           onSetChair(c);
                           setChairOpen(false);
                           setChairDone(names.of(c));
                           setAnnounce(f.chairSet(names.of(c)));
                         }}
-                      >
-                        {f.choose(person(c))}
-                      </Button>
+                      />
                     ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
                     {/* v1.22: a likely match may still be someone from outside → guest chair. */}
                     <Button
-                      variant="secondary"
+                      variant="guest"
                       size="sm"
                       onClick={() => {
                         if (plan.chair.kind !== "maybe") return;
@@ -260,7 +273,7 @@ export function NoticeFill({
                     >
                       {f.addAsGuest}
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => setChairOpen(false)}>
+                    <Button variant="dismiss" size="sm" onClick={() => setChairOpen(false)}>
                       {f.dismiss}
                     </Button>
                   </div>
@@ -274,7 +287,7 @@ export function NoticeFill({
                   )}
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      variant="secondary"
+                      variant="guest"
                       size="sm"
                       onClick={() => {
                         if (plan.chair.kind !== "unmatched") return;
@@ -284,7 +297,7 @@ export function NoticeFill({
                     >
                       {f.addAsGuest}
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => setChairOpen(false)}>
+                    <Button variant="dismiss" size="sm" onClick={() => setChairOpen(false)}>
                       {f.dismiss}
                     </Button>
                   </div>
@@ -293,89 +306,152 @@ export function NoticeFill({
             </section>
           )}
 
-          {maybe.length > 0 && (
-            <section aria-labelledby="notice-fill-maybe" data-testid="notice-fill-maybe">
-              <h4 id="notice-fill-maybe" className="font-semibold">
-                {f.maybeTitle}
-              </h4>
-              <ul className="mt-1 space-y-2">
-                {maybe.map((m) => (
-                  <li key={m.line} className="rounded-md bg-white px-3 py-2 ring-1 ring-slate-200">
-                    <p className="break-words">{m.text}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {m.candidates.map((c) => (
-                        <Button
-                          key={c.id}
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            onAddPerson(c);
-                            setMaybe((list) => list.filter((x) => x.line !== m.line));
-                          }}
-                        >
-                          {f.addCandidate(person(c))}
-                        </Button>
-                      ))}
-                      {/* v1.22: prefill the guest fields and drop the line, as for "মেলেনি". */}
-                      <Button
-                        variant="secondary"
-                        size="sm"
+          {plan.sure.length > 0 && (
+            <section aria-labelledby="notice-fill-sure" data-testid="notice-fill-sure">
+              <ReviewHeading
+                id="notice-fill-sure"
+                title={f.sureTitle}
+                count={plan.sure.length}
+                tone="green"
+              />
+              <ul className="mt-2 space-y-2">
+                {plan.sure.map((s) => {
+                  const key = reviewKey("sure", s.line);
+                  return (
+                    <ReviewCard
+                      key={key}
+                      state={stateOf(key)}
+                      text={s.text}
+                      onUndo={() => dispatch({ type: "undo", key })}
+                    >
+                      {/* Only when the form was full during the fill: add it by hand. */}
+                      <CandidateButton
+                        name={names.of(s.person)}
+                        detail={detail(s.person)}
+                        action={f.addAction}
+                        aria-label={f.addCandidate(person(s.person))}
                         onClick={() => {
-                          onGuest(m, false);
-                          setMaybe((list) => list.filter((x) => x.line !== m.line));
+                          onAddPerson(s.person);
+                          dispatch({ type: "add", person: s.person, key });
                         }}
-                      >
-                        {f.addAsGuest}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setMaybe((list) => list.filter((x) => x.line !== m.line))}
-                      >
-                        {f.dismiss}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="dismiss"
+                          size="sm"
+                          onClick={() => dispatch({ type: "dismiss", key })}
+                        >
+                          {f.dismiss}
+                        </Button>
+                      </div>
+                    </ReviewCard>
+                  );
+                })}
               </ul>
             </section>
           )}
 
-          {unmatched.length > 0 && (
+          {plan.maybe.length > 0 && (
+            <section aria-labelledby="notice-fill-maybe" data-testid="notice-fill-maybe">
+              <ReviewHeading
+                id="notice-fill-maybe"
+                title={f.maybeTitle}
+                count={plan.maybe.length}
+                tone="amber"
+              />
+              <ul className="mt-2 space-y-2">
+                {plan.maybe.map((m) => {
+                  const key = reviewKey("maybe", m.line);
+                  return (
+                    <ReviewCard
+                      key={key}
+                      state={stateOf(key)}
+                      text={m.text}
+                      onUndo={() => dispatch({ type: "undo", key })}
+                    >
+                      <div className="space-y-2">
+                        {m.candidates.map((c) => (
+                          <CandidateButton
+                            key={c.id}
+                            name={names.of(c)}
+                            detail={detail(c)}
+                            action={f.addAction}
+                            aria-label={f.addCandidate(person(c))}
+                            onClick={() => {
+                              onAddPerson(c);
+                              dispatch({ type: "add", person: c, key });
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {/* v1.22: prefill the guest fields, as for "মেলেনি". */}
+                        <Button
+                          variant="guest"
+                          size="sm"
+                          onClick={() => {
+                            onGuest(m, false);
+                            dispatch({ type: "guest", key });
+                          }}
+                        >
+                          {f.addAsGuest}
+                        </Button>
+                        <Button
+                          variant="dismiss"
+                          size="sm"
+                          onClick={() => dispatch({ type: "dismiss", key })}
+                        >
+                          {f.dismiss}
+                        </Button>
+                      </div>
+                    </ReviewCard>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {plan.unmatched.length > 0 && (
             <section aria-labelledby="notice-fill-unmatched" data-testid="notice-fill-unmatched">
-              <h4 id="notice-fill-unmatched" className="font-semibold">
-                {f.unmatchedTitle}
-              </h4>
-              <ul className="mt-1 space-y-2">
-                {unmatched.map((u) => (
-                  <li key={u.line} className="rounded-md bg-white px-3 py-2 ring-1 ring-slate-200">
-                    <p className="break-words">{u.text}</p>
-                    {u.reason === "group" && (
-                      <p className="text-slate-600">{reasonText(u.reason)}</p>
-                    )}
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          onGuest(u, false);
-                          setUnmatched((list) => list.filter((x) => x.line !== u.line));
-                        }}
-                      >
-                        {f.addAsGuest}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          setUnmatched((list) => list.filter((x) => x.line !== u.line))
-                        }
-                      >
-                        {f.dismiss}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
+              <ReviewHeading
+                id="notice-fill-unmatched"
+                title={f.unmatchedTitle}
+                count={plan.unmatched.length}
+                tone="grey"
+              />
+              <ul className="mt-2 space-y-2">
+                {plan.unmatched.map((u) => {
+                  const key = reviewKey("unmatched", u.line);
+                  return (
+                    <ReviewCard
+                      key={key}
+                      state={stateOf(key)}
+                      text={u.text}
+                      badge={u.reason === "group" ? reasonText(u.reason) : null}
+                      onUndo={() => dispatch({ type: "undo", key })}
+                    >
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="guest"
+                          size="sm"
+                          onClick={() => {
+                            onGuest(u, false);
+                            dispatch({ type: "guest", key });
+                          }}
+                        >
+                          {f.addAsGuest}
+                        </Button>
+                        <Button
+                          variant="dismiss"
+                          size="sm"
+                          onClick={() => dispatch({ type: "dismiss", key })}
+                        >
+                          {f.dismiss}
+                        </Button>
+                      </div>
+                    </ReviewCard>
+                  );
+                })}
               </ul>
             </section>
           )}

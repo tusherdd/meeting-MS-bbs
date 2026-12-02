@@ -146,13 +146,21 @@ test("notice field on top; fill, markers and the sure / maybe / unmatched lists"
       bn.noticeFill.chairSet(nameOf("director")),
     );
 
-    // Maybe: pick a candidate → added, the line disappears.
+    // v1.24: the sure line is listed as added.
+    await expect(org.getByTestId("notice-fill-sure")).toContainText(
+      `${bn.noticeFill.addedPrefix} ${nameOf("dd2")}`,
+    );
+
+    // Maybe: pick a candidate → added; v1.24: the card stays and shows its result.
     const maybe = org.getByTestId("notice-fill-maybe");
     await expect(maybe).toContainText(bn.noticeFill.maybeTitle);
     await expect(maybe).toContainText("সম্ভাব্য লাইন");
     await maybe.getByRole("button", { name: new RegExp(nameOf("so")) }).click();
     await expect(chips).toContainText(nameOf("so"));
-    await expect(maybe).toHaveCount(0);
+    await expect(maybe.locator('[data-review-state="added"]')).toContainText(
+      `${bn.noticeFill.addedPrefix} ${nameOf("so")}`,
+    );
+    await expect(maybe.getByRole("button", { name: bn.noticeFill.dismiss })).toHaveCount(0);
 
     // Unmatched: the group line shows its reason; "add as guest" prefills the guest fields.
     const unmatched = org.getByTestId("notice-fill-unmatched");
@@ -172,7 +180,13 @@ test("notice field on top; fill, markers and the sure / maybe / unmatched lists"
       .filter({ hasText: "কর্মকর্তা (সকল)" })
       .getByRole("button", { name: bn.noticeFill.dismiss })
       .click();
-    await expect(unmatched).toHaveCount(0);
+    // v1.24: guest and dismissed cards show their result instead of disappearing.
+    await expect(unmatched.locator('[data-review-state="guest"]')).toContainText(
+      bn.noticeFill.addedAsGuest,
+    );
+    await expect(unmatched.locator('[data-review-state="dismissed"]')).toContainText(
+      bn.noticeFill.dismissed,
+    );
 
     // Nothing was saved: still on the create page.
     await expect(org).toHaveURL(/\/meetings\/new/);
@@ -239,7 +253,8 @@ test("asks before replacing, cancels, and shows the limit and failure messages",
 
 /**
  * v1.22 (SPEC.md §13.6): "অতিথি হিসেবে যোগ করুন" also on the "সম্ভাব্য মিল" lines — participants and
- * the chair. It prefills the guest fields (name, designation), focuses Email and removes the line;
+ * the chair. It prefills the guest fields (name, designation), focuses Email and (v1.24) the line shows
+ * "অতিথি হিসেবে যোগ হয়েছে";
  * for the chair it also ticks "এই অতিথি কর্মকর্তাকে সভাপতি করুন".
  */
 test("v1.22: add a likely match as a guest (participant line and chair)", async ({ browser }) => {
@@ -295,7 +310,9 @@ test("v1.22: add a likely match as a guest (participant line and chair)", async 
     await expect(org.locator("#guest-designation")).toHaveValue("উপসচিব");
     await expect(org.locator("#guest-email")).toHaveValue("");
     await expect(org.locator("#guest-email")).toBeFocused();
-    await expect(maybe).toHaveCount(0); // the line is gone (its list too)
+    // v1.24: the card stays with "অতিথি হিসেবে যোগ হয়েছে" (no more actions).
+    await expect(item).toHaveAttribute("data-review-state", "guest");
+    await expect(item).toContainText(bn.noticeFill.addedAsGuest);
     await expect(org.getByLabel(bn.noticeFill.guestAsChair)).toHaveCount(0);
 
     // Chair: the same button prefills the guest fields AND ticks "make this guest the chair".

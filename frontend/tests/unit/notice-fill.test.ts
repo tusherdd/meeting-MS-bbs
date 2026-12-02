@@ -107,6 +107,12 @@ describe("planFill", () => {
       { ...opts, existingIds: ["x"], maxPeople: 3 },
     );
     expect(plan.addPeople.map((p) => p.id)).toEqual(["a", "b"]);
+    // v1.24: every sure line is listed for the review; the one that did not fit is not "added".
+    expect(plan.sure.map((l) => [l.person.id, l.added])).toEqual([
+      ["a", true],
+      ["b", true],
+      ["c", false],
+    ]);
   });
 
   it("a sure chair joins the participants first", () => {
