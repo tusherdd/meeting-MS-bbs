@@ -5,7 +5,7 @@ Started 2026-12-02 on commit 1030fe8 (v1.24 part 4). No real Anthropic API calls
 | Part | Status |
 |---|---|
 | 1 Frontend (typecheck, lint incl. check-lockfile, unit) | done |
-| 2 Backend unit (typecheck, lint, unit incl. notice-v124.spec) | open |
+| 2 Backend unit (typecheck, lint, unit incl. notice-v124.spec) | done |
 | 3 Backend e2e (migrated test DB) | open |
 | 4 Real checks (request ID, guest backfill, real OCR notice flow) | open |
 | 5 Builds + Playwright Chromium | open |
@@ -22,3 +22,15 @@ Started 2026-12-02 on commit 1030fe8 (v1.24 part 4). No real Anthropic API calls
   SPEC.md §6.7 / §13.6 v1.24: only the name is needed, email optional but valid when given → expectations updated
   (also: empty designation / email now pass, invalid email still fails). 2 tests.
 - Next: part 2 (backend unit).
+
+## Part 2: Backend unit — done
+- `npm run typecheck`: pass. `npm run lint`: pass (`check-lockfile: OK (package-lock.json)`, no auto-fixes).
+- `npm run test` (jest): before 845 / 848 (3 failed) → after 849 / 849, 88 suites. `notice-v124.spec.ts` (saved OCR
+  fixture `docs/samples/v1.24/notice-computer-wing.ocr.txt`): 22 / 22 on the first run.
+- Fixed (TEST) `guest-matcher.spec.ts` (2 tests): the "two close names without a clear lead" line was
+  "কামাল হোসেন" = exactly one stored name (1.00 + 0.10 designation vs "কামাল হোসাইন" 0.82 + 0.10 → lead 0.18 ≥ 0.08) →
+  SPEC.md §6.12 rule makes it SURE, the code is right. Line changed to "কামাল হোসেইন" (0.91 vs both → no lead →
+  maybe); new test keeps the exact-name case as sure.
+- Fixed (TEST) `meetings.service.spec.ts`: the guest insert expectation lacked the v1.24 columns
+  (`organization`, `guestContactId`, `emailFromDirectory`, SPEC.md §6.15) → added.
+- Next: part 3 (backend e2e).

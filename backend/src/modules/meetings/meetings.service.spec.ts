@@ -505,9 +505,15 @@ describe('MeetingsService.create: priority from the chair (v1.5)', () => {
     expect(meetingRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({ priority: 1, chairId: null }),
     );
+    // v1.24 (SPEC.md §6.15): each guest is linked to its directory entry; no organization given.
+    const linked = {
+      organization: null,
+      guestContactId: 'contact-1',
+      emailFromDirectory: false,
+    };
     expect(guestRepo.insert).toHaveBeenCalledWith([
-      { ...guests[0], meetingId: 'new-meeting' },
-      { ...guests[1], isChair: false, meetingId: 'new-meeting' },
+      { ...guests[0], ...linked, meetingId: 'new-meeting' },
+      { ...guests[1], ...linked, isChair: false, meetingId: 'new-meeting' },
     ]);
     expect(notifier.guests).toHaveBeenCalledWith(
       expect.anything(),
