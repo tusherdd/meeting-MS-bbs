@@ -8,7 +8,7 @@ Started 2026-12-02 on commit 1030fe8 (v1.24 part 4). No real Anthropic API calls
 | 2 Backend unit (typecheck, lint, unit incl. notice-v124.spec) | done |
 | 3 Backend e2e (migrated test DB) | done |
 | 4 Real checks (request ID, guest backfill, real OCR notice flow) | done |
-| 5 Builds + Playwright Chromium | open |
+| 5 Builds + Playwright Chromium | done |
 | 6 Playwright WebKit + release | open |
 
 ## Part 1: Frontend — done
@@ -98,3 +98,17 @@ Open question for the owner (not changed): line 06 "প্রকল্প পর
 the wing's **পরিচালক** (sure with the spec data, possible with the real data). SPEC §6.12 ignores "পরিচালক" inside
 "প্রকল্প পরিচালক" only when "প্রকল্প পরিচালক" is a known designation; the dev DB has none.
 - Next: part 5 (builds + Playwright Chromium).
+
+## Part 5: Builds + Playwright Chromium — done
+- `npm run build` backend (tsc) and frontend (Next.js standalone): pass. Dev DB: no migrations pending.
+- Started: built backend `node dist/main` on :4000 (dev DB, MAIL_DRY_RUN=true, E2E_TEST_HOOKS=true, `ANTHROPIC_API_KEY`
+  empty, SCHEDULER_ENABLED=false) + standalone frontend on :3000 (reused by the Playwright config). Rate limits reset by
+  the Playwright global setup (test hook).
+- 36 specs in 6 groups, `--workers=1` (no exit 137): C1 22 passed, C2 22 passed, C3 12 passed, C4 9 passed,
+  C5 12 passed / 1 skipped (`webkit-font.spec.ts`, by design), C6 (v1.24) 13 passed / 1 failed →
+  before **90 passed / 1 failed / 1 skipped** → after **91 passed / 1 skipped**.
+- Fixed (TEST) `v124-notice-buttons.spec.ts` "hover and focus": it read the computed `transform` for the 1 px lift;
+  Tailwind v4 compiles `-translate-y-px` to the CSS `translate` property (checked in the built CSS:
+  `translate: var(--tw-translate-x) var(--tw-translate-y)`), so `transform` stays "none" although the button lifts.
+  Now polls `translate` for "-1px". The lift itself works (SPEC.md §13.23).
+- Next: part 6 (WebKit, re-runs, tag).
