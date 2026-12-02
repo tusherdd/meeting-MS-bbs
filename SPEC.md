@@ -653,7 +653,7 @@ the form UI. Module `modules/notice-extract/`.
   of the name length ± 1, joined without spaces), never comma-split parts — "এইচ, এম, ফিরোজ" = "এইচ.এম. ফিরোজ" =
   "এইচএম ফিরোজ". Score = Levenshtein similarity + 0.10 designation match (main or structured additional charge, §6.2) +
   0.05 wing match. Designations / wings are found as whole token sequences; a name inside a longer found one is ignored
-  ("পরিচালক" in "প্রকল্প পরিচালক").
+  ("পরিচালক" in "প্রকল্প পরিচালক"). **v1.24.1: a designation counts only as the WHOLE title** (see "Whole titles" below).
   - **sure:** best name ≥ 0.90 (or ≥ 0.80 with a designation match) and ≥ 0.08 ahead of the second;
   - **maybe:** up to 3 candidates with name ≥ 0.60;
   - **unmatched:** `group`, `not-found`, or `ambiguous`, with the raw text and the parsed name / designation / wing
@@ -708,11 +708,31 @@ the form UI. Module `modules/notice-extract/`.
     spelling variants (সহকারি = সহকারী, এ্যানালিস্ট = এনালিস্ট), possessive endings ("উইংয়ের", "উইং-এর" = "উইং"), English
     names ("Computer Wing"), **wing aliases** and the nukta rules; a designation misread by OCR is found by similarity
     (≥ 0.85).
+  - **Whole titles (v1.24.1, owner decision 2026-12-02: a project director is a DIFFERENT person from the wing's
+    director).** A designation is matched only as the whole title, never as a shorter word inside a longer one, also when
+    the longer title is not in the designations list: প্রকল্প পরিচালক, উপ-প্রকল্প পরিচালক, সহকারী পরিচালক, উপপরিচালক,
+    যুগ্মপরিচালক, অতিরিক্ত মহাপরিচালক, মহাপরিচালক and পরিচালক are eight different titles (the same for every designation
+    with a prefix: সিনিয়র / সহকারী / উপ / অতিরিক্ত / যুগ্ম …). Rule (`TITLE_PREFIXES` in `officer-matcher.ts`): a designation
+    found right after a title prefix word (প্রকল্প, সহকারী, সিনিয়র, জুনিয়র, অতিরিক্ত, প্রধান, সহযোগী, উপ / যুগ্ম / মহা
+    joined to the next word, and the English Project / Assistant / Senior / Junior / Additional / Deputy / Joint / Chief /
+    Associate) in the **same comma part** does not count ("জিআইএস প্রকল্প, পরিচালক" still is পরিচালক). Applies to lines
+    without a name, the chair, the signatory, the designation boost of name lines and group lines. Spelling variants stay
+    the same title: উপ-পরিচালক = উপ পরিচালক = উপপরিচালক, সহকারি = সহকারী, extra spaces and hyphens.
+    - **A title that is no designation** (line without a name): first the officers' **additional charges** — every charge
+      note (§6.2; also charges that still need review and have no designation) that holds the title as a whole title and
+      in which at least 80 % of the other words are in the line (small words and the status words চলতি / দায়িত্ব /
+      অতিরিক্ত / বিকল্প / ভারপ্রাপ্ত not counted), so "প্রকল্প পরিচালক, জিআইএস ও জিওকোড প্রকল্প" fits only that project's
+      director: one officer → **sure**, several → possible matches, none → the guest directory (§6.15), then "অতিথি হিসেবে
+      যোগ করুন" with the notice text as the guest name. The notes are used only for matching, never sent.
+    - Tests: `match/designation-whole-title.spec.ts` (every compound title above distinct, spelling variants, the comma
+      part rule, group lines, charge notes), `notice-v124.spec.ts` (line 06 is not the Computer wing director; with that
+      project's charge note it is that officer).
   - **Wing aliases** ("অন্য নাম"): table `wing_aliases` (migration `WingAliases1795800000000`); `PUT /wings/:id/aliases`
     (ADMIN, replaces the list, one name belongs to one wing → 409, audited `WING_UPDATE`); `GET /wings` returns `aliases`; the
     wings admin page has an "অন্য নাম" button per wing.
   - Tests: `match/notice-v124.spec.ts` (the fixture: chair = the Computer wing director, line 03 sure, lines 01 02 05 07 08 09
-    group cards with counts, line 10 a suggestion, the copy lines ignored, the signatory, the head count 40; every group
+    group cards with counts, line 06 not the director (v1.24.1), line 10 a suggestion, the copy lines ignored, the
+    signatory, the head count 40; every group
     pattern and normalization), `officer-matcher.spec.ts`, `ai-reply.spec.ts`, `test/notice-extract-v124.e2e-spec.ts`,
     frontend `notice-fill.test.ts`, `notice-review.test.ts`, `e2e/v124-notice-groups.spec.ts`.
 
@@ -1227,6 +1247,12 @@ organization and email optional; no email → no mails, §6.7); guest matching i
 `GUEST_CONTACT_MERGE_SAME`, `GUEST_CONTACT_EMAIL_IS_OFFICER`, `GUEST_CONTACT_NOTHING_TO_CHANGE`, `GUEST_SEARCH_REQUIRED`,
 `GUEST_SUGGEST_LENGTH`, `GUEST_SEARCH_TOO_LONG`, `GUEST_SUGGEST_FIELD`, `GUEST_PHONE_INVALID`, `GUEST_PHONE_TOO_LONG`;
 audit `GUEST_CONTACT_CREATE` / `_UPDATE` / `_MERGE` / `_DELETE`; notice warning `DUPLICATE_GUEST`.
+Tagged **v1.24** after testing (`docs/progress/test-v1.24.md`).
+
+Release **v1.24.1** (2026-12-02, owner decision after the v1.24 real-OCR check): notice matching by the **whole title** — a
+designation is never found inside a longer title (প্রকল্প পরিচালক ≠ পরিচালক), spelling variants stay equal; a title that is
+no designation is looked up in the additional-charge notes before the guest directory (§6.12). Backend only; no migration,
+no API change, no new message code.
 
 ## 13. Frontend (`frontend/`)
 

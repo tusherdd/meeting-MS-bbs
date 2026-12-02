@@ -187,6 +187,58 @@ describe('v1.24 notice matching by designation and wing (e2e)', () => {
     expect(JSON.stringify(res.participants)).not.toMatch(
       /স্টাফ অফিসার|অফিস কপি/u,
     );
+    // v1.24.1: line 06 "প্রকল্প পরিচালক, …" is not the Computer wing director.
+    expect(res.participants.unmatched.find((u) => u.line === 6)).toMatchObject({
+      reason: 'not-found',
+    });
+    expect(
+      JSON.stringify(
+        [...res.participants.sure, ...res.participants.maybe].filter(
+          (x) => x.line === 6,
+        ),
+      ),
+    ).toBe('[]');
+  });
+
+  it('v1.24.1: line 06 → the officer whose additional charge (note only, needs review) is that project', async () => {
+    const [{ id: designationId }] = await ds.query<Array<{ id: string }>>(
+      `SELECT "designationId" AS id FROM users WHERE "loginEmail" = $1`,
+      [`org@${DOMAIN}`],
+    );
+    const inserted = await ds.getRepository(User).insert({
+      loginEmail: `pd@${DOMAIN}`,
+      notificationEmail: `pd@${DOMAIN}`,
+      passwordHash: await hashPassword(PASSWORD),
+      nameBn: 'নমুনা প্রকল্প পরিচালক',
+      nameEn: 'V124N pd',
+      designationId,
+      wingId: wingIds.other,
+      role: UserRole.OFFICER,
+      mustChangePassword: false,
+    });
+    const userId = (inserted.identifiers[0] as { id: string }).id;
+    await ds.query(
+      `INSERT INTO user_additional_charges ("userId", "designationId", "wingId", note, "needsReview")
+       VALUES ($1, NULL, NULL, $2, true)`,
+      [userId, 'প্রকল্প পরিচালক, জিআইএস ও জিওকোড প্রকল্প'],
+    );
+    try {
+      const res = await extract();
+      expect(
+        res.participants.sure.find((s) => s.line === 6)?.match.officer.nameBn,
+      ).toBe('নমুনা প্রকল্প পরিচালক');
+      // The note is used only for matching, never sent.
+      expect(JSON.stringify(res)).not.toContain('জিওকোড প্রকল্প"');
+      expect(res.chair).toMatchObject({
+        match: { officer: { nameBn: 'নমুনা পরিচালক' } },
+      });
+    } finally {
+      await ds.query(
+        `DELETE FROM user_additional_charges WHERE "userId" = $1`,
+        [userId],
+      );
+      await ds.getRepository(User).update(userId, { isActive: false });
+    }
   });
 
   it('PUT /wings/:id/aliases: admin only; a name belongs to one wing', async () => {
