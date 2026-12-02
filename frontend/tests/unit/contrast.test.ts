@@ -64,6 +64,15 @@ const TEXT_PAIRS: Array<[string, string, string]> = [
   ["red-800", "red-50", "red badge / error alert"],
   ["red-950", "red-50", "red conflict panel"],
   ["slate-800", "slate-100", "neutral badge"],
+  ["info", "white", "v1.24: guest button text"],
+  ["info", "info-tint", "v1.24: guest button hover"],
+  ["info", "info-tint-strong", "v1.24: guest button pressed"],
+  ["white", "brand-800", "v1.24: officer candidate hover / focus"],
+  ["white", "brand-900", "v1.24: officer candidate pressed"],
+  ["brand-800", "white", "v1.24: officer candidate text"],
+  ["danger-text", "red-100", "v1.24: dismiss pressed"],
+  ["maybe-chip-text", "maybe-chip", "v1.24: amber count chip"],
+  ["brand-900", "brand-100", "v1.24: green count chip"],
 ];
 
 /** Non-text pairs, 3:1 (WCAG 1.4.11). */
@@ -72,6 +81,8 @@ const UI_PAIRS: Array<[string, string, string]> = [
   ["primary", "white", "focus ring"],
   ["primary", "primary-tint", "focus ring on the page background"],
   ["danger", "white", "red accent border"],
+  ["info", "white", "v1.24: guest button border"],
+  ["brand-700", "white", "v1.24: officer candidate border"],
 ];
 
 const color = (name: string) => (name === "white" ? WHITE : token(name));

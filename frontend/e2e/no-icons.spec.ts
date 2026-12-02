@@ -11,6 +11,8 @@ import { OFFICERS } from "./support/officers";
  * "⋮" glyph only, aria-hidden, inside the labelled menu button).
  * v1.15 (owner decision 2026-11-20): a small lock inside the locked wing select of the office
  * report (WING viewers), aria-hidden.
+ * v1.24 (owner decision 2026-12-02): "✓" of a done card and "▾ / ▴" of "আরও দেখুন / কম দেখুন", only
+ * inside the notice-fill review, aria-hidden, marked data-v124-glyph.
  * Checks the layout, header, sidebar, dropdowns, drawer and every built page.
  */
 const ICON_SELECTOR = [
@@ -89,8 +91,13 @@ async function expectNoIcons(page: Page, where: string) {
     `row menu glyph out of place on ${where}`,
   ).toEqual([]);
   const text = await page.locator("body").evaluate((body) => {
-    // innerText without the allowed glyphs (they are the only "⋮" that may appear).
-    const glyphEls = Array.from(body.querySelectorAll<HTMLElement>("[data-row-menu-glyph]"));
+    // innerText without the allowed glyphs (they are the only "⋮" that may appear) and, v1.24,
+    // the aria-hidden ✓ ▾ ▴ of the notice-fill review (only there).
+    const glyphEls = Array.from(
+      body.querySelectorAll<HTMLElement>(
+        '[data-row-menu-glyph], [data-testid="notice-fill"] [data-v124-glyph][aria-hidden="true"]',
+      ),
+    );
     const saved = glyphEls.map((g) => g.textContent);
     glyphEls.forEach((g) => (g.textContent = ""));
     const result = (body as HTMLElement).innerText;

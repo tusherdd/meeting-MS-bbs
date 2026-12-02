@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ErrorAlert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, dismissChipClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -157,7 +157,7 @@ export function ParticipantPicker({ selected, onChange, organizerId, clashingIds
                           type="button"
                           onClick={() => remove(p.id)}
                           aria-label={t.picker.remove(names.of(p))}
-                          className="rounded-full px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-white hover:text-red-700"
+                          className={dismissChipClass}
                         >
                           {t.picker.removeShort}
                         </button>
@@ -214,7 +214,7 @@ export function ParticipantPicker({ selected, onChange, organizerId, clashingIds
             <ErrorAlert error={group.error} onRetry={() => void group.refetch()} className="mt-3" />
           ) : (
             <Button
-              variant="secondary"
+              variant="officer"
               size="sm"
               className="mt-3"
               onClick={() => setAllModal(true)}
@@ -257,7 +257,7 @@ export function ParticipantPicker({ selected, onChange, organizerId, clashingIds
                           </p>
                         </div>
                         <Button
-                          variant={isAdded ? "ghost" : "secondary"}
+                          variant={isAdded ? "ghost" : "officer"}
                           size="sm"
                           disabled={isAdded || full || !e.designation}
                           onClick={() => add(fromDirectory(e))}

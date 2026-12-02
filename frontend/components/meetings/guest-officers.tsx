@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, dismissChipClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   cleanGuestText as clean,
@@ -182,7 +182,7 @@ export function GuestOfficers({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" size="sm" onClick={add} disabled={!canAdd}>
+        <Button variant="guest" size="sm" onClick={add} disabled={!canAdd}>
           {t.meetingForm.guestAdd}
         </Button>
         {full && <p className="text-xs text-slate-600">{t.meetingForm.guestsMax}</p>}
@@ -204,7 +204,7 @@ export function GuestOfficers({
                   type="button"
                   onClick={() => onChange(guests.filter((x) => x.email !== g.email))}
                   aria-label={t.meetingForm.guestRemoveLabel(g.name)}
-                  className="rounded-full px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-white hover:text-red-700"
+                  className={dismissChipClass}
                 >
                   {t.meetingForm.guestRemove}
                 </button>
