@@ -33,6 +33,8 @@ export class OcrExtractor implements NoticeExtractor {
       fields: parsed.fields,
       chairText: parsed.chairText,
       participants: parsed.participants,
+      signatoryText: parsed.signatoryText,
+      headCount: parsed.headCount,
       warnings: [...warnings, ...parsed.warnings],
     };
   }

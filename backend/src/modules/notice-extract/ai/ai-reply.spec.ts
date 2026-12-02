@@ -17,6 +17,8 @@ const BASE: NoticeAiReply = {
   agenda: 'ক) এক\n\n খ) দুই ',
   chairText: 'জনাব করিম, পরিচালক',
   distribution: [],
+  signatory: null,
+  headCount: null,
 };
 
 describe('parseAiReply', () => {
@@ -80,14 +82,23 @@ describe('aiReplyToExtraction', () => {
           designation: 'উপপরিচালক',
           wingOrOffice: null,
           isGroup: false,
+          isArrangement: false,
         },
         {
           name: 'ভুল',
-          designation: 'ভুল',
+          // v1.24: a group keeps its designation; null = every officer.
+          designation: null,
           wingOrOffice: 'আইসিটি উইং',
           isGroup: true,
+          isArrangement: false,
         },
-        { name: null, designation: null, wingOrOffice: null, isGroup: false },
+        {
+          name: null,
+          designation: null,
+          wingOrOffice: null,
+          isGroup: false,
+          isArrangement: false,
+        },
       ],
     });
     expect(e.participants).toEqual([
@@ -97,13 +108,15 @@ describe('aiReplyToExtraction', () => {
         designation: 'উপপরিচালক',
         wing: null,
         isGroup: false,
+        isArrangement: false,
       },
       {
-        text: 'আইসিটি উইং',
+        text: 'কর্মকর্তা (সকল), আইসিটি উইং',
         name: null,
         designation: null,
         wing: 'আইসিটি উইং',
         isGroup: true,
+        isArrangement: false,
       },
     ]);
   });

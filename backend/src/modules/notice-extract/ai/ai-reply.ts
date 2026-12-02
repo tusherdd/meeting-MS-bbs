@@ -76,12 +76,24 @@ function participant(
   p: NoticeAiReply['distribution'][number],
 ): ParticipantLine | null {
   const name = p.isGroup ? null : clean(p.name);
-  const designation = p.isGroup ? null : clean(p.designation);
+  // v1.24: a group keeps its designation (null = every officer).
+  const designation = clean(p.designation);
   const wing = clean(p.wingOrOffice);
   // The matcher always works on the whole line (SPEC.md §6.12), so rebuild it from the parts.
-  const text = [name, designation, wing].filter(Boolean).join(', ');
+  const text = p.isGroup
+    ? [designation ? `${designation} (সকল)` : 'কর্মকর্তা (সকল)', wing]
+        .filter(Boolean)
+        .join(', ')
+    : [name, designation, wing].filter(Boolean).join(', ');
   if (text.length <= 1) return null;
-  return { text, name, designation, wing, isGroup: p.isGroup };
+  return {
+    text,
+    name,
+    designation,
+    wing,
+    isGroup: p.isGroup,
+    isArrangement: p.isArrangement === true,
+  };
 }
 
 export function aiReplyToExtraction(reply: NoticeAiReply): NoticeExtraction {
@@ -119,6 +131,11 @@ export function aiReplyToExtraction(reply: NoticeAiReply): NoticeExtraction {
     },
     chairText,
     participants,
+    signatoryText: clean(reply.signatory ?? null),
+    headCount:
+      typeof reply.headCount === 'number' && reply.headCount > 0
+        ? reply.headCount
+        : null,
     warnings,
   };
 }

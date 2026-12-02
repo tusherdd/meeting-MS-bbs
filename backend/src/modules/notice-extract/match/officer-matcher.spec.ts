@@ -184,11 +184,14 @@ describe('matchLine', () => {
     });
   });
 
-  it('a line without a name that fits several officers stays unmatched', () => {
-    expect(match('পরিচালক, বিবিএস')).toEqual({
-      status: 'unmatched',
-      reason: 'ambiguous',
-    });
+  it('v1.24: a line without a name that fits several officers → possible matches (one each)', () => {
+    const r = match('পরিচালক, বিবিএস');
+    expect(r.status).toBe('maybe');
+    if (r.status === 'maybe')
+      expect(r.candidates.map((c) => c.officer.id).sort()).toEqual([
+        'firoz',
+        'rafiq',
+      ]);
     expect(match('উপসচিব, বিবিএস')).toEqual({
       status: 'unmatched',
       reason: 'not-found',
@@ -223,7 +226,9 @@ describe('buildExtractResponse', () => {
       agenda: null,
     },
     chairText,
-    participants: lines.map(parseParticipantLine),
+    signatoryText: null,
+    headCount: null,
+    participants: lines.map((l) => parseParticipantLine(l)),
     warnings: [],
   });
 

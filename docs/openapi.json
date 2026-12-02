@@ -2123,6 +2123,76 @@
         "x-access": "ADMIN"
       }
     },
+    "/api/v1/wings/{id}/aliases": {
+      "put": {
+        "operationId": "WingsController_setAliases",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WingAliasesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WingResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "404": {
+            "description": "Wing not found"
+          },
+          "409": {
+            "description": "A name belongs to another wing, or is given twice"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the extra names (\"অন্য নাম\") of a wing used by the notice matching (ADMIN, v1.24)",
+        "tags": [
+          "Wings"
+        ],
+        "x-access": "ADMIN"
+      }
+    },
     "/api/v1/profile": {
       "get": {
         "operationId": "ProfileController_get",
@@ -7453,6 +7523,16 @@
             "example": 23,
             "description": "Users that currently belong to this wing"
           },
+          "aliases": {
+            "example": [
+              "আইসিটি উইং"
+            ],
+            "description": "v1.24: extra names used by the notice matching (\"অন্য নাম\")",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -7468,6 +7548,7 @@
           "nameEn",
           "isActive",
           "userCount",
+          "aliases",
           "createdAt",
           "updatedAt"
         ]
@@ -7513,6 +7594,26 @@
             "default": true
           }
         }
+      },
+      "WingAliasesDto": {
+        "type": "object",
+        "properties": {
+          "aliases": {
+            "example": [
+              "আইসিটি উইং",
+              "ICT Wing"
+            ],
+            "maxItems": 20,
+            "description": "Each 1–200 characters; an empty list removes all",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "aliases"
+        ]
       },
       "ProfileResponseDto": {
         "type": "object",
@@ -9877,6 +9978,10 @@
             "items": {
               "$ref": "#/components/schemas/GuestCandidateDto"
             }
+          },
+          "arrangement": {
+            "type": "boolean",
+            "description": "v1.24: the line is sent only for arrangements (আপ্যায়ন, ব্যবস্থা গ্রহণ): a suggestion, never added automatically"
           }
         },
         "required": [
@@ -9886,7 +9991,8 @@
           "designation",
           "wing",
           "candidates",
-          "guestCandidates"
+          "guestCandidates",
+          "arrangement"
         ]
       },
       "UnmatchedParticipantDto": {
@@ -9969,6 +10075,69 @@
           "match"
         ]
       },
+      "GroupParticipantDto": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "number",
+            "example": 3,
+            "description": "1-based position in the distribution list"
+          },
+          "text": {
+            "type": "string",
+            "description": "The cleaned line"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "wing": {
+            "type": "string",
+            "nullable": true
+          },
+          "designationRef": {
+            "nullable": true,
+            "description": "The group designation; null = every officer of the wing",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExtractNamedRefDto"
+              }
+            ]
+          },
+          "wingRef": {
+            "nullable": true,
+            "description": "The group wing; null = the whole office",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExtractNamedRefDto"
+              }
+            ]
+          },
+          "members": {
+            "description": "Active officers with that designation in that wing (additional charges included)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchedOfficerDto"
+            }
+          }
+        },
+        "required": [
+          "line",
+          "text",
+          "name",
+          "designation",
+          "wing",
+          "designationRef",
+          "wingRef",
+          "members"
+        ]
+      },
       "ExtractedParticipantsDto": {
         "type": "object",
         "properties": {
@@ -9996,13 +10165,21 @@
             "items": {
               "$ref": "#/components/schemas/SureGuestParticipantDto"
             }
+          },
+          "groups": {
+            "description": "v1.24: group lines with their members (never added automatically)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupParticipantDto"
+            }
           }
         },
         "required": [
           "sure",
           "maybe",
           "unmatched",
-          "guestSure"
+          "guestSure",
+          "groups"
         ]
       },
       "ExtractWarningDto": {
@@ -10046,6 +10223,22 @@
               }
             ]
           },
+          "signatory": {
+            "nullable": true,
+            "description": "v1.24: the signatory of the notice (signature block), matched like the chair; a sure match is added as a member. Never the organizer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExtractedChairDto"
+              }
+            ]
+          },
+          "headCount": {
+            "type": "number",
+            "nullable": true,
+            "example": 40,
+            "description": "v1.24: a head count named in the notice (\"৪০ জনের\")"
+          },
           "participants": {
             "$ref": "#/components/schemas/ExtractedParticipantsDto"
           },
@@ -10060,6 +10253,8 @@
           "method",
           "fields",
           "chair",
+          "signatory",
+          "headCount",
           "participants",
           "warnings"
         ]

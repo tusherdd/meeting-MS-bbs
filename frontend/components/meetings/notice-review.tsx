@@ -90,6 +90,7 @@ export function ReviewCard({
   badge,
   onUndo,
   onDismiss,
+  tag,
   children,
 }: {
   state: ReviewState;
@@ -100,12 +101,41 @@ export function ReviewCard({
   onUndo: () => void;
   /** v1.24 part 3: "বাদ দিন" on a guest added from the guest directory. */
   onDismiss?: () => void;
+  /** v1.24 part 4: a small label ("স্বাক্ষরকারী", "শুধু ব্যবস্থার জন্য", a group's name and count). */
+  tag?: string | null;
   /** The actions of an open card. */
   children?: ReactNode;
 }) {
   const t = useT();
   const f = t.noticeFill;
   const names = useNames();
+  const { digits } = useFormat();
+
+  const tagBadge = tag ? (
+    <span
+      className="rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-800"
+      data-review-tag
+    >
+      {tag}
+    </span>
+  ) : null;
+
+  if (state.kind === "groupAdded") {
+    return (
+      <li
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5 text-brand-900"
+        data-review-state="groupAdded"
+      >
+        <span>
+          <span aria-hidden="true" data-v124-glyph>
+            {"\u2713"}
+          </span>{" "}
+          {f.groupAdded(digits(state.count))}
+        </span>
+        {tagBadge}
+      </li>
+    );
+  }
 
   if (state.kind === "guestAdded") {
     return (
@@ -142,7 +172,7 @@ export function ReviewCard({
           {"✓"}
         </span>{" "}
         {f.addedPrefix} <strong className="font-bold">{names.of(state.person)}</strong>
-        {designation && `, ${designation}`}
+        {designation && `, ${designation}`} {tagBadge}
       </li>
     );
   }
@@ -189,6 +219,7 @@ export function ReviewCard({
     >
       <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
         <span>{f.inNotice}</span>
+        {tagBadge}
         {badge && (
           <span className="rounded-full bg-slate-100 px-2 text-xs font-medium text-slate-800">
             {badge}

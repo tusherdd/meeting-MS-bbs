@@ -24,6 +24,11 @@ const RAW_FIXES: ReadonlyArray<readonly [string, string]> = [
   ['আলোচ্যসুচি', 'আলোচ্যসূচি'],
   ['আলোচ্যসূচী', 'আলোচ্যসূচি'],
   ['সভাপতিঃ', 'সভাপতি:'],
+  // v1.24 (docs/samples/v1.24/notice-computer-wing): misreads of the reference notice.
+  ['যুগ্মপপরিচালক', 'যুগ্মপরিচালক'],
+  ['কার্যাথে', 'কার্যার্থে'],
+  ['কর্টোগ্রাফার', 'কার্টোগ্রাফার'],
+  ['ক্র্মবন্টন', 'কর্মবণ্টন'],
 ];
 
 export const OCR_FIXES: ReadonlyArray<readonly [string, string]> =

@@ -13,6 +13,8 @@ const NoticeAiDistributionSchema = z.object({
   designation: text,
   wingOrOffice: text,
   isGroup: z.boolean(),
+  /** v1.24: the item only asks for arrangements (আপ্যায়ন, ব্যবস্থা গ্রহণ, আয়ন ব্যয়ন কর্মকর্তা). */
+  isArrangement: z.boolean(),
 });
 
 export const NoticeAiReplySchema = z.object({
@@ -26,6 +28,10 @@ export const NoticeAiReplySchema = z.object({
   agenda: text,
   chairText: text,
   distribution: z.array(NoticeAiDistributionSchema),
+  /** v1.24: the signed name + designation of the signature block. */
+  signatory: text,
+  /** v1.24: a head count named in the notice ("৪০ জনের"). */
+  headCount: z.number().int().nullable(),
 });
 
 export type NoticeAiReply = z.infer<typeof NoticeAiReplySchema>;
@@ -38,12 +44,12 @@ export const NOTICE_AI_SYSTEM_PROMPT = `You read one official meeting notice ("�
 
 Format of the notice, top to bottom:
 1. Header (government / ministry / BBS name and address), the memo number ("নং-…" / "স্মারক নং") and a date at the top right. IGNORE all of these. The top-right date is NOT the meeting date.
-2. The heading "সভার নোটিশ".
+2. The heading "সভার নোটিশ" (or "সভার বিজ্ঞপ্তি").
 3. A title paragraph, e.g. "বাংলাদেশ পরিসংখ্যান ব্যুরো (বিবিএস) কর্তৃক বাস্তবায়নাধীন অর্থনৈতিক শুমারি ২০২৩ শীর্ষক প্রকল্পের ICT Support Team এর একটি সভা নিম্নবর্ণিত তারিখ, সময় ও স্থানে অনুষ্ঠিত হবে।"
-4. Labelled lines (labels may have extra spaces and ":" or "ঃ"): "সভাপতি", "তারিখ ও সময়" (or separate "তারিখ" and "সময়"), "স্থান", "আলোচ্যসূচি".
-5. Numbered body paragraphs ("২। …"), then the signature block (name, designation, phone, e-mail). IGNORE the signature block.
+4. Labelled lines (labels may have extra spaces and ":" or "ঃ", and may start with "সভার": "সভার সভাপতি", "সভার তারিখ", "সভার সময়", "সভার স্থান"): "সভাপতি", "তারিখ ও সময়" (or separate "তারিখ" and "সময়"), "স্থান", "আলোচ্যসূচি".
+5. Numbered body paragraphs ("২। …"), then the signature block (the signed name in parentheses, designation, phone, e-mail).
 6. "বিতরণ" (distribution): a numbered list of people, one per number; a long item may wrap onto the next line.
-7. "অনুলিপি" (copy to) and everything after it: IGNORE completely. People listed there are NOT participants.
+7. "অনুলিপি" (copy to, also a heading such as "সদয় অবগতির জন্য অনুলিপি:") and everything after it: IGNORE completely. People listed there are NOT participants.
 
 Fields:
 - title: the title paragraph after "সভার নোটিশ" up to (not including) "একটি সভা…". Remove a leading "… কর্তৃক বাস্তবায়নাধীন" part and the word "একটি". From the example above: "অর্থনৈতিক শুমারি ২০২৩ শীর্ষক প্রকল্পের ICT Support Team এর সভা".
@@ -65,7 +71,10 @@ Fields:
   - name: the person's name without the honorific ("জনাব", "জনাবা", "বেগম", "ড." are removed; "মোঃ" stays part of the name). Initials written with commas ("এইচ, এম, ফিরোজ") are part of the name. Null when the item has no name (e.g. "প্রকল্প পরিচালক, SCEM প্রকল্প").
   - designation: the designation (e.g. "উপপরিচালক", "পরিচালক", "প্রকল্প পরিচালক").
   - wingOrOffice: the wing / office / project part (e.g. "ন্যাশনাল অ্যাকাউন্টিং উইং", "SCEM প্রকল্প"). The BBS address ("পরিসংখ্যান ভবন", "আগারগাঁও", "ঢাকা") is never the wing. Null when absent.
-  - isGroup: true for a group such as "কর্মকর্তা (সকল), …" or "সকল কর্মকর্তা, …" (then name and designation are null and wingOrOffice is the group's wing / office).
+  - isGroup: true for a group such as "কর্মকর্তা (সকল), …", "সকল কর্মকর্তা, …", "সিস্টেম এনালিস্ট (সকল), কম্পিউটার উইং", "সকল উপপরিচালক", "উপপরিচালকগণ" or "কম্পিউটার উইং-এর সকল কর্মকর্তা". Then name is null, designation is the group's designation without "সকল" / "(সকল)" / "গণ" (null when it is every officer: "কর্মকর্তা") and wingOrOffice is the group's wing / office (null for the whole office).
+  - isArrangement: true when the item is sent only for arrangements, e.g. "আয়ন ব্যয়ন কর্মকর্তা, …" or an item with "(… আপ্যায়নের প্রয়োজনীয় ব্যবস্থা গ্রহণের অনুরোধসহ)"; otherwise false.
+- signatory: the signed name and the designation of the signature block, joined with ", " (e.g. "মোঃ আখতার হাসান খান, যুগ্মপরিচালক"). Null when absent.
+- headCount: a number of people the notice names (e.g. 40 from "সভায় ৪০ জনের আপ্যায়নের …"), as an integer; null when absent.
 
 Rules:
 - Copy Bangla text exactly as written in the notice (Unicode Bangla), only trimming spaces.

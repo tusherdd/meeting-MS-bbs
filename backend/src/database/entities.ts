@@ -20,11 +20,13 @@ import { Notification } from '../modules/notifications/entities/notification.ent
 import { AppSetting } from '../modules/settings/entities/app-setting.entity';
 import { UserAdditionalCharge } from '../modules/users/entities/user-additional-charge.entity';
 import { User } from '../modules/users/entities/user.entity';
+import { WingAlias } from '../modules/wings/entities/wing-alias.entity';
 import { Wing } from '../modules/wings/entities/wing.entity';
 
 export const ENTITIES = [
   Designation,
   Wing,
+  WingAlias,
   User,
   UserAdditionalCharge,
   RefreshToken,

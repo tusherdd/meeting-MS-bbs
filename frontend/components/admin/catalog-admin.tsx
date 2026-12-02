@@ -12,6 +12,7 @@ import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
 import { LoadingBlock } from "@/components/ui/spinner";
 import { TBody, THead, Table, Td, Th, Tr } from "@/components/ui/table";
@@ -37,6 +38,8 @@ interface Item {
   officeReportScope?: OfficeReportScope;
   isActive: boolean;
   userCount: number;
+  /** v1.24: wings only — extra names for the notice matching. */
+  aliases?: string[];
 }
 
 type Kind = "designation" | "wing";
@@ -55,17 +58,23 @@ function api(kind: Kind) {
           nameEn: v.nameEn.trim(),
           priority: Number(v.priority),
           officeReportScope: v.officeReportScope,
-        }),
-      update: (id: string, input: Partial<Item>) => designationsApi.update(id, input),
+        }) as Promise<Item>,
+      update: (id: string, input: Partial<Item>) =>
+        designationsApi.update(id, input) as Promise<Item>,
       remove: (id: string) => designationsApi.remove(id),
     };
   }
   return {
     key: queryKeys.allWings,
     list: () => wingsApi.list() as Promise<Item[]>,
-    create: (v: Values) => wingsApi.create({ nameBn: v.nameBn.trim(), nameEn: v.nameEn.trim() }),
+    create: (v: Values) =>
+      wingsApi.create({ nameBn: v.nameBn.trim(), nameEn: v.nameEn.trim() }) as Promise<Item>,
     update: (id: string, input: Partial<Item>) =>
-      wingsApi.update(id, { nameBn: input.nameBn, nameEn: input.nameEn, isActive: input.isActive }),
+      wingsApi.update(id, {
+        nameBn: input.nameBn,
+        nameEn: input.nameEn,
+        isActive: input.isActive,
+      }) as Promise<Item>,
     remove: (id: string) => wingsApi.remove(id),
   };
 }
@@ -168,6 +177,9 @@ export function CatalogAdmin({ kind }: { kind: Kind }) {
   const [editing, setEditing] = useState<Item | null>(null);
   const [deactivating, setDeactivating] = useState<Item | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
+  // v1.24: the "অন্য নাম" (aliases) dialog of a wing.
+  const [aliasItem, setAliasItem] = useState<Item | null>(null);
+  const [aliasText, setAliasText] = useState("");
   const [createKey, setCreateKey] = useState(0);
 
   const list = useQuery({ queryKey: a.key, queryFn: a.list });
@@ -194,6 +206,15 @@ export function CatalogAdmin({ kind }: { kind: Kind }) {
       toast.show(t.admin.savedItem);
       setEditing(null);
       setDeactivating(null);
+      await refresh();
+    },
+  });
+  const saveAliases = useMutation({
+    mutationFn: ({ id, aliases }: { id: string; aliases: string[] }) =>
+      wingsApi.setAliases(id, aliases),
+    onSuccess: async () => {
+      toast.show(t.admin.aliasesSaved);
+      setAliasItem(null);
       await refresh();
     },
   });
@@ -252,6 +273,7 @@ export function CatalogAdmin({ kind }: { kind: Kind }) {
                 <Th>{t.admin.nameBn}</Th>
                 <Th>{t.admin.nameEn}</Th>
                 {withPriority && <Th>{t.admin.officeReportScopeColumn}</Th>}
+                {!withPriority && <Th>{t.admin.aliases}</Th>}
                 <Th>{t.admin.userCount}</Th>
                 <Th>{t.admin.status}</Th>
                 <Th>{t.admin.actions}</Th>
@@ -275,6 +297,11 @@ export function CatalogAdmin({ kind }: { kind: Kind }) {
                         {t.admin.officeReportScopes[item.officeReportScope ?? "NONE"]}
                       </Td>
                     )}
+                    {!withPriority && (
+                      <Td data-testid="wing-aliases" className="text-sm">
+                        {item.aliases?.length ? item.aliases.join(", ") : "—"}
+                      </Td>
+                    )}
                     <Td>{formatNumber(item.userCount)}</Td>
                     <Td>
                       <Badge tone={item.isActive ? "green" : "neutral"}>
@@ -294,6 +321,20 @@ export function CatalogAdmin({ kind }: { kind: Kind }) {
                         >
                           {t.admin.edit}
                         </Button>
+                        {!withPriority && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-label={t.admin.aliasesFor(names.of(item))}
+                            onClick={() => {
+                              saveAliases.reset();
+                              setAliasText((item.aliases ?? []).join("\n"));
+                              setAliasItem(item);
+                            }}
+                          >
+                            {t.admin.aliases}
+                          </Button>
+                        )}
                         {item.isActive ? (
                           <Button
                             size="sm"
@@ -399,6 +440,45 @@ export function CatalogAdmin({ kind }: { kind: Kind }) {
       >
         <p>{deactivating && t.admin.deactivateItemBody(names.of(deactivating))}</p>
       </ConfirmModal>
+
+      <Modal
+        open={aliasItem !== null}
+        onClose={() => setAliasItem(null)}
+        title={aliasItem ? t.admin.aliasesFor(names.of(aliasItem)) : ""}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAliasItem(null)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              loading={saveAliases.isPending}
+              loadingText={t.common.working}
+              onClick={() =>
+                aliasItem &&
+                saveAliases.mutate({
+                  id: aliasItem.id,
+                  aliases: aliasText
+                    .split("\n")
+                    .map((a) => a.trim())
+                    .filter(Boolean),
+                })
+              }
+            >
+              {t.admin.aliasesSave}
+            </Button>
+          </>
+        }
+      >
+        <Textarea
+          id="wing-aliases-text"
+          label={t.admin.aliases}
+          hint={t.admin.aliasesHint}
+          rows={5}
+          value={aliasText}
+          onChange={(e) => setAliasText(e.target.value)}
+        />
+        {saveAliases.isError && <ErrorAlert error={saveAliases.error} className="mt-3" />}
+      </Modal>
 
       <ConfirmModal
         open={deleting !== null}

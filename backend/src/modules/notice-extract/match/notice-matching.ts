@@ -18,6 +18,7 @@ import {
 import {
   buildOfficerIndex,
   matchLine,
+  resolveGroup,
   type MatchCandidate,
   type OfficerIndex,
   type OfficerRecord,
@@ -44,22 +45,29 @@ function guestCandidateDto(c: GuestCandidate): GuestCandidateDto {
   };
 }
 
-function candidateDto(c: MatchCandidate): MatchCandidateDto {
-  const o = c.officer;
+function officerDto(o: OfficerRecord) {
   return {
-    officer: {
-      id: o.id,
-      nameBn: o.nameBn,
-      nameEn: o.nameEn,
-      designation: o.designation,
-      wing: o.wing,
-    },
+    id: o.id,
+    nameBn: o.nameBn,
+    nameEn: o.nameEn,
+    designation: o.designation,
+    wing: o.wing,
+  };
+}
+
+function candidateDto(c: MatchCandidate): MatchCandidateDto {
+  return {
+    officer: officerDto(c.officer),
     score: c.score,
     designationMatch: c.designationMatch,
     wingMatch: c.wingMatch,
   };
 }
 
+/**
+ * The chair (v1.24: "সভার সভাপতি: পরিচালক, কম্পিউটার উইং" without a name → by designation + wing) and
+ * the signatory use the same matching.
+ */
 function matchChair(
   text: string | null,
   index: OfficerIndex,
@@ -67,7 +75,12 @@ function matchChair(
   if (!text) return null;
   const parsed = parseParticipantLine(text);
   const result = matchLine(
-    { text, hasName: parsed.name !== null, isGroup: parsed.isGroup },
+    {
+      text,
+      hasName: parsed.name !== null,
+      isGroup: parsed.isGroup,
+      designation: parsed.designation,
+    },
     index,
   );
   const base = {
@@ -100,6 +113,7 @@ function matchParticipants(
     maybe: [],
     unmatched: [],
     guestSure: [],
+    groups: [],
   };
   const seen = new Set<string>();
   const seenGuests = new Set<string>();
@@ -111,10 +125,34 @@ function matchParticipants(
       designation: p.designation,
       wing: p.wing,
     };
-    const result = matchLine(
-      { text: p.text, hasName: p.name !== null, isGroup: p.isGroup },
+    // v1.24: a group line lists its members (never added automatically).
+    if (p.isGroup) {
+      const group = resolveGroup(
+        { text: p.text, designation: p.designation, wing: p.wing },
+        index,
+      );
+      if (group) {
+        out.groups.push({
+          ...base,
+          designationRef: group.designation,
+          wingRef: group.wing,
+          members: group.members.map((o) => officerDto(o)),
+        });
+        return;
+      }
+    }
+    let result = matchLine(
+      {
+        text: p.text,
+        hasName: p.name !== null,
+        isGroup: p.isGroup,
+        designation: p.designation,
+      },
       index,
     );
+    // v1.24: a line sent only for arrangements is a suggestion, never added automatically.
+    if (p.isArrangement && result.status === 'sure')
+      result = { status: 'maybe', candidates: [result.candidate] };
     if (result.status === 'sure') {
       const id = result.candidate.officer.id;
       if (seen.has(id)) {
@@ -142,6 +180,7 @@ function matchParticipants(
         ...base,
         candidates: result.candidates.map(candidateDto),
         guestCandidates,
+        arrangement: p.isArrangement,
       });
     } else if (guest.status === 'sure') {
       const id = guest.candidate.guest.id;
@@ -156,7 +195,12 @@ function matchParticipants(
         match: guestCandidateDto(guest.candidate),
       });
     } else if (guest.status === 'maybe') {
-      out.maybe.push({ ...base, candidates: [], guestCandidates });
+      out.maybe.push({
+        ...base,
+        candidates: [],
+        guestCandidates,
+        arrangement: p.isArrangement,
+      });
     } else {
       out.unmatched.push({ ...base, reason: result.reason });
     }
@@ -168,8 +212,9 @@ export function buildExtractResponse(
   extraction: NoticeExtraction,
   officers: ReadonlyArray<OfficerRecord>,
   guests: ReadonlyArray<GuestRecord> = [],
+  wingAliases: ReadonlyMap<string, readonly string[]> = new Map(),
 ): NoticeExtractResponseDto {
-  const index = buildOfficerIndex(officers);
+  const index = buildOfficerIndex(officers, wingAliases);
   const guestIndex = buildGuestIndex(guests);
   // One warning per code, in the order they were raised.
   const warnings: ExtractWarning[] = [];
@@ -186,6 +231,9 @@ export function buildExtractResponse(
     method: extraction.method,
     fields: extraction.fields,
     chair,
+    // v1.24: the signatory joins as a member when matched; the organizer never changes.
+    signatory: matchChair(extraction.signatoryText ?? null, index),
+    headCount: extraction.headCount ?? null,
     participants,
     warnings,
   };

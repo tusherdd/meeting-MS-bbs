@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsNotEmpty,
   IsOptional,
@@ -8,6 +10,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { toBoolean, trimText } from '../../../common/dto/transforms';
+import { normalizeBangla } from '../../../common/utils/bangla';
 import { IsEnglishName } from '../../../common/validators/english-name';
 
 export class CreateWingDto {
@@ -36,6 +39,34 @@ export class CreateWingDto {
 }
 
 export class UpdateWingDto extends PartialType(CreateWingDto) {}
+
+/** Trim, collapse spaces, normalizeBangla each name; anything else is left for validation. */
+function cleanAliases(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return (value as unknown[]).map((v) =>
+    typeof v === 'string' ? normalizeBangla(v.trim().replace(/\s+/g, ' ')) : v,
+  );
+}
+
+/** v1.24: PUT /wings/:id/aliases — replaces the extra names of a wing (ADMIN). */
+export class WingAliasesDto {
+  @ApiProperty({
+    type: [String],
+    example: ['আইসিটি উইং', 'ICT Wing'],
+    maxItems: 20,
+    description: 'Each 1–200 characters; an empty list removes all',
+  })
+  @IsArray({ message: 'অন্য নামের তালিকা দিন।' })
+  @ArrayMaxSize(20, { message: 'সর্বোচ্চ ২০টি অন্য নাম দেওয়া যাবে।' })
+  @Transform(({ value }: { value: unknown }) => cleanAliases(value))
+  @IsString({ each: true, message: 'অন্য নাম লেখা হতে হবে।' })
+  @IsNotEmpty({ each: true, message: 'অন্য নাম খালি রাখা যাবে না।' })
+  @MaxLength(200, {
+    each: true,
+    message: 'অন্য নাম সর্বোচ্চ ২০০ অক্ষরের হতে পারে।',
+  })
+  aliases!: string[];
+}
 
 export class WingListQueryDto {
   @ApiPropertyOptional({
@@ -66,6 +97,13 @@ export class WingResponseDto {
     description: 'Users that currently belong to this wing',
   })
   userCount!: number;
+
+  @ApiProperty({
+    type: [String],
+    example: ['আইসিটি উইং'],
+    description: 'v1.24: extra names used by the notice matching ("অন্য নাম")',
+  })
+  aliases!: string[];
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
