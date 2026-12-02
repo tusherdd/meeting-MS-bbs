@@ -9,7 +9,7 @@ Started 2026-12-02 on commit 1030fe8 (v1.24 part 4). No real Anthropic API calls
 | 3 Backend e2e (migrated test DB) | done |
 | 4 Real checks (request ID, guest backfill, real OCR notice flow) | done |
 | 5 Builds + Playwright Chromium | done |
-| 6 Playwright WebKit + release | open |
+| 6 Playwright WebKit + release | done |
 
 ## Part 1: Frontend — done
 - `npm run typecheck`: pass. `npm run lint`: pass (`check-lockfile: OK (package-lock.json)`, eslint 0 problems).
@@ -112,3 +112,31 @@ the wing's **পরিচালক** (sure with the spec data, possible with the
   `translate: var(--tw-translate-x) var(--tw-translate-y)`), so `transform` stays "none" although the button lifts.
   Now polls `translate` for "-1px". The lift itself works (SPEC.md §13.23).
 - Next: part 6 (WebKit, re-runs, tag).
+
+## Part 6: Playwright WebKit + release — done
+- WebKit, `--workers=1`, same servers and the same 6 groups: W1 21 passed / 1 skipped, W2 22, W3 12, W4 9,
+  W5 12 passed / 1 skipped, W6 (v1.24) 13 passed / 1 failed → before **89 passed / 1 failed / 2 skipped** → after
+  **90 passed / 2 skipped** (by design: `fonts.spec.ts` is Chromium-only, the engine-independent `webkit-font.spec.ts`
+  test runs once, on Chromium).
+- Fixed (TEST) `v124-notice-buttons.spec.ts` "hover and focus" (keyboard focus step): Safari's Tab key skips buttons by
+  default, so Shift+Tab never reached the candidate button. Same pattern as `header.spec.ts`: the Shift+Tab step stays
+  Chromium-only; WebKit presses Tab (so its focus-visible heuristic sees a keyboard user; a lone Shift does not count —
+  checked: `:focus-visible` false after Shift, true after Tab) and focuses the button directly. The ring and the fill
+  are still checked in both browsers.
+- Re-runs after the fixes: `v124-notice-buttons.spec.ts` 4 / 4 in Chromium and WebKit, v1.24 group 14 / 14 in both;
+  backend unit 849 / 849, frontend unit 200 / 200, frontend lint + typecheck green. Backend e2e (328 / 328) was green
+  after its fixes in part 3 (only test files changed since).
+- Both servers stopped; no browser, temporary server or throwaway PostgreSQL left running. The e2e test DB was emptied
+  (it held the part 4 check users); scratchpad copies of dev data deleted.
+- Tagged `v1.24`.
+
+## Summary
+- Code fix: `messages/bn.ts` + `en.ts` `meetings.guestsHint` without "ঐচ্ছিক" / "optional" (SPEC.md §13.6a).
+- Test fixes: `required-fields.test.ts` (v1.24 guest rules), `guest-matcher.spec.ts` (a real tie line),
+  `meetings.service.spec.ts` (v1.24 guest columns), `notice-extract-v124.e2e-spec.ts` (unique seed users),
+  `notice-extract.e2e-spec.ts` (signatory field), `v124-notice-buttons.spec.ts` (`translate` property; WebKit focus).
+- Real checks: request ID only for SUPER_ADMIN (header + body), same texts, id in every log line; guest backfill
+  correct on a copy of the dev DB; real OCR = fixture results.
+- Open question for the owner: line 06 "প্রকল্প পরিচালক, …, কম্পিউটার উইং" is matched to the wing's পরিচালক (part 4.3).
+
+**Testing v1.24 complete.**

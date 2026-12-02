@@ -127,7 +127,7 @@ test("headings with count chips, the instruction line and the sure card", async 
   }
 });
 
-test("hover and focus: officer, guest and dismiss buttons", async ({ browser }) => {
+test("hover and focus: officer, guest and dismiss buttons", async ({ browser, browserName }) => {
   const page = await pageAs(browser, "dd1");
   try {
     await openReview(page);
@@ -160,9 +160,17 @@ test("hover and focus: officer, guest and dismiss buttons", async ({ browser }) 
 
     // Keyboard focus: the visible ring, and the candidate fills like on hover.
     await page.mouse.move(0, 0);
-    await guest.focus();
-    await page.keyboard.press("Shift+Tab");
     const last = maybe.locator("[data-candidate-button]").last();
+    // Safari's Tab key skips buttons by default (only form fields), so the Shift+Tab step is
+    // Chromium only. WebKit: a Tab press first (its focus-visible heuristic then sees a keyboard
+    // user; a lone Shift does not count), then the button is focused directly (as header.spec.ts).
+    await guest.focus();
+    if (browserName !== "webkit") {
+      await page.keyboard.press("Shift+Tab");
+    } else {
+      await page.keyboard.press("Tab");
+      await last.focus();
+    }
     await expect(last).toBeFocused();
     expect(await style(last, "outline-style")).toBe("solid");
     await expect.poll(() => style(last, "background-color")).toBe("rgb(1, 86, 63)");
