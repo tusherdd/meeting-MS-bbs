@@ -111,14 +111,18 @@ describe('v1.24 notice matching by designation and wing (e2e)', () => {
     };
     const passwordHash = await hashPassword(PASSWORD);
     let i = 0;
+    // Every user gets its own number (also those with a given name), so login emails never repeat.
     const user = async (
       designationId: string,
       wingId: string,
-      nameBn = `নমুনা কর্মকর্তা ${(i += 1)}`,
+      name?: string,
       role = UserRole.OFFICER,
-      key = `u${i}`,
-    ) =>
-      ds.getRepository(User).insert({
+      givenKey?: string,
+    ) => {
+      i += 1;
+      const nameBn = name ?? `নমুনা কর্মকর্তা ${i}`;
+      const key = givenKey ?? `u${i}`;
+      return ds.getRepository(User).insert({
         loginEmail: `${key}@${DOMAIN}`,
         notificationEmail: `${key}@${DOMAIN}`,
         passwordHash,
@@ -129,6 +133,7 @@ describe('v1.24 notice matching by designation and wing (e2e)', () => {
         role,
         mustChangePassword: false,
       });
+    };
     await user(d.dd, wingIds.other, 'নমুনা আয়োজক', UserRole.OFFICER, 'org');
     await user(d.dd, wingIds.other, 'নমুনা প্রশাসক', UserRole.ADMIN, 'admin');
     await user(d.dir, wingIds.computer, 'নমুনা পরিচালক');

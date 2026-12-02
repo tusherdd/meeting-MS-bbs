@@ -6,7 +6,7 @@ Started 2026-12-02 on commit 1030fe8 (v1.24 part 4). No real Anthropic API calls
 |---|---|
 | 1 Frontend (typecheck, lint incl. check-lockfile, unit) | done |
 | 2 Backend unit (typecheck, lint, unit incl. notice-v124.spec) | done |
-| 3 Backend e2e (migrated test DB) | open |
+| 3 Backend e2e (migrated test DB) | done |
 | 4 Real checks (request ID, guest backfill, real OCR notice flow) | open |
 | 5 Builds + Playwright Chromium | open |
 | 6 Playwright WebKit + release | open |
@@ -34,3 +34,16 @@ Started 2026-12-02 on commit 1030fe8 (v1.24 part 4). No real Anthropic API calls
 - Fixed (TEST) `meetings.service.spec.ts`: the guest insert expectation lacked the v1.24 columns
   (`organization`, `guestContactId`, `emailFromDirectory`, SPEC.md §6.15) → added.
 - Next: part 3 (backend e2e).
+
+## Part 3: Backend e2e — done
+- Test DB (`bbs_meeting_test`) migrated by `test/global-setup.ts`; latest migrations there (and in the dev DB):
+  `WingAliases1795800000000`, `GuestDirectory1795700000000`, `FileSoftDelete1795600000000`.
+- `npm run test:e2e` (in band): before 324 / 328 (4 failed) → after 328 / 328, 23 suites.
+- Fixed (TEST) `notice-extract-v124.e2e-spec.ts` (3 tests, all failed in `beforeAll`): the seed helper's default key
+  `u${i}` only advanced when the name was defaulted, so the second officer with a given name reused `u1` →
+  `UQ_users_loginEmail`. Every seeded user now gets its own number.
+- Fixed (TEST) `notice-extract.e2e-spec.ts` (v1.21): "করিম উদ্দিন" (the signatory) had to be absent from the whole
+  response; v1.24 (SPEC.md §6.12) reports the signatory in `signatory` by design. Now: absent from `participants`,
+  present as `signatory.name`.
+- No app bug found.
+- Next: part 4 (real checks).
