@@ -75,8 +75,17 @@ describe('matchGuestLine', () => {
     });
   });
 
+  it('exact name + designation ahead of a close spelling → sure', () => {
+    // কামাল হোসেন 1.00 + 0.10 vs কামাল হোসাইন 0.82 + 0.10: lead 0.18 ≥ 0.08.
+    expect(match('জনাব কামাল হোসেন, উপসচিব')).toMatchObject({
+      status: 'sure',
+      candidate: { guest: { id: 'g-kamal' } },
+    });
+  });
+
   it('two close names without a clear lead → possible (maybe), best first', () => {
-    const r = match('জনাব কামাল হোসেন, উপসচিব');
+    // "হোসেইন" is as close to হোসেন as to হোসাইন (both 0.91): no lead.
+    const r = match('জনাব কামাল হোসেইন, উপসচিব');
     expect(r.status).toBe('maybe');
     if (r.status !== 'maybe') return;
     expect(r.candidates.map((c) => c.guest.id)).toEqual([
@@ -122,7 +131,7 @@ describe('buildExtractResponse with the guest directory (officers first)', () =>
       extraction([
         'জনাব মোঃ রফিকুল ইসলাম, পরিচালক',
         `পরিকল্পনা মন্ত্রণাল${YA}ের একজন প্রতিনিধি`,
-        'জনাব কামাল হোসেন, উপসচিব',
+        'জনাব কামাল হোসেইন, উপসচিব',
         'জনাব অচেনা মানুষ, উপসচিব',
       ]),
       OFFICERS,
