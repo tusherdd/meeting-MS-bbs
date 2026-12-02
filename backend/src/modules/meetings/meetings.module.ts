@@ -1,6 +1,7 @@
 import { OfficeScopeModule } from '../office-scope/office-scope.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { GuestsModule } from '../guests/guests.module';
 import { DecisionStorageModule } from '../decisions/decision-storage.service';
 import { User } from '../users/entities/user.entity';
 import { ConflictEngineService } from './conflict-engine.service';
@@ -26,6 +27,7 @@ import { MeetingsService } from './meetings.service';
     ]),
     DecisionStorageModule,
     OfficeScopeModule,
+    GuestsModule,
   ],
   controllers: [MeetingsController, ConflictsController],
   providers: [

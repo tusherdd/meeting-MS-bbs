@@ -243,9 +243,17 @@ export const en: Messages = {
     guestOption: (name: string) => `${name} (Guest officer)`,
     guestsTitle: "Guest officers",
     guestsHint:
-      "Enter the officers' name, designation and email. They receive all meeting details by email.",
+      "Enter a name (a person's name or a description). Designation, organization and email are optional; with an email they receive all meeting details by email.",
     guestName: "Name",
     guestDesignation: "Designation",
+    /** v1.24 part 3 (SPEC.md §6.15). */
+    guestOrganization: "Organization",
+    guestEmailHint: "Add an email so the guest receives updated notifications.",
+    guestNoEmail: "no email",
+    guestEmailStored: "Email saved in the guest list",
+    guestFromDirectory: "From the guest list",
+    guestSuggestTitle: "Choose from the guest list",
+    guestPicked: "A guest list entry was chosen; without an email the saved one is used.",
     guestEmail: "Email",
     guestAdd: "Add",
     guestRemove: "Remove",
@@ -326,6 +334,8 @@ export const en: Messages = {
     people: "People in this meeting",
     guests: "Guest officers",
     guestTag: "Guest officer",
+    /** v1.24 part 3: a guest without an email (no mails). */
+    guestNoEmail: "no email",
     notes: "Notes",
     cancelReason: "Reason for cancellation",
     conflicts: "Concurrent meetings",
@@ -497,6 +507,9 @@ export const en: Messages = {
     unmatchedTitle: "Not matched",
     addCandidate: (name: string) => `${name} - add`,
     addAsGuest: "Add as guest",
+    /** v1.24 part 3: a guest directory entry offered by the notice. */
+    addGuestCandidate: (name: string) => `${name} — Add as guest`,
+    guestTag: "Guest",
     dismiss: "Dismiss",
     /** v1.24 part 2: the review cards (SPEC.md §13.23). Odd parts of `instruction` are bold. */
     instruction: [
@@ -827,6 +840,7 @@ export const en: Messages = {
       emailOutbox: "Email queue",
       auditLogs: "Audit log",
       settings: "Settings",
+      guests: "Guest list",
     },
     overviewTitle: "Overview",
     stats: {
@@ -1026,6 +1040,43 @@ export const en: Messages = {
           "The used space would still be above the limit, because the remaining files belong to scheduled meetings.",
       },
     },
+    /** v1.24 part 3: the guest directory "Guest list" (SPEC.md §6.15). */
+    guests: {
+      title: "Guest list",
+      intro:
+        "Every guest officer added to a meeting is kept here. Editing, merging or deleting never changes past meetings, PDFs or reports.",
+      search: "Search",
+      searchPlaceholder: "Name, designation, organization, email or phone",
+      empty: "The guest list is empty.",
+      name: "Name",
+      designation: "Designation",
+      organization: "Organization",
+      email: "Email",
+      phone: "Phone",
+      uses: "Uses",
+      lastUsed: "Last used",
+      actions: "Actions",
+      select: (name: string) => `Select ${name} for merging`,
+      edit: "Edit",
+      remove: "Delete",
+      editTitle: "Edit guest",
+      save: "Save",
+      cancel: "Cancel",
+      saved: "The guest was saved.",
+      removeTitle: "Delete this entry?",
+      removeBody: (name: string) =>
+        `"${name}" will be removed from the guest list. Past meetings keep the guest as it is.`,
+      removed: "The entry was deleted.",
+      mergeHint: "Select two entries to merge them.",
+      mergeButton: "Merge",
+      mergeTitle: "Merge two entries?",
+      mergeKeep: "Entry to keep",
+      mergeBody:
+        "The meetings of the other entry move to the kept one and its empty details are filled; then the other entry is deleted.",
+      merged: "The two entries were merged.",
+      selected: (count: string) => `${count} selected`,
+      none: "—",
+    },
     outboxTitle: "Email queue",
     outboxStatus: {
       PENDING: "Pending",
@@ -1113,6 +1164,10 @@ export const en: Messages = {
       MEETING_DECISION_DELETED: "Meeting minutes file deleted",
       CONFLICT_CREATED: "Concurrent meeting found",
       CONFLICT_RESOLVED: "Concurrent meeting resolved",
+      GUEST_CONTACT_CREATE: "Guest list entry created",
+      GUEST_CONTACT_UPDATE: "Guest list entry edited",
+      GUEST_CONTACT_MERGE: "Guest list entries merged",
+      GUEST_CONTACT_DELETE: "Guest list entry deleted",
     },
   },
   placeholders: {

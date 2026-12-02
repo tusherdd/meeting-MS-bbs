@@ -17,6 +17,10 @@ import type {
   DecisionSummary,
   NoticeFile,
   NoticeExtractResult,
+  GuestContact,
+  GuestSuggestion,
+  GuestSuggestField,
+  UpdateGuestContactInput,
   MeetingAttachment,
   AttachmentList,
   AppNotification,
@@ -132,6 +136,9 @@ export const queryKeys = {
   emailOutbox: (status: EmailStatus | undefined, page: number) =>
     ["admin", "email-outbox", status ?? "ALL", page] as const,
   auditLogs: (query: AuditLogQuery) => ["admin", "audit-logs", query] as const,
+  /** v1.24: guest directory. */
+  guestSuggest: (field: GuestSuggestField, q: string) => ["guest-contacts", "suggest", field, q] as const,
+  guestContacts: (search: string, page: number) => ["guest-contacts", "list", search, page] as const,
 };
 
 export interface UserListQuery {
@@ -431,6 +438,23 @@ export const changeRequestsApi = {
       method: "POST",
       body: { note },
     }),
+};
+
+// Guest directory "অতিথি তালিকা" (v1.24 part 3) ------------------------------------------------------
+export const guestContactsApi = {
+  /** Autocomplete (everyone): officers get no email / phone. */
+  suggest: (q: string, field: GuestSuggestField, signal?: AbortSignal) =>
+    api<GuestSuggestion[]>("/guest-contacts/suggest", { query: { q, field }, signal }),
+  list: (search: string, page: number) =>
+    api<Paginated<GuestContact>>("/guest-contacts", {
+      query: { search: search || undefined, page, limit: 20 },
+    }),
+  update: (contactId: string, input: UpdateGuestContactInput) =>
+    api<GuestContact>(`/guest-contacts/${id(contactId)}`, { method: "PATCH", body: input }),
+  merge: (keepId: string, removeId: string) =>
+    api<GuestContact>("/guest-contacts/merge", { method: "POST", body: { keepId, removeId } }),
+  remove: (contactId: string) =>
+    api<void>(`/guest-contacts/${id(contactId)}`, { method: "DELETE" }),
 };
 
 // Admin ------------------------------------------------------------------------------------------

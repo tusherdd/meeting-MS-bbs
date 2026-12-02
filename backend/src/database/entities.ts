@@ -10,6 +10,7 @@ import { ChangeRequest } from '../modules/change-requests/entities/change-reques
 import { MeetingDecisionFile } from '../modules/decisions/entities/meeting-decision-file.entity';
 import { Designation } from '../modules/designations/entities/designation.entity';
 import { EmailOutbox } from '../modules/mail/entities/email-outbox.entity';
+import { GuestContact } from '../modules/guests/entities/guest-contact.entity';
 import { MeetingGuest } from '../modules/meetings/entities/meeting-guest.entity';
 import { MeetingConflict } from '../modules/meetings/entities/meeting-conflict.entity';
 import { MeetingParticipant } from '../modules/meetings/entities/meeting-participant.entity';
@@ -33,6 +34,7 @@ export const ENTITIES = [
   MeetingParticipant,
   MeetingConflict,
   MeetingGuest,
+  GuestContact,
   MeetingDecisionFile,
   MeetingNoticeFile,
   MeetingAttachment,

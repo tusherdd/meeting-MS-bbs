@@ -219,6 +219,25 @@ describe('MeetingNotifierService.guests (mail only, through the outbox)', () => 
     expect(first.text).not.toMatch(/\/login|\/meetings\/|Password/);
   });
 
+  it('v1.24: a guest without an email gets no mail (every kind)', async () => {
+    const { service, mail } = setup();
+    const noEmail = [
+      { name: 'পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি', email: null },
+    ];
+    await service.guests(manager, 'invited', higher, noEmail);
+    await service.guests(manager, 'updated', higher, noEmail, {
+      changes: [{ label: 'স্থান', before: 'কক্ষ ১', after: 'সম্মেলন কক্ষ' }],
+    });
+    await service.guests(manager, 'cancelled', higher, noEmail, {
+      cancelReason: 'কারণ',
+    });
+    await service.guests(manager, 'removed', higher, noEmail);
+    expect(mail.enqueue).not.toHaveBeenCalled();
+    // Mixed list: only the guest with an address is mailed.
+    await service.guests(manager, 'invited', higher, [...noEmail, guests[0]]);
+    expect(mail.enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it('update mail lists the changes; nothing is sent without changes', async () => {
     const { service, mail } = setup();
     await service.guests(manager, 'updated', higher, guests, { changes: [] });

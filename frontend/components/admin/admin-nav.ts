@@ -12,6 +12,8 @@ export function adminLinks(t: Messages) {
     { href: "/admin/conflicts", label: t.admin.nav.conflicts },
     // v1.15: the one office report page for every viewer; /admin/reports redirects there.
     { href: "/office-report", label: t.admin.nav.reports },
+    // v1.24 part 3: the guest directory "অতিথি তালিকা".
+    { href: "/admin/guests", label: t.admin.nav.guests },
     { href: "/admin/email-outbox", label: t.admin.nav.emailOutbox },
     { href: "/admin/audit-logs", label: t.admin.nav.auditLogs },
     // v1.21 part 2: app-wide settings (notice reading method).

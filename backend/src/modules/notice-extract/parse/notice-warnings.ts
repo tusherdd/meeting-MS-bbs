@@ -21,6 +21,9 @@ const NOTICE_WARNINGS = {
   AI_FALLBACK: 'AI ব্যবহার করা যায়নি, নিজস্ব OCR দিয়ে পড়া হয়েছে।',
   DUPLICATE_OFFICER:
     'একই কর্মকর্তা বিতরণ তালিকায় একাধিকবার আছেন; একবার রাখা হয়েছে।',
+  /** v1.24: the same guest directory entry matched on two lines. */
+  DUPLICATE_GUEST:
+    'একই অতিথি কর্মকর্তা বিতরণ তালিকায় একাধিকবার আছেন; একবার রাখা হয়েছে।',
 } as const;
 
 type NoticeWarningCode = keyof typeof NOTICE_WARNINGS;

@@ -136,8 +136,13 @@ export class DayCountDto {
 
 export class ReportGuestDto {
   @ApiProperty({ example: 'ড. ফারহানা ইসলাম' }) name!: string;
-  @ApiProperty({ example: 'যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়' })
-  designation!: string;
+  @ApiProperty({
+    example: 'যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়',
+    type: String,
+    nullable: true,
+    description: 'v1.24: optional',
+  })
+  designation!: string | null;
 }
 
 export class ReportMeetingDto {

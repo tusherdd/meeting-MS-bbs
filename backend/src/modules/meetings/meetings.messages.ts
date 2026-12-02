@@ -30,6 +30,8 @@ export const MEETING_MESSAGES = {
   oneChair: 'সভাপতি একজনই হতে পারেন: একজন কর্মকর্তা অথবা একজন অতিথি কর্মকর্তা।',
   guestDuplicateEmail: (email: string) =>
     `একই Email (${email}) একাধিক অতিথি কর্মকর্তার জন্য দেওয়া যাবে না।`,
+  /** v1.24: the same directory entry (with its hidden email) twice in one meeting. */
+  guestDuplicateContact: 'একই অতিথি কর্মকর্তা একাধিকবার যোগ করা হয়েছে।',
   guestIsOfficer: (email: string, nameBn: string) =>
     `${email} ঠিকানাটি কর্মকর্তা ${nameBn}-এর। তাঁকে অতিথি কর্মকর্তা হিসেবে না দিয়ে অংশগ্রহণকারী তালিকা থেকে নির্বাচন করুন।`,
 } as const;

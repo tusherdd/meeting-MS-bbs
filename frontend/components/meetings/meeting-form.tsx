@@ -23,7 +23,15 @@ import {
   toIso,
 } from "@/lib/meeting-time";
 import { type MeetingFormValues } from "@/lib/schemas";
-import { type FillField, type FillPerson, type FillPlan, formHasValues, guestPrefill } from "@/lib/notice-fill";
+import {
+  type FillField,
+  type FillGuest,
+  type FillPerson,
+  type FillPlan,
+  formHasValues,
+  guestPrefill,
+} from "@/lib/notice-fill";
+import { guestFromMeeting, guestPayload, MAX_GUESTS } from "@/lib/guest-entry";
 import { useSchemas } from "@/lib/hooks/use-schemas";
 import { requiredFields } from "@/lib/required-fields";
 import type { Clash, MeetingDetail } from "@/lib/types";
@@ -39,7 +47,7 @@ import {
 } from "./guest-officers";
 import { AttachmentsField, type PendingAttachment } from "./attachments-field";
 import { NoticeField } from "./notice-field";
-import { type GuestLine, NoticeFill } from "./notice-fill";
+import { type GuestLine, NoticeFill, noticeGuestKey } from "./notice-fill";
 import { MAX_PEOPLE, ParticipantPicker } from "./participant-picker";
 import { fromParticipant, type SelectedPerson } from "./people";
 import { clashingOfficerIds, useConflictCheck } from "./use-conflict-check";
@@ -62,11 +70,12 @@ function initialValues(meeting?: MeetingDetail, slot?: Props["initialSlot"]): Me
       endTime: fromIso(meeting.endAt).time,
       room: meeting.room ?? "",
       onlineLink: meeting.onlineLink ?? "",
-      // The chair select holds an officer id, or "guest:<email>" for a guest chair.
+      // The chair select holds an officer id, or "guest:<key>" for a guest chair (v1.24: the
+      // stored guest's id is its key).
       chairId:
         meeting.chair?.id ??
         (meeting.guests.find((g) => g.isChair)
-          ? guestChairValue(meeting.guests.find((g) => g.isChair)!.email)
+          ? guestChairValue(meeting.guests.find((g) => g.isChair)!.id)
           : ""),
       minutesRequired: meeting.minutesRequired,
     };
@@ -148,11 +157,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
     (meeting?.participants ?? []).filter((p) => p.id !== organizer.id).map(fromParticipant),
   );
   const [guests, setGuests] = useState<GuestEntry[]>(() =>
-    (meeting?.guests ?? []).map((g) => ({
-      name: g.name,
-      designation: g.designation,
-      email: g.email,
-    })),
+    (meeting?.guests ?? []).map(guestFromMeeting),
   );
 
   const [date, startTime, endTime, chairId] = useWatch({
@@ -192,10 +197,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
         chairId:
           values.chairId && !values.chairId.startsWith(GUEST_CHAIR_PREFIX) ? values.chairId : null,
         participantIds,
-        guests: guests.map((g) => ({
-          ...g,
-          isChair: values.chairId === guestChairValue(g.email),
-        })),
+        guests: guests.map((g) => guestPayload(g, values.chairId === guestChairValue(g.key))),
       };
       if (!meeting) return meetingsApi.create({ ...common, startAt: start, endAt: end });
       // Unchanged times are not sent (a meeting that already started may still be edited).
@@ -266,7 +268,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
     { value: organizer.id, label: t.meetingForm.organizerOption(names.of(organizer)) },
     ...people.map((p) => ({ value: p.id, label: names.of(p) })),
     ...guests.map((g) => ({
-      value: guestChairValue(g.email),
+      value: guestChairValue(g.key),
       label: t.meetingForm.guestOption(g.name),
     })),
   ];
@@ -276,7 +278,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
     const chair = form.getValues("chairId");
     if (
       chair.startsWith(GUEST_CHAIR_PREFIX) &&
-      !next.some((g) => guestChairValue(g.email) === chair)
+      !next.some((g) => guestChairValue(g.key) === chair)
     ) {
       form.setValue("chairId", ""); // the guest who chaired was removed
     }
@@ -299,7 +301,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
     const exists =
       value === organizer.id ||
       people.some((p) => p.id === value) ||
-      guests.some((g) => guestChairValue(g.email) === value);
+      guests.some((g) => guestChairValue(g.key) === value);
     if (!exists) return;
     pendingChair.current = null;
     form.setValue("chairId", value, { shouldDirty: true });
@@ -350,6 +352,33 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
     setAutoFilled(new Set(plan.filledFields));
     addPeople(plan.addPeople);
     if (plan.chair.kind === "sure") chooseChair(plan.chair.person);
+    // v1.24 part 3: sure guest directory matches become guests at once.
+    for (const g of plan.guestSure) addDirectoryGuest(noticeGuestKey(g.line), g.guest);
+  }
+
+  /** v1.24 part 3: a guest directory entry from the notice as a guest (once; within the limit). */
+  function addDirectoryGuest(key: string, g: FillGuest) {
+    setGuests((prev) => {
+      if (prev.length >= MAX_GUESTS) return prev;
+      if (prev.some((x) => x.key === key || x.guestContactId === g.id)) return prev;
+      return [
+        ...prev,
+        {
+          key,
+          guestContactId: g.id,
+          name: g.name,
+          designation: g.designation ?? "",
+          organization: g.organization ?? "",
+          email: "",
+          emailHidden: false,
+          fromDirectory: true,
+        },
+      ];
+    });
+  }
+
+  function removeGuest(key: string) {
+    onGuestsChange(guests.filter((g) => g.key !== key));
   }
 
   function prefillGuest(line: GuestLine, asChair: boolean) {
@@ -412,6 +441,8 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
                     onAddPerson={(p) => addPeople([p])}
                     onSetChair={chooseChair}
                     onGuest={prefillGuest}
+                    onAddDirectoryGuest={addDirectoryGuest}
+                    onRemoveGuest={removeGuest}
                   />
                 </NoticeField>
               )}
@@ -517,8 +548,8 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
                 guests={guests}
                 onChange={onGuestsChange}
                 prefill={guestPrefillState}
-                onMakeChair={(email) => {
-                  pendingChair.current = guestChairValue(email);
+                onMakeChair={(key) => {
+                  pendingChair.current = guestChairValue(key);
                 }}
               />
               <Select

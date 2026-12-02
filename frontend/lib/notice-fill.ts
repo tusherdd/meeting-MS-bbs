@@ -4,7 +4,13 @@
  * the rules are unit-tested (tests/unit/notice-fill.test.ts).
  */
 import { isApiError } from "./api";
-import type { NoticeExtractResult, NoticeMatchedOfficer, NoticeUnmatchedReason } from "./types";
+import { noticeGuestName } from "./guest-entry";
+import type {
+  NoticeExtractResult,
+  NoticeMatchedGuest,
+  NoticeMatchedOfficer,
+  NoticeUnmatchedReason,
+} from "./types";
 
 /** A person as the participant chips need it (same shape as components/meetings/people.ts). */
 export interface FillPerson {
@@ -39,6 +45,16 @@ export type ChairPlan =
       reason: NoticeUnmatchedReason | null;
     };
 
+/** v1.24 part 3: a guest directory entry offered by the notice (never its email or phone). */
+export type FillGuest = NoticeMatchedGuest;
+
+/** v1.24 part 3: a line matched "sure" with the guest directory: added as a guest automatically. */
+export interface SureGuestLine {
+  line: number;
+  text: string;
+  guest: FillGuest;
+}
+
 /** v1.24: a "sure" distribution line, shown in "নিশ্চিত মিল" with its result. */
 export interface SureLine {
   line: number;
@@ -55,6 +71,8 @@ export interface MaybeLine {
   name: string | null;
   designation: string | null;
   candidates: FillPerson[];
+  /** v1.24 part 3: possible guest directory entries ("<name> — অতিথি হিসেবে যোগ করুন"). */
+  guestCandidates: FillGuest[];
 }
 
 export interface UnmatchedLine {
@@ -75,6 +93,8 @@ export interface FillPlan {
   chair: ChairPlan;
   /** v1.24: every sure line, for the review section "নিশ্চিত মিল". */
   sure: SureLine[];
+  /** v1.24 part 3: sure guest directory matches, added to the guests automatically. */
+  guestSure: SureGuestLine[];
   maybe: MaybeLine[];
   unmatched: UnmatchedLine[];
   /** The counts of the summary box, as the backend sent them. */
@@ -164,7 +184,8 @@ export function planFill(
   }));
 
   const { sure, maybe, unmatched } = res.participants;
-  const total = sure.length + maybe.length + unmatched.length;
+  const guestSure = res.participants.guestSure ?? [];
+  const total = sure.length + guestSure.length + maybe.length + unmatched.length;
   return {
     method: res.method,
     values,
@@ -172,12 +193,14 @@ export function planFill(
     addPeople,
     chair,
     sure: sureLines,
+    guestSure: guestSure.map((g) => ({ line: g.line, text: g.text, guest: g.match.guest })),
     maybe: maybe.map((m) => ({
       line: m.line,
       text: m.text,
       name: m.name,
       designation: m.designation,
       candidates: m.candidates.slice(0, 3).map((x) => officerToPerson(x.officer)),
+      guestCandidates: (m.guestCandidates ?? []).slice(0, 3).map((x) => x.guest),
     })),
     unmatched: unmatched.map((u) => ({
       line: u.line,
@@ -189,7 +212,7 @@ export function planFill(
     stats: {
       fields: filledFields.length,
       total,
-      sure: sure.length,
+      sure: sure.length + guestSure.length,
       maybe: maybe.length,
       unmatched: unmatched.length,
     },
@@ -228,11 +251,16 @@ export function fillErrorKind(err: unknown): FillErrorKind {
   return "other";
 }
 
-/** Guest-officer fields prefilled from a notice line (the email is still typed by the user). */
-export function guestPrefill(line: {
-  text: string;
-  name: string | null;
-  designation: string | null;
-}): { name: string; designation: string } {
-  return { name: (line.name ?? line.text).trim(), designation: (line.designation ?? "").trim() };
+/**
+ * Guest-officer fields prefilled from a notice line (the email is typed by the user, optional).
+ * v1.24 part 3 (SPEC.md §6.15): the name field is the notice text EXACTLY as written (trimmed,
+ * normalizeBangla only), e.g. "পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি"; designation and organization
+ * stay empty (optional), so nothing is ever built from them or shown twice.
+ */
+export function guestPrefill(line: { text: string }): {
+  name: string;
+  designation: string;
+  organization: string;
+} {
+  return { name: noticeGuestName(line.text), designation: "", organization: "" };
 }

@@ -501,6 +501,66 @@ export const MESSAGE_CATALOG = {
     bn: 'একই Email ({email}) একাধিক অতিথি কর্মকর্তার জন্য দেওয়া যাবে না।',
     en: 'The same email ({email}) cannot be used for more than one guest officer.',
   },
+  GUEST_DUPLICATE_CONTACT: {
+    bn: 'একই অতিথি কর্মকর্তা একাধিকবার যোগ করা হয়েছে।',
+    en: 'The same guest officer was added more than once.',
+  },
+  GUEST_ORGANIZATION_REQUIRED: {
+    bn: 'অতিথি কর্মকর্তার প্রতিষ্ঠান দিন।',
+    en: "Enter the guest officer's organization.",
+  },
+  GUEST_ORGANIZATION_TOO_LONG: {
+    bn: 'অতিথি কর্মকর্তার প্রতিষ্ঠান সর্বোচ্চ ২০০ অক্ষরের হতে পারে।',
+    en: "The guest officer's organization can have at most 200 characters.",
+  },
+  GUEST_DESIGNATION_TOO_LONG: {
+    bn: 'অতিথি কর্মকর্তার পদবি সর্বোচ্চ ২০০ অক্ষরের হতে পারে।',
+    en: "The guest officer's designation can have at most 200 characters.",
+  },
+  GUEST_CONTACT_NOT_FOUND: {
+    bn: 'অতিথি তালিকায় এই এন্ট্রি পাওয়া যায়নি।',
+    en: 'This entry was not found in the guest list.',
+  },
+  GUEST_CONTACT_EMAIL_TAKEN: {
+    bn: 'এই Email অতিথি তালিকার অন্য একটি এন্ট্রিতে আছে। প্রয়োজনে দুটি এন্ট্রি একত্র করুন।',
+    en: 'This email belongs to another entry of the guest list. Merge the two entries if needed.',
+  },
+  GUEST_CONTACT_MERGE_SAME: {
+    bn: 'একই এন্ট্রি নিজের সাথে একত্র করা যাবে না।',
+    en: 'An entry cannot be merged with itself.',
+  },
+  GUEST_CONTACT_EMAIL_IS_OFFICER: {
+    bn: 'এই Email একজন কর্মকর্তার অ্যাকাউন্টের; অতিথি তালিকায় রাখা যাবে না।',
+    en: "This email belongs to an officer's account; it cannot be kept in the guest list.",
+  },
+  GUEST_CONTACT_NOTHING_TO_CHANGE: {
+    bn: 'পরিবর্তনের মতো কিছু পাঠানো হয়নি।',
+    en: 'Nothing to change was sent.',
+  },
+  GUEST_SEARCH_REQUIRED: {
+    bn: 'খোঁজার লেখা দিন।',
+    en: 'Enter the text to search for.',
+  },
+  GUEST_SUGGEST_LENGTH: {
+    bn: 'খোঁজার লেখা ২ থেকে ১০০ অক্ষরের হতে হবে।',
+    en: 'The search text must be 2 to 100 characters long.',
+  },
+  GUEST_SEARCH_TOO_LONG: {
+    bn: 'খোঁজার লেখা সর্বোচ্চ ১০০ অক্ষরের হতে পারে।',
+    en: 'The search text can have at most 100 characters.',
+  },
+  GUEST_SUGGEST_FIELD: {
+    bn: 'field সঠিক নয়।',
+    en: 'field is not valid.',
+  },
+  GUEST_PHONE_INVALID: {
+    bn: 'ফোন নম্বর সঠিক নয়।',
+    en: 'The phone number is not valid.',
+  },
+  GUEST_PHONE_TOO_LONG: {
+    bn: 'ফোন নম্বর সর্বোচ্চ ৩০ অক্ষরের হতে পারে।',
+    en: 'The phone number can have at most 30 characters.',
+  },
   GUEST_IS_OFFICER: {
     bn: '{email} ঠিকানাটি কর্মকর্তা {nameBn}-এর। তাঁকে অতিথি কর্মকর্তা হিসেবে না দিয়ে অংশগ্রহণকারী তালিকা থেকে নির্বাচন করুন।',
     en: 'The address {email} belongs to the officer {nameBn}. Select them from the participant list instead of adding them as a guest officer.',

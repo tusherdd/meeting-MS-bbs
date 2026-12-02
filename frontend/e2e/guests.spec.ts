@@ -55,7 +55,7 @@ test("add, validate and remove guests; a guest can chair; detail and edit show t
   });
   expect(order).toBe(true);
 
-  // Disabled until all three are filled and the email is valid.
+  // Disabled until the name is filled and the email (v1.24: optional) is valid when given.
   await expect(addButton(dd1)).toBeDisabled();
   await fillGuest(dd1, "ড. ফারহানা ইসলাম", "যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়", "farhana@");
   await expect(addButton(dd1)).toBeDisabled();
@@ -113,7 +113,8 @@ test("add, validate and remove guests; a guest can chair; detail and edit show t
   // Edit: guests are prefilled and editable; removing the guest chair empties the chair.
   await dd1.getByRole("link", { name: "Edit" }).click();
   await expect(dd1).toHaveURL(new RegExp(`/meetings/${id}/edit$`));
-  await expect(chairSelect(dd1)).toHaveValue("guest:farhana@guest-e2e.example.org");
+  // v1.24: a stored guest chair is "guest:<guest id>" (guests are no longer keyed by email).
+  await expect(chairSelect(dd1)).toHaveValue(/^guest:[0-9a-f-]{36}$/);
   await dd1
     .getByTestId("guest-list")
     .getByRole("button", { name: "ড. ফারহানা ইসলাম-কে বাদ দিন" })

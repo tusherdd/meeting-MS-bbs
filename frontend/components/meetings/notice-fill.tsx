@@ -12,6 +12,7 @@ import {
   fillErrorKind,
   type FillErrorKind,
   type FillPerson,
+  type FillGuest,
   type FillPlan,
   planFill,
 } from "@/lib/notice-fill";
@@ -42,7 +43,14 @@ interface Props {
   /** Make an officer the chair (added to the participants first when needed). */
   onSetChair: (person: FillPerson) => void;
   onGuest: (line: GuestLine, asChair: boolean) => void;
+  /** v1.24 part 3: add a guest directory entry as a guest under `key` (no-op when already there). */
+  onAddDirectoryGuest: (key: string, guest: FillGuest) => void;
+  /** v1.24 part 3: remove the guest added under `key` (dismiss). */
+  onRemoveGuest: (key: string) => void;
 }
+
+/** v1.24 part 3: the form key of a guest added by the notice fill for a line. */
+export const noticeGuestKey = (line: number) => `notice:${line}`;
 
 type Status = "idle" | "confirm" | "working";
 
@@ -62,6 +70,8 @@ export function NoticeFill({
   onAddPerson,
   onSetChair,
   onGuest,
+  onAddDirectoryGuest,
+  onRemoveGuest,
 }: Props) {
   const t = useT();
   const f = t.noticeFill;
@@ -168,7 +178,19 @@ export function NoticeFill({
   const OPEN: ReviewState = { kind: "open" };
   const stateOf = (key: string): ReviewState => review[key] ?? OPEN;
   const hasLines =
-    !!plan && plan.sure.length + plan.maybe.length + plan.unmatched.length > 0;
+    !!plan &&
+    plan.sure.length + plan.guestSure.length + plan.maybe.length + plan.unmatched.length > 0;
+  const sureCount = plan ? plan.sure.length + plan.guestSure.length : 0;
+
+  /** v1.24 part 3: "<name> — অতিথি হিসেবে যোগ করুন" for a guest directory entry. */
+  const addDirectoryGuest = (cardKey: string, line: number, g: FillGuest) => {
+    onAddDirectoryGuest(noticeGuestKey(line), g);
+    dispatch({ type: "addGuest", name: g.name, key: cardKey });
+  };
+  const dismissGuest = (cardKey: string, line: number) => {
+    onRemoveGuest(noticeGuestKey(line));
+    dispatch({ type: "dismiss", key: cardKey });
+  };
 
   return (
     <div className="mt-3 space-y-3" data-testid="notice-fill">
@@ -306,12 +328,12 @@ export function NoticeFill({
             </section>
           )}
 
-          {plan.sure.length > 0 && (
+          {sureCount > 0 && (
             <section aria-labelledby="notice-fill-sure" data-testid="notice-fill-sure">
               <ReviewHeading
                 id="notice-fill-sure"
                 title={f.sureTitle}
-                count={plan.sure.length}
+                count={sureCount}
                 tone="green"
               />
               <ul className="mt-2 space-y-2">
@@ -347,6 +369,36 @@ export function NoticeFill({
                     </ReviewCard>
                   );
                 })}
+                {/* v1.24 part 3: sure guest directory matches, added automatically as guests. */}
+                {plan.guestSure.map((g) => {
+                  const key = reviewKey("guest", g.line);
+                  return (
+                    <ReviewCard
+                      key={key}
+                      state={stateOf(key)}
+                      text={g.text}
+                      onUndo={() => dispatch({ type: "undo", key })}
+                      onDismiss={() => dismissGuest(key, g.line)}
+                    >
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="guest"
+                          size="sm"
+                          onClick={() => addDirectoryGuest(key, g.line, g.guest)}
+                        >
+                          {f.addGuestCandidate(g.guest.name)}
+                        </Button>
+                        <Button
+                          variant="dismiss"
+                          size="sm"
+                          onClick={() => dispatch({ type: "dismiss", key })}
+                        >
+                          {f.dismiss}
+                        </Button>
+                      </div>
+                    </ReviewCard>
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -368,6 +420,7 @@ export function NoticeFill({
                       state={stateOf(key)}
                       text={m.text}
                       onUndo={() => dispatch({ type: "undo", key })}
+                      onDismiss={() => dismissGuest(key, m.line)}
                     >
                       <div className="space-y-2">
                         {m.candidates.map((c) => (
@@ -384,6 +437,20 @@ export function NoticeFill({
                           />
                         ))}
                       </div>
+                      {m.guestCandidates.length > 0 && (
+                        <div className="flex flex-wrap gap-2" data-testid="guest-candidates">
+                          {m.guestCandidates.map((g) => (
+                            <Button
+                              key={g.id}
+                              variant="guest"
+                              size="sm"
+                              onClick={() => addDirectoryGuest(key, m.line, g)}
+                            >
+                              {f.addGuestCandidate(g.name)}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
                       <div className="flex flex-wrap gap-2">
                         {/* v1.22: prefill the guest fields, as for "মেলেনি". */}
                         <Button

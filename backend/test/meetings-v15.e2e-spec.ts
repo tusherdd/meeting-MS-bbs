@@ -493,7 +493,7 @@ describe('v1.5: chair priority, informational conflicts, guest officers (e2e)', 
   describe('guest officers', () => {
     let meetingId: string;
 
-    it('validates name, designation and email', async () => {
+    it('validates name, designation and email (v1.24: only the name is required)', async () => {
       const base = {
         title: 'অতিথি যাচাই',
         startAt: slot(44, '10:00'),
@@ -501,9 +501,8 @@ describe('v1.5: chair priority, informational conflicts, guest officers (e2e)', 
       };
       for (const bad of [
         { designation: 'পদ', email: `x@${GUEST_DOMAIN}` },
-        { name: 'নাম', email: `x@${GUEST_DOMAIN}` },
-        { name: 'নাম', designation: 'পদ' },
         { name: 'নাম', designation: 'পদ', email: 'not-an-email' },
+        { name: 'নাম', designation: 'x'.repeat(201) },
         { name: '   ', designation: 'পদ', email: `x@${GUEST_DOMAIN}` },
         {
           name: 'নাম',

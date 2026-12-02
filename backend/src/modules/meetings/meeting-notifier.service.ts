@@ -57,7 +57,8 @@ export interface MeetingChange {
 /** A guest officer as the notices need it. */
 interface GuestRecipient {
   name: string;
-  email: string;
+  /** v1.24: optional — a guest without an email gets no mail (SPEC.md §6.7). */
+  email: string | null;
 }
 
 const link = (id: string) => `/meetings/${id}`;
@@ -269,6 +270,8 @@ export class MeetingNotifierService {
   ): Promise<void> {
     if (kind === 'updated' && !extra.changes?.length) return;
     for (const guest of guests) {
+      if (!guest.email) continue; // v1.24: no address, no mail
+      const email = guest.email;
       const content = guestMeetingMail({
         guestName: guest.name,
         kind,
@@ -287,7 +290,7 @@ export class MeetingNotifierService {
         changes: extra.changes,
         cancelReason: extra.cancelReason,
       });
-      await this.mail.enqueue({ to: guest.email, ...content }, manager);
+      await this.mail.enqueue({ to: email, ...content }, manager);
     }
   }
 }

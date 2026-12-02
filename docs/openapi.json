@@ -94,6 +94,10 @@
                 "MEETING_DECISION_UPLOADED",
                 "MEETING_DECISION_DELETED",
                 "OFFICE_REPORT_EXPORTED",
+                "GUEST_CONTACT_CREATE",
+                "GUEST_CONTACT_UPDATE",
+                "GUEST_CONTACT_MERGE",
+                "GUEST_CONTACT_DELETE",
                 "CONFLICT_CREATED",
                 "CONFLICT_RESOLVED"
               ]
@@ -2840,6 +2844,409 @@
         "summary": "Reject with a required note (ADMIN)",
         "tags": [
           "Change requests (admin)"
+        ],
+        "x-access": "ADMIN"
+      }
+    },
+    "/api/v1/guest-contacts/suggest": {
+      "get": {
+        "operationId": "GuestContactsController_suggest",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "At least 2 characters",
+            "schema": {
+              "example": "পরিকল্পনা",
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "required": false,
+            "in": "query",
+            "description": "The field being typed (name, designation or organization)",
+            "schema": {
+              "default": "name",
+              "type": "string",
+              "enum": [
+                "name",
+                "designation",
+                "organization"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GuestSuggestionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Autocomplete for the guest fields of the meeting form (any logged-in user; email and phone only for admins)",
+        "tags": [
+          "Guest directory"
+        ]
+      }
+    },
+    "/api/v1/guest-contacts": {
+      "get": {
+        "operationId": "GuestContactsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Name, designation, organization, email or phone",
+            "schema": {
+              "$ref": "#/components/schemas/Object"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/GuestContactDto"
+                          }
+                        }
+                      },
+                      "required": [
+                        "items"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search the guest directory (ADMIN)",
+        "tags": [
+          "Guest directory"
+        ],
+        "x-access": "ADMIN"
+      }
+    },
+    "/api/v1/guest-contacts/merge": {
+      "post": {
+        "operationId": "GuestContactsController_merge",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeGuestContactsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestContactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The same entry twice"
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "404": {
+            "description": "Entry not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Merge two entries: the meetings of removeId move to keepId, then removeId is deleted (ADMIN)",
+        "tags": [
+          "Guest directory"
+        ],
+        "x-access": "ADMIN"
+      }
+    },
+    "/api/v1/guest-contacts/{id}": {
+      "get": {
+        "operationId": "GuestContactsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestContactDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "404": {
+            "description": "Entry not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One directory entry (ADMIN)",
+        "tags": [
+          "Guest directory"
+        ],
+        "x-access": "ADMIN"
+      },
+      "patch": {
+        "operationId": "GuestContactsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGuestContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestContactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error / nothing to change"
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "404": {
+            "description": "Entry not found"
+          },
+          "409": {
+            "description": "The email belongs to another entry"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit an entry (ADMIN). Past meetings keep their own copy and do not change.",
+        "tags": [
+          "Guest directory"
+        ],
+        "x-access": "ADMIN"
+      },
+      "delete": {
+        "operationId": "GuestContactsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "404": {
+            "description": "Entry not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an entry (ADMIN). Meetings keep their guests (only the link is cleared).",
+        "tags": [
+          "Guest directory"
         ],
         "x-access": "ADMIN"
       }
@@ -5613,6 +6020,10 @@
               "MEETING_DECISION_UPLOADED",
               "MEETING_DECISION_DELETED",
               "OFFICE_REPORT_EXPORTED",
+              "GUEST_CONTACT_CREATE",
+              "GUEST_CONTACT_UPDATE",
+              "GUEST_CONTACT_MERGE",
+              "GUEST_CONTACT_DELETE",
               "CONFLICT_CREATED",
               "CONFLICT_RESOLVED"
             ],
@@ -7524,6 +7935,144 @@
           "note"
         ]
       },
+      "GuestSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি"
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Admins only"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Admins only"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "designation",
+          "organization"
+        ]
+      },
+      "GuestContactDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "useCount": {
+            "type": "number",
+            "example": 3,
+            "description": "Times added to a meeting"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "designation",
+          "organization",
+          "email",
+          "phone",
+          "useCount",
+          "lastUsedAt",
+          "createdAt"
+        ]
+      },
+      "MergeGuestContactsDto": {
+        "type": "object",
+        "properties": {
+          "keepId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The entry that stays"
+          },
+          "removeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The entry merged into keepId and deleted"
+          }
+        },
+        "required": [
+          "keepId",
+          "removeId"
+        ]
+      },
+      "UpdateGuestContactDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 30
+          }
+        }
+      },
       "DesignationBriefDto": {
         "type": "object",
         "properties": {
@@ -7722,6 +8271,17 @@
       "MeetingGuestInputDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "v1.24: id of this meeting's existing guest (from GET /meetings/:id) — keeps that guest on update. Without it a guest is matched by email, else it is new."
+          },
+          "guestContactId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "v1.24: the guest directory entry picked in the autocomplete; without an email the stored one is used for mails"
+          },
           "name": {
             "type": "string",
             "example": "ড. ফারহানা ইসলাম",
@@ -7729,13 +8289,22 @@
           },
           "designation": {
             "type": "string",
-            "example": "যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়",
-            "maxLength": 200
+            "example": "যুগ্মসচিব",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "example": "পরিকল্পনা মন্ত্রণালয়",
+            "maxLength": 200,
+            "nullable": true
           },
           "email": {
             "type": "string",
             "example": "farhana@plancomm.gov.bd",
-            "maxLength": 254
+            "maxLength": 254,
+            "nullable": true,
+            "description": "v1.24: optional — a guest without an email gets no mails"
           },
           "isChair": {
             "type": "boolean",
@@ -7744,9 +8313,7 @@
           }
         },
         "required": [
-          "name",
-          "designation",
-          "email"
+          "name"
         ]
       },
       "CheckConflictsDto": {
@@ -8031,11 +8598,30 @@
           },
           "designation": {
             "type": "string",
-            "example": "যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়"
+            "example": "যুগ্মসচিব",
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "example": "পরিকল্পনা মন্ত্রণালয়",
+            "nullable": true,
+            "description": "v1.24"
           },
           "email": {
             "type": "string",
-            "example": "farhana@plancomm.gov.bd"
+            "example": "farhana@plancomm.gov.bd",
+            "nullable": true,
+            "description": "v1.24: null when the guest has none, or when it came from the guest directory and the viewer is not an admin (then hasEmail is true)"
+          },
+          "hasEmail": {
+            "type": "boolean",
+            "description": "v1.24: the guest gets mails (an email is stored)"
+          },
+          "guestContactId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "v1.24: the guest directory entry"
           },
           "isChair": {
             "type": "boolean",
@@ -8047,7 +8633,10 @@
           "id",
           "name",
           "designation",
+          "organization",
           "email",
+          "hasEmail",
+          "guestContactId",
           "isChair"
         ]
       },
@@ -9208,6 +9797,49 @@
           "match"
         ]
       },
+      "MatchedGuestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি"
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "designation",
+          "organization"
+        ]
+      },
+      "GuestCandidateDto": {
+        "type": "object",
+        "properties": {
+          "guest": {
+            "$ref": "#/components/schemas/MatchedGuestDto"
+          },
+          "score": {
+            "type": "number",
+            "example": 0.93
+          }
+        },
+        "required": [
+          "guest",
+          "score"
+        ]
+      },
       "MaybeParticipantDto": {
         "type": "object",
         "properties": {
@@ -9233,10 +9865,17 @@
             "nullable": true
           },
           "candidates": {
-            "description": "Up to 3, best first",
+            "description": "Up to 3 officers, best first (v1.24: may be empty when only guests fit)",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MatchCandidateDto"
+            }
+          },
+          "guestCandidates": {
+            "description": "v1.24: up to 3 guest directory entries (\"<name> — অতিথি হিসেবে যোগ করুন\"), best first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuestCandidateDto"
             }
           }
         },
@@ -9246,7 +9885,8 @@
           "name",
           "designation",
           "wing",
-          "candidates"
+          "candidates",
+          "guestCandidates"
         ]
       },
       "UnmatchedParticipantDto": {
@@ -9292,6 +9932,43 @@
           "reason"
         ]
       },
+      "SureGuestParticipantDto": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "number",
+            "example": 3,
+            "description": "1-based position in the distribution list"
+          },
+          "text": {
+            "type": "string",
+            "description": "The cleaned line"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "wing": {
+            "type": "string",
+            "nullable": true
+          },
+          "match": {
+            "$ref": "#/components/schemas/GuestCandidateDto"
+          }
+        },
+        "required": [
+          "line",
+          "text",
+          "name",
+          "designation",
+          "wing",
+          "match"
+        ]
+      },
       "ExtractedParticipantsDto": {
         "type": "object",
         "properties": {
@@ -9312,12 +9989,20 @@
             "items": {
               "$ref": "#/components/schemas/UnmatchedParticipantDto"
             }
+          },
+          "guestSure": {
+            "description": "v1.24: lines without an officer that match one guest directory entry for sure (the form adds them as guests)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SureGuestParticipantDto"
+            }
           }
         },
         "required": [
           "sure",
           "maybe",
-          "unmatched"
+          "unmatched",
+          "guestSure"
         ]
       },
       "ExtractWarningDto": {
@@ -9731,7 +10416,9 @@
           },
           "designation": {
             "type": "string",
-            "example": "যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়"
+            "example": "যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়",
+            "nullable": true,
+            "description": "v1.24: optional"
           }
         },
         "required": [

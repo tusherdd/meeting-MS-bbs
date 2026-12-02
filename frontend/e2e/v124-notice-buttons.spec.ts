@@ -67,11 +67,18 @@ async function openReview(page: Page) {
         chair: null,
         participants: {
           sure: [{ ...line(1, nameOf("dd2")), match: cand(dd2) }],
-          maybe: [{ ...line(2, "জনাব সম্ভাব্য সদস্য, পরিচালক"), candidates: [cand(so), cand(dg)] }],
+          maybe: [
+            {
+              ...line(2, "জনাব সম্ভাব্য সদস্য, পরিচালক"),
+              candidates: [cand(so), cand(dg)],
+              guestCandidates: [],
+            },
+          ],
           unmatched: [
             { ...line(3, "জনাব অচেনা, উপসচিব", "অচেনা"), reason: "not-found" },
             { ...line(4, LONG), reason: "group" },
           ],
+          guestSure: [],
         },
         warnings: [],
       }),
@@ -177,7 +184,8 @@ test("add, guest, dismiss and undo show the card's result", async ({ browser }) 
     const unmatched = page.getByTestId("notice-fill-unmatched");
     const stranger = unmatched.getByRole("listitem").filter({ hasText: "অচেনা" });
     await stranger.getByRole("button", { name: bn.noticeFill.addAsGuest }).click();
-    await expect(page.locator("#guest-name")).toHaveValue("অচেনা");
+    // v1.24 part 3: the notice text exactly as written.
+    await expect(page.locator("#guest-name")).toHaveValue("জনাব অচেনা, উপসচিব");
     await expect(stranger).toHaveAttribute("data-review-state", "guest");
     await expect(stranger).toContainText(bn.noticeFill.addedAsGuest);
 

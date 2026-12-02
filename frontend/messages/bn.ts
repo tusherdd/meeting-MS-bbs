@@ -239,9 +239,18 @@ const bnMessages = {
     organizerOption: (name: string) => `${name} (আয়োজক)`,
     guestOption: (name: string) => `${name} (অতিথি কর্মকর্তা)`,
     guestsTitle: "অতিথি কর্মকর্তা",
-    guestsHint: "কর্মকর্তাদের নাম, পদবি ও Email দিন। সভার সব তথ্য Email-এ পাবেন।",
+    guestsHint:
+      "নাম দিন (ব্যক্তির নাম অথবা বর্ণনা)। পদবি, প্রতিষ্ঠান ও Email ঐচ্ছিক; Email দিলে সভার সব তথ্য Email-এ পাবেন।",
     guestName: "নাম",
     guestDesignation: "পদবি",
+    /** v1.24 part 3 (SPEC.md §6.15). */
+    guestOrganization: "প্রতিষ্ঠান",
+    guestEmailHint: "email দিলে অতিথি updated notification পাবেন।",
+    guestNoEmail: "email নেই",
+    guestEmailStored: "Email অতিথি তালিকায় সংরক্ষিত",
+    guestFromDirectory: "অতিথি তালিকা থেকে",
+    guestSuggestTitle: "অতিথি তালিকা থেকে বেছে নিন",
+    guestPicked: "অতিথি তালিকার এন্ট্রি বেছে নেওয়া হয়েছে; Email না দিলে সংরক্ষিত Email ব্যবহার হবে।",
     guestEmail: "Email",
     guestAdd: "যোগ করুন",
     guestRemove: "বাদ দিন",
@@ -320,6 +329,8 @@ const bnMessages = {
     people: "সভার ব্যক্তিবর্গ",
     guests: "অতিথি কর্মকর্তা",
     guestTag: "অতিথি কর্মকর্তা",
+    /** v1.24 part 3: a guest without an email (no mails). */
+    guestNoEmail: "email নেই",
     notes: "নোট",
     cancelReason: "বাতিলের কারণ",
     conflicts: "কনকারেন্ট সভা",
@@ -493,6 +504,9 @@ const bnMessages = {
     unmatchedTitle: "মেলেনি",
     addCandidate: (name: string) => `${name} — যোগ করুন`,
     addAsGuest: "অতিথি হিসেবে যোগ করুন",
+    /** v1.24 part 3: a guest directory entry offered by the notice. */
+    addGuestCandidate: (name: string) => `${name} — অতিথি হিসেবে যোগ করুন`,
+    guestTag: "অতিথি",
     dismiss: "বাদ দিন",
     /** v1.24 part 2: the review cards (SPEC.md §13.23). Odd parts of `instruction` are bold. */
     instruction: [
@@ -819,6 +833,7 @@ const bnMessages = {
       emailOutbox: "ইমেইল সারি",
       auditLogs: "অডিট লগ",
       settings: "সেটিংস",
+      guests: "অতিথি তালিকা",
     },
     overviewTitle: "সারসংক্ষেপ",
     stats: {
@@ -1016,6 +1031,43 @@ const bnMessages = {
         previewStillOver: "এরপরও জায়গা সীমার বেশি থাকবে, কারণ বাকি ফাইলগুলো চলমান সভার।",
       },
     },
+    /** v1.24 part 3: the guest directory "অতিথি তালিকা" (SPEC.md §6.15). */
+    guests: {
+      title: "অতিথি তালিকা",
+      intro:
+        "সভায় যোগ করা সব অতিথি কর্মকর্তা এখানে থাকে। সম্পাদনা, একত্র বা মুছে ফেললে আগের সভা, PDF ও রিপোর্ট বদলায় না।",
+      search: "খুঁজুন",
+      searchPlaceholder: "নাম, পদবি, প্রতিষ্ঠান, Email বা ফোন",
+      empty: "অতিথি তালিকায় কোনো এন্ট্রি নেই।",
+      name: "নাম",
+      designation: "পদবি",
+      organization: "প্রতিষ্ঠান",
+      email: "Email",
+      phone: "ফোন",
+      uses: "ব্যবহার",
+      lastUsed: "সর্বশেষ ব্যবহার",
+      actions: "কাজ",
+      select: (name: string) => `${name} একত্র করার জন্য বাছুন`,
+      edit: "সম্পাদনা",
+      remove: "মুছুন",
+      editTitle: "অতিথির তথ্য সম্পাদনা",
+      save: "সংরক্ষণ করুন",
+      cancel: "বাতিল",
+      saved: "অতিথির তথ্য সংরক্ষণ হয়েছে।",
+      removeTitle: "এন্ট্রিটি মুছে ফেলবেন?",
+      removeBody: (name: string) =>
+        `"${name}" অতিথি তালিকা থেকে মুছে যাবে। আগের সভায় অতিথির তথ্য যেমন আছে তেমনই থাকবে।`,
+      removed: "এন্ট্রিটি মুছে ফেলা হয়েছে।",
+      mergeHint: "দুটি এন্ট্রি বেছে নিয়ে একত্র করুন।",
+      mergeButton: "একত্র করুন",
+      mergeTitle: "দুটি এন্ট্রি একত্র করবেন?",
+      mergeKeep: "কোন এন্ট্রি থাকবে",
+      mergeBody:
+        "অন্য এন্ট্রির সভাগুলো রাখা এন্ট্রিতে যুক্ত হবে এবং ফাঁকা তথ্য পূরণ হবে; তারপর অন্য এন্ট্রিটি মুছে যাবে।",
+      merged: "এন্ট্রি দুটি একত্র হয়েছে।",
+      selected: (count: string) => `${count}টি বাছা হয়েছে`,
+      none: "—",
+    },
     outboxTitle: "ইমেইল সারি",
     outboxStatus: {
       PENDING: "Pending",
@@ -1103,6 +1155,10 @@ const bnMessages = {
       MEETING_DECISION_DELETED: "সভা কার্যবিবরণী ফাইল মুছে ফেলা",
       CONFLICT_CREATED: "কনকারেন্ট সভা শনাক্ত",
       CONFLICT_RESOLVED: "কনকারেন্ট সভা মীমাংসা",
+      GUEST_CONTACT_CREATE: "অতিথি তালিকায় নতুন এন্ট্রি",
+      GUEST_CONTACT_UPDATE: "অতিথি তালিকার এন্ট্রি সম্পাদনা",
+      GUEST_CONTACT_MERGE: "অতিথি তালিকার এন্ট্রি একত্র",
+      GUEST_CONTACT_DELETE: "অতিথি তালিকার এন্ট্রি মুছে ফেলা",
     },
   },
   /** Browser-tab titles that have no other text key. */

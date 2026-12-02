@@ -271,7 +271,7 @@ function Detail({ meeting }: { meeting: MeetingDetail }) {
                   {meeting.chair
                     ? personLine(meeting.chair, names)
                     : guestChair
-                      ? `${guestChair.name}, ${guestChair.designation} (${t.meetingDetail.guestTag})`
+                      ? `${[guestChair.name, guestChair.designation].filter(Boolean).join(", ")} (${t.meetingDetail.guestTag})`
                       : "—"}
                 </Row>
                 {meeting.cancelReason && (
@@ -373,8 +373,15 @@ function Detail({ meeting }: { meeting: MeetingDetail }) {
                   >
                     <div className="min-w-0">
                       <p className="font-medium text-slate-900">{g.name}</p>
+                      {/* v1.24: shown by the name exactly as entered; details only as given. */}
                       <p className="text-xs break-words text-slate-500">
-                        {g.designation} · {g.email}
+                        {[g.designation, g.organization, g.email].filter(Boolean).join(" · ")}
+                        {!g.hasEmail && (
+                          <span data-testid="guest-no-email">
+                            {g.designation || g.organization ? " · " : ""}
+                            {t.meetingDetail.guestNoEmail}
+                          </span>
+                        )}
                       </p>
                     </div>
                     {g.isChair && <RoleBadge role="CHAIR" />}

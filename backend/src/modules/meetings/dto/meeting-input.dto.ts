@@ -73,8 +73,45 @@ const trimBangla = (params: TransformFnParams): unknown => {
 
 const MAX_GUESTS = 50;
 
-/** A guest officer (অতিথি কর্মকর্তা): invited by name and email, without an account (v1.5). */
+/** trimToNull + normalizeBangla: optional guest text ('' clears). */
+const optionalBangla = (params: TransformFnParams): unknown => {
+  const value = trimToNull(params);
+  return typeof value === 'string' ? normalizeBangla(value) : value;
+};
+
+/** '' → null, else trimmed and lower-cased. */
+const optionalEmail = (params: TransformFnParams): unknown => {
+  const value = normalizeEmail(params);
+  return value === '' ? null : value;
+};
+
+/**
+ * A guest officer (অতিথি কর্মকর্তা): someone without an account (v1.5). v1.24 (SPEC.md §6.7, §6.15):
+ * only the name is required — free text, shown exactly as entered (a person or a description such
+ * as "পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি"); designation, organization and email are optional.
+ */
 export class MeetingGuestInputDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      "v1.24: id of this meeting's existing guest (from GET /meetings/:id) — keeps that guest on update. Without it a guest is matched by email, else it is new.",
+  })
+  @IsOptional()
+  @IsUUID('all', { message: 'অবৈধ আইডি।' })
+  id?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'v1.24: the guest directory entry picked in the autocomplete; without an email the stored one is used for mails',
+  })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsUUID('all', { message: 'অবৈধ আইডি।' })
+  guestContactId?: string | null;
+
   @ApiProperty({ example: 'ড. ফারহানা ইসলাম', maxLength: 200 })
   @Transform(trimBangla)
   @IsString({ message: 'অতিথি কর্মকর্তার নাম দিন।' })
@@ -83,20 +120,50 @@ export class MeetingGuestInputDto {
   })
   name!: string;
 
-  @ApiProperty({ example: 'যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়', maxLength: 200 })
-  @Transform(trimBangla)
+  @ApiPropertyOptional({
+    example: 'যুগ্মসচিব',
+    maxLength: 200,
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(optionalBangla)
+  @ValidateIf((_o, v) => v !== null)
   @IsString({ message: 'অতিথি কর্মকর্তার পদবি দিন।' })
   @Length(1, 200, {
     message: 'অতিথি কর্মকর্তার পদবি ১ থেকে ২০০ অক্ষরের হতে হবে।',
   })
-  designation!: string;
+  designation?: string | null;
 
-  @ApiProperty({ example: 'farhana@plancomm.gov.bd', maxLength: 254 })
-  @Transform(normalizeEmail)
+  @ApiPropertyOptional({
+    example: 'পরিকল্পনা মন্ত্রণালয়',
+    maxLength: 200,
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(optionalBangla)
+  @ValidateIf((_o, v) => v !== null)
+  @IsString({ message: 'অতিথি কর্মকর্তার প্রতিষ্ঠান দিন।' })
+  @MaxLength(200, {
+    message: 'অতিথি কর্মকর্তার প্রতিষ্ঠান সর্বোচ্চ ২০০ অক্ষরের হতে পারে।',
+  })
+  organization?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'farhana@plancomm.gov.bd',
+    maxLength: 254,
+    type: String,
+    nullable: true,
+    description: 'v1.24: optional — a guest without an email gets no mails',
+  })
+  @IsOptional()
+  @Transform(optionalEmail)
+  @ValidateIf((_o, v) => v !== null)
   @IsString({ message: 'অতিথি কর্মকর্তার Email দিন।' })
   @MaxLength(254, { message: 'অতিথি কর্মকর্তার Email খুব দীর্ঘ।' })
   @IsEmail({}, { message: 'অতিথি কর্মকর্তার সঠিক Email ঠিকানা দিন।' })
-  email!: string;
+  email?: string | null;
 
   @ApiPropertyOptional({
     default: false,

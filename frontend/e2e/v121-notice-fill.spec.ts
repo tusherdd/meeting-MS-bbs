@@ -78,11 +78,18 @@ test("notice field on top; fill, markers and the sure / maybe / unmatched lists"
         },
         participants: {
           sure: [{ ...line(1, nameOf("dd2")), match: cand(o.dd2) }],
-          maybe: [{ ...line(2, "সম্ভাব্য লাইন"), candidates: [cand(o.so), cand(o.dg)] }],
+          maybe: [
+            {
+              ...line(2, "সম্ভাব্য লাইন"),
+              candidates: [cand(o.so), cand(o.dg)],
+              guestCandidates: [],
+            },
+          ],
           unmatched: [
             { ...line(3, "জনাব অচেনা, উপসচিব", "অচেনা"), reason: "not-found" },
             { ...line(4, "কর্মকর্তা (সকল)"), reason: "group" },
           ],
+          guestSure: [],
         },
         warnings: [
           { code: "AI_FALLBACK", message: "x" },
@@ -171,8 +178,9 @@ test("notice field on top; fill, markers and the sure / maybe / unmatched lists"
       .filter({ hasText: "অচেনা" })
       .getByRole("button", { name: bn.noticeFill.addAsGuest })
       .click();
-    await expect(org.locator("#guest-name")).toHaveValue("অচেনা");
-    await expect(org.locator("#guest-designation")).toHaveValue("উপসচিব");
+    // v1.24 part 3: the name field is the notice text exactly as written; designation stays empty.
+    await expect(org.locator("#guest-name")).toHaveValue("জনাব অচেনা, উপসচিব");
+    await expect(org.locator("#guest-designation")).toHaveValue("");
     await expect(org.locator("#guest-email")).toHaveValue("");
     await expect(org.locator("#guest-email")).toBeFocused();
     await unmatched
@@ -286,9 +294,14 @@ test("v1.22: add a likely match as a guest (participant line and chair)", async 
         participants: {
           sure: [],
           maybe: [
-            { ...line(1, "জনাব বাইরের সদস্য, উপসচিব", "বাইরের সদস্য"), candidates: [cand(o.so)] },
+            {
+              ...line(1, "জনাব বাইরের সদস্য, উপসচিব", "বাইরের সদস্য"),
+              candidates: [cand(o.so)],
+              guestCandidates: [],
+            },
           ],
           unmatched: [],
+          guestSure: [],
         },
         warnings: [],
       }),
@@ -306,8 +319,8 @@ test("v1.22: add a likely match as a guest (participant line and chair)", async 
     await expect(item.getByRole("button", { name: new RegExp(nameOf("so")) })).toBeVisible();
     await expect(item.getByRole("button", { name: bn.noticeFill.dismiss })).toBeVisible();
     await item.getByRole("button", { name: bn.noticeFill.addAsGuest }).click();
-    await expect(org.locator("#guest-name")).toHaveValue("বাইরের সদস্য");
-    await expect(org.locator("#guest-designation")).toHaveValue("উপসচিব");
+    await expect(org.locator("#guest-name")).toHaveValue("জনাব বাইরের সদস্য, উপসচিব");
+    await expect(org.locator("#guest-designation")).toHaveValue("");
     await expect(org.locator("#guest-email")).toHaveValue("");
     await expect(org.locator("#guest-email")).toBeFocused();
     // v1.24: the card stays with "অতিথি হিসেবে যোগ হয়েছে" (no more actions).
@@ -318,8 +331,8 @@ test("v1.22: add a likely match as a guest (participant line and chair)", async 
     // Chair: the same button prefills the guest fields AND ticks "make this guest the chair".
     const chair = org.getByTestId("notice-fill-chair");
     await chair.getByRole("button", { name: bn.noticeFill.addAsGuest }).click();
-    await expect(org.locator("#guest-name")).toHaveValue("বাইরের সভাপতি");
-    await expect(org.locator("#guest-designation")).toHaveValue("যুগ্মসচিব");
+    await expect(org.locator("#guest-name")).toHaveValue("জনাব বাইরের সভাপতি, যুগ্মসচিব");
+    await expect(org.locator("#guest-designation")).toHaveValue("");
     await expect(org.locator("#guest-email")).toBeFocused();
     await expect(org.getByLabel(bn.noticeFill.guestAsChair)).toBeChecked();
     await expect(chair).toHaveCount(0);
@@ -327,8 +340,9 @@ test("v1.22: add a likely match as a guest (participant line and chair)", async 
     // Email typed → added as a guest and selected as the chair.
     await org.locator("#guest-email").fill("bairer.sovapoti@example.com");
     await org.locator("#guest-email").press("Enter"); // Enter adds the guest (SPEC.md §13.6)
+    // v1.24: guest chairs are keyed by the form's guest key, not the email.
     await expect(org.getByRole("combobox", { name: bn.meetingForm.chair })).toHaveValue(
-      "guest:bairer.sovapoti@example.com",
+      /^guest:new:/,
     );
     await expect(org).toHaveURL(/\/meetings\/new/);
   } finally {
