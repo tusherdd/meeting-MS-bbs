@@ -31,9 +31,13 @@ export function groupGuestsForBackfill(rows: readonly BackfillGuestRow[]) {
   >();
   for (const r of rows) {
     // Existing rows all have an email; the name key is the fallback for safety.
+    // An empty name key (punctuation only) never groups rows: each gets its own entry.
+    const nameKey = guestTextKey(r.name);
     const key = r.email
       ? `e:${r.email.toLowerCase()}`
-      : `n:${guestTextKey(r.name)}`;
+      : nameKey
+        ? `n:${nameKey}`
+        : `row:${r.id}`;
     const g = groups.get(key);
     if (!g) {
       groups.set(key, {
