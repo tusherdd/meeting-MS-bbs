@@ -92,12 +92,13 @@ describe("required fields derived from the zod schemas", () => {
     }
   });
 
-  it("…but Add still needs every field of the row", () => {
-    // The schemas still treat every field of a row as needed; they decide "যোগ করুন" / "Add".
+  it("…but Add still needs the needed fields of the row", () => {
+    // The schemas decide "যোগ করুন" / "Add". v1.24 (SPEC.md §6.7, §13.6): a guest needs only the name.
     expect(requiredFields(guestEntrySchema)).toEqual({
       name: true,
-      designation: true,
-      email: true,
+      designation: false,
+      organization: false,
+      email: false,
     });
     expect(requiredFields(attachmentEntrySchema)).toEqual({ name: true, file: true });
     const pdf = new File([new Uint8Array(10)], "a.pdf");
@@ -106,11 +107,12 @@ describe("required fields derived from the zod schemas", () => {
     expect(attachmentEntrySchema.safeParse({ name: "বাজেট", file: null }).success).toBe(false);
   });
 
-  it("the guest schema matches the Add rules", () => {
-    const ok = { name: "জনাব ক", designation: "পরিচালক", email: "a@b.gov.bd" };
+  it("the guest schema matches the Add rules (v1.24: only the name is needed)", () => {
+    const ok = { name: "জনাব ক", designation: "পরিচালক", organization: "", email: "a@b.gov.bd" };
     expect(guestEntrySchema.safeParse(ok).success).toBe(true);
     expect(guestEntrySchema.safeParse({ ...ok, name: "   " }).success).toBe(false);
-    expect(guestEntrySchema.safeParse({ ...ok, designation: "" }).success).toBe(false);
+    expect(guestEntrySchema.safeParse({ ...ok, designation: "" }).success).toBe(true);
+    expect(guestEntrySchema.safeParse({ ...ok, email: "" }).success).toBe(true);
     expect(guestEntrySchema.safeParse({ ...ok, email: "not-an-email" }).success).toBe(false);
     expect(guestEntrySchema.safeParse({ ...ok, name: "ক".repeat(201) }).success).toBe(false);
   });
