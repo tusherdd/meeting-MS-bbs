@@ -243,7 +243,7 @@ export const en: Messages = {
     guestOption: (name: string) => `${name} (Guest officer)`,
     guestsTitle: "Guest officers",
     guestsHint:
-      "Enter a name (a person's name or a description). Designation, organization and email are optional; with an email they receive all meeting details by email.",
+      "Enter a name (a person's name or a description). With an email they receive all meeting details by email.",
     guestName: "Name",
     guestDesignation: "Designation",
     /** v1.24 part 3 (SPEC.md §6.15). */

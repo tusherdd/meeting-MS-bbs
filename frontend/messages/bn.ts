@@ -240,7 +240,7 @@ const bnMessages = {
     guestOption: (name: string) => `${name} (অতিথি কর্মকর্তা)`,
     guestsTitle: "অতিথি কর্মকর্তা",
     guestsHint:
-      "নাম দিন (ব্যক্তির নাম অথবা বর্ণনা)। পদবি, প্রতিষ্ঠান ও Email ঐচ্ছিক; Email দিলে সভার সব তথ্য Email-এ পাবেন।",
+      "নাম দিন (ব্যক্তির নাম অথবা বর্ণনা)। Email দিলে সভার সব তথ্য Email-এ পাবেন।",
     guestName: "নাম",
     guestDesignation: "পদবি",
     /** v1.24 part 3 (SPEC.md §6.15). */
