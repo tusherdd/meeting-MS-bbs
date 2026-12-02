@@ -29,8 +29,11 @@ const REPLY: NoticeAiReply = {
       designation: 'উপপরিচালক',
       wingOrOffice: 'আইসিটি উইং',
       isGroup: false,
+      isArrangement: false,
     },
   ],
+  signatory: null,
+  headCount: null,
 };
 
 function message(text: string, stopReason = 'end_turn') {
@@ -86,6 +89,7 @@ describe('AiExtractor', () => {
       designation: 'উপপরিচালক',
       wing: 'আইসিটি উইং',
       isGroup: false,
+      isArrangement: false,
     });
 
     expect(factory).toHaveBeenCalledWith({

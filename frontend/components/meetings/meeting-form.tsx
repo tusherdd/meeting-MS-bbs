@@ -443,6 +443,8 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
                     onGuest={prefillGuest}
                     onAddDirectoryGuest={addDirectoryGuest}
                     onRemoveGuest={removeGuest}
+                    guestCount={guests.length}
+                    onAddPeople={addPeople}
                   />
                 </NoticeField>
               )}

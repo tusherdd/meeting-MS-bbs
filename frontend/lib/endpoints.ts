@@ -404,6 +404,9 @@ export const wingsApi = {
   update: (wingId: string, input: UpdateWingInput) =>
     api<Wing>(`/wings/${id(wingId)}`, { method: "PATCH", body: input }),
   remove: (wingId: string) => api<void>(`/wings/${id(wingId)}`, { method: "DELETE" }),
+  /** v1.24: replace the extra names ("অন্য নাম") used by the notice matching (ADMIN). */
+  setAliases: (wingId: string, aliases: string[]) =>
+    api<Wing>(`/wings/${id(wingId)}/aliases`, { method: "PUT", body: { aliases } }),
 };
 
 // Users (admin) ----------------------------------------------------------------------------------

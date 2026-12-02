@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -31,6 +32,7 @@ import { UserRole } from '../users/enums/user-role.enum';
 import {
   CreateWingDto,
   UpdateWingDto,
+  WingAliasesDto,
   WingListQueryDto,
   WingResponseDto,
 } from './dto/wing.dto';
@@ -82,6 +84,27 @@ export class WingsController {
     @Req() req: AppRequest,
   ): Promise<WingResponseDto> {
     return this.wings.update(id, dto, user.id, req.ip ?? null);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Put(':id/aliases')
+  @ApiOperation({
+    summary:
+      'Replace the extra names ("অন্য নাম") of a wing used by the notice matching (ADMIN, v1.24)',
+  })
+  @ApiOkResponse({ type: WingResponseDto })
+  @ApiNotFoundResponse({ description: 'Wing not found' })
+  @ApiForbiddenResponse({ description: 'Not an admin' })
+  @ApiConflictResponse({
+    description: 'A name belongs to another wing, or is given twice',
+  })
+  setAliases(
+    @Param('id', ParseIdPipe) id: string,
+    @Body() dto: WingAliasesDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: AppRequest,
+  ): Promise<WingResponseDto> {
+    return this.wings.setAliases(id, dto, user.id, req.ip ?? null);
   }
 
   @Roles(UserRole.ADMIN)

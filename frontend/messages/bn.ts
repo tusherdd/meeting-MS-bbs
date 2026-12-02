@@ -507,6 +507,20 @@ const bnMessages = {
     /** v1.24 part 3: a guest directory entry offered by the notice. */
     addGuestCandidate: (name: string) => `${name} — অতিথি হিসেবে যোগ করুন`,
     guestTag: "অতিথি",
+    /** v1.24 part 4: group lines, head count, signatory, arrangement lines (SPEC.md §6.12). */
+    groupsTitle: "দলভিত্তিক লাইন",
+    groupLabel: (wing: string | null, designation: string | null, count: string) =>
+      `${wing ? `${wing}-এর ` : ""}সকল ${designation ?? "কর্মকর্তা"} (${count} জন)`,
+    groupAddAll: (count: string) => `সবাইকে যোগ করুন (${count} জন)`,
+    groupNone: "যোগ করার মতো কেউ নেই (আয়োজক, সভাপতি বা আগেই যোগ করা)।",
+    groupModalTitle: "সবাইকে যোগ করবেন?",
+    groupModalHint: "যাঁদের যোগ করতে চান না, তাঁদের টিক তুলে দিন।",
+    groupModalConfirm: (count: string) => `যোগ করুন (${count} জন)`,
+    groupAdded: (count: string) => `যোগ হয়েছে — ${count} জন`,
+    headCount: (expected: string, added: string) =>
+      `নোটিশ অনুযায়ী প্রায় ${expected} জন · যোগ হয়েছে ${added} জন`,
+    signatoryTag: "স্বাক্ষরকারী",
+    arrangementTag: "শুধু ব্যবস্থার জন্য",
     dismiss: "বাদ দিন",
     /** v1.24 part 2: the review cards (SPEC.md §13.23). Odd parts of `instruction` are bold. */
     instruction: [
@@ -949,6 +963,12 @@ const bnMessages = {
     savedItem: "সংরক্ষণ হয়েছে।",
     deleted: "মুছে ফেলা হয়েছে।",
     delete: "Delete",
+    /** v1.24 part 4: extra names of a wing for the notice matching. */
+    aliases: "অন্য নাম",
+    aliasesFor: (name: string) => `${name}: অন্য নাম`,
+    aliasesHint: "নোটিশে উইংটি যেসব নামে লেখা হয় (প্রতি লাইনে একটি), যেমন \"আইসিটি উইং\"।",
+    aliasesSave: "সংরক্ষণ করুন",
+    aliasesSaved: "অন্য নাম সংরক্ষণ হয়েছে।",
     deleteDisabled:
       "এই পদে/উইংয়ে কর্মকর্তা আছেন, তাই মোছা যাবে না। আগে তাঁদের অন্য পদে/উইংয়ে সরান অথবা Inactive করুন।",
     deleteTitle: "স্থায়ীভাবে মুছবেন?",

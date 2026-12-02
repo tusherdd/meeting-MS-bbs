@@ -111,7 +111,9 @@ describe('buildExtractResponse with the guest directory (officers first)', () =>
       agenda: null,
     },
     chairText: null,
-    participants: lines.map(parseParticipantLine),
+    signatoryText: null,
+    headCount: null,
+    participants: lines.map((l) => parseParticipantLine(l)),
     warnings: [],
   });
 

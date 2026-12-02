@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import {
   fillErrorKind,
+  groupCandidates,
   formHasValues,
   guestPrefill,
   officerToPerson,
@@ -44,7 +45,9 @@ function response(over: Partial<NoticeExtractResult> = {}): NoticeExtractResult 
       agenda: null,
     },
     chair: null,
-    participants: { sure: [], maybe: [], unmatched: [], guestSure: [] },
+    participants: { sure: [], maybe: [], unmatched: [], guestSure: [], groups: [] },
+    signatory: null,
+    headCount: null,
     warnings: [],
     ...over,
   };
@@ -88,6 +91,7 @@ describe("planFill", () => {
           maybe: [],
           unmatched: [],
           guestSure: [],
+          groups: [],
         },
       }),
       { ...opts, existingIds: ["b"] },
@@ -104,6 +108,7 @@ describe("planFill", () => {
           maybe: [],
           unmatched: [],
           guestSure: [],
+          groups: [],
         },
       }),
       { ...opts, existingIds: ["x"], maxPeople: 3 },
@@ -192,10 +197,12 @@ describe("planFill", () => {
               ...line(2, "m"),
               candidates: ["a", "b", "c", "d"].map((id) => match(officer(id))),
               guestCandidates: [],
+              arrangement: false,
             },
           ],
           unmatched: [{ ...line(5, "কর্মকর্তা (সকল)"), reason: "group" }],
           guestSure: [],
+          groups: [],
         },
       }),
       opts,
@@ -228,10 +235,12 @@ describe("planFill", () => {
               designation: "উপসচিব",
               candidates: [match(officer("a"))],
               guestCandidates: [],
+              arrangement: false,
             },
           ],
           unmatched: [],
           guestSure: [],
+          groups: [],
         },
       }),
       opts,
@@ -351,10 +360,12 @@ describe("planFill: guest directory matches (v1.24 part 3)", () => {
                 guest: { ...guest, id },
                 score: 0.7,
               })),
+              arrangement: false,
             },
           ],
           unmatched: [],
           guestSure: [{ ...line(1, "প্রতিনিধি"), match: { guest, score: 1 } }],
+          groups: [],
         },
       }),
       opts,
@@ -362,5 +373,79 @@ describe("planFill: guest directory matches (v1.24 part 3)", () => {
     expect(plan.guestSure).toEqual([{ line: 1, text: "প্রতিনিধি", guest }]);
     expect(plan.maybe[0].guestCandidates.map((g) => g.id)).toEqual(["a", "b", "c"]);
     expect(plan.stats).toMatchObject({ total: 2, sure: 1, maybe: 1 });
+  });
+});
+
+describe("planFill: v1.24 part 4 (groups, signatory, head count, arrangements)", () => {
+  const ref = (id: string, nameBn: string) => ({ id, nameBn, nameEn: id });
+
+  it("group cards keep their members and are never added automatically", () => {
+    const plan = planFill(
+      response({
+        participants: {
+          sure: [],
+          maybe: [],
+          unmatched: [],
+          guestSure: [],
+          groups: [
+            {
+              ...line(1, "সিস্টেম এনালিস্ট (সকল), কম্পিউটার উইং"),
+              designationRef: ref("d-sa", "সিস্টেম এনালিস্ট"),
+              wingRef: ref("w-c", "কম্পিউটার উইং"),
+              members: [officer("a"), officer("b"), officer("org")],
+            },
+          ],
+        },
+      }),
+      opts,
+    );
+    expect(plan.groups).toHaveLength(1);
+    expect(plan.addPeople).toEqual([]);
+    // The organizer and people already in the form are left out of the card.
+    expect(groupCandidates(plan.groups[0], ["org", "b"]).map((p) => p.id)).toEqual(["a"]);
+  });
+
+  it("a sure signatory is added as a member (line 0, tagged); never when it is the organizer", () => {
+    const sig = (id: string) => ({
+      status: "sure" as const,
+      text: "স্বাক্ষরকারী, যুগ্মপরিচালক",
+      name: "স্বাক্ষরকারী",
+      designation: "যুগ্মপরিচালক",
+      match: match(officer(id)),
+      candidates: [],
+      reason: null,
+    });
+    const plan = planFill(response({ signatory: sig("s") }), opts);
+    expect(plan.addPeople.map((p) => p.id)).toEqual(["s"]);
+    expect(plan.sure[0]).toMatchObject({ line: 0, signatory: true, added: true });
+    const own = planFill(response({ signatory: sig("org") }), opts);
+    expect(own.addPeople).toEqual([]);
+    expect(own.sure).toEqual([]);
+  });
+
+  it("keeps the head count and the arrangement flag", () => {
+    const plan = planFill(
+      response({
+        headCount: 40,
+        participants: {
+          sure: [],
+          maybe: [
+            {
+              ...line(10, "আয়ন ব্যয়ন কর্মকর্তা"),
+              candidates: [match(officer("x"))],
+              guestCandidates: [],
+              arrangement: true,
+            },
+          ],
+          unmatched: [],
+          guestSure: [],
+          groups: [],
+        },
+      }),
+      opts,
+    );
+    expect(plan.headCount).toBe(40);
+    expect(plan.maybe[0].arrangement).toBe(true);
+    expect(plan.addPeople).toEqual([]);
   });
 });

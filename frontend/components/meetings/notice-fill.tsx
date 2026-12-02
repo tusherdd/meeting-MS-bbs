@@ -19,6 +19,7 @@ import {
 import { initialReview, reviewKey, reviewReducer, type ReviewState } from "@/lib/notice-review";
 import type { NoticeUnmatchedReason } from "@/lib/types";
 import { useFormat, useNames, useT } from "@/providers/locale-provider";
+import { GroupCard } from "./notice-group-card";
 import { ReviewCard, ReviewHeading, ReviewInstruction, useCandidateDetail } from "./notice-review";
 
 /** A notice line handed to the guest-officer fields ("অতিথি হিসেবে যোগ করুন"). */
@@ -47,6 +48,10 @@ interface Props {
   onAddDirectoryGuest: (key: string, guest: FillGuest) => void;
   /** v1.24 part 3: remove the guest added under `key` (dismiss). */
   onRemoveGuest: (key: string) => void;
+  /** v1.24 part 4: guests in the form (for "যোগ হয়েছে N জন"). */
+  guestCount: number;
+  /** v1.24 part 4: add the people chosen on a group card. */
+  onAddPeople: (people: FillPerson[]) => void;
 }
 
 /** v1.24 part 3: the form key of a guest added by the notice fill for a line. */
@@ -72,6 +77,8 @@ export function NoticeFill({
   onGuest,
   onAddDirectoryGuest,
   onRemoveGuest,
+  guestCount,
+  onAddPeople,
 }: Props) {
   const t = useT();
   const f = t.noticeFill;
@@ -250,6 +257,15 @@ export function NoticeFill({
             </ul>
           )}
 
+          {plan.headCount !== null && (
+            // v1.24 part 4: the head count of the notice vs. the people in the form (+ organizer).
+            <p className="font-medium text-slate-800" data-testid="notice-fill-head-count">
+              {f.headCount(
+                digits(plan.headCount),
+                digits(participantIds.length + guestCount + 1),
+              )}
+            </p>
+          )}
           {hasLines && <ReviewInstruction />}
 
           {(chairDone || chairOpen) && (
@@ -344,6 +360,7 @@ export function NoticeFill({
                       key={key}
                       state={stateOf(key)}
                       text={s.text}
+                      tag={s.signatory ? f.signatoryTag : null}
                       onUndo={() => dispatch({ type: "undo", key })}
                     >
                       {/* Only when the form was full during the fill: add it by hand. */}
@@ -403,6 +420,36 @@ export function NoticeFill({
             </section>
           )}
 
+          {plan.groups.length > 0 && (
+            <section aria-labelledby="notice-fill-groups" data-testid="notice-fill-groups">
+              <ReviewHeading
+                id="notice-fill-groups"
+                title={f.groupsTitle}
+                count={plan.groups.length}
+                tone="grey"
+              />
+              <ul className="mt-2 space-y-2">
+                {plan.groups.map((g) => {
+                  const key = reviewKey("group", g.line);
+                  return (
+                    <GroupCard
+                      key={key}
+                      group={g}
+                      state={stateOf(key)}
+                      excludeIds={[organizerId, ...participantIds]}
+                      onAdd={(people) => {
+                        onAddPeople(people);
+                        dispatch({ type: "addGroup", count: people.length, key });
+                      }}
+                      onDismiss={() => dispatch({ type: "dismiss", key })}
+                      onUndo={() => dispatch({ type: "undo", key })}
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
           {plan.maybe.length > 0 && (
             <section aria-labelledby="notice-fill-maybe" data-testid="notice-fill-maybe">
               <ReviewHeading
@@ -419,6 +466,7 @@ export function NoticeFill({
                       key={key}
                       state={stateOf(key)}
                       text={m.text}
+                      tag={m.arrangement ? f.arrangementTag : null}
                       onUndo={() => dispatch({ type: "undo", key })}
                       onDismiss={() => dismissGuest(key, m.line)}
                     >

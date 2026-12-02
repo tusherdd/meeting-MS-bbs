@@ -3,6 +3,8 @@ import type {
   ExtractWarning,
   ParticipantLine,
 } from '../notice-extract.types';
+import { normalizeBangla } from '../../../common/utils/bangla';
+import { toAsciiDigits } from '../../../common/utils/digits';
 import { parseNoticeDateTime } from './notice-time';
 import { applyOcrFixes } from './ocr-fixes';
 import { warning } from './notice-warnings';
@@ -10,10 +12,13 @@ import { warning } from './notice-warnings';
 /**
  * Parser of our ONE fixed notice format (v1.21, SPEC.md §6.12). Pure: text in, fields out.
  *
- * Read: the title paragraph after "সভার নোটিশ" up to "একটি সভা…", the labelled lines
- * "সভাপতি", "তারিখ ও সময়" (or "তারিখ" + "সময়"), "স্থান", "আলোচ্যসূচি", and the numbered
- * "বিতরণ" list. Ignored: the header, the memo number, the date at the top right, the signature
- * block, and everything from "অনুলিপি" on. Labels may have extra spaces and ":" / "ঃ" variants.
+ * Read: the title paragraph after "সভার নোটিশ" (v1.24: or "সভার বিজ্ঞপ্তি") up to "একটি সভা…", the
+ * labelled lines "সভাপতি", "তারিখ ও সময়" (or "তারিখ" + "সময়"), "স্থান", "আলোচ্যসূচি" (v1.24: also with
+ * a "সভার" prefix: "সভার সভাপতি", "সভার তারিখ" …), and the numbered "বিতরণ" list. Ignored: the header,
+ * the memo number, the date at the top right and everything from "অনুলিপি" on (v1.24: also a heading
+ * such as "সদয় অবগতির জন্য অনুলিপি:"). Labels may have extra spaces and ":" / "ঃ" variants.
+ * v1.24: the signatory (the "(name)" line of the signature block and its designation) and a head
+ * count ("৪০ জনের") are read too; OCR digits ("8০" → "৪০", "ob |" → "০৮।") are repaired.
  * A field that is not found is null — never guessed.
  */
 
@@ -21,6 +26,9 @@ interface ParsedNotice {
   fields: ExtractedFields;
   chairText: string | null;
   participants: ParticipantLine[];
+  /** v1.24 */
+  signatoryText: string | null;
+  headCount: number | null;
   warnings: ExtractWarning[];
 }
 
@@ -29,25 +37,35 @@ const COLON = '(?::|ঃ|：)';
 type Label = 'chair' | 'dateTime' | 'date' | 'time' | 'venue' | 'agenda';
 
 /** Line-start labels (OCR may split words or add spaces before the colon). */
+/** v1.24: "সভার সভাপতি", "সভার তারিখ", "সভার সময়", "সভার স্থান" (the বিজ্ঞপ্তি format). */
+const OF_MEETING = '(?:সভার\\s*)?';
 const LABELS: ReadonlyArray<readonly [Label, RegExp]> = [
-  ['chair', new RegExp(`^সভা\\s*পতি\\s*${COLON}+\\s*`, 'u')],
+  ['chair', new RegExp(`^${OF_MEETING}সভা\\s*পতি\\s*${COLON}+\\s*`, 'u')],
   [
     'dateTime',
-    new RegExp(`^তারিখ\\s*(?:ও|এবং|/)\\s*সময়\\s*${COLON}+\\s*`, 'u'),
+    new RegExp(
+      `^${OF_MEETING}তারিখ\\s*(?:ও|এবং|/)\\s*সময়\\s*${COLON}+\\s*`,
+      'u',
+    ),
   ],
-  ['date', new RegExp(`^তারিখ\\s*${COLON}+\\s*`, 'u')],
-  ['time', new RegExp(`^সময়\\s*${COLON}+\\s*`, 'u')],
-  ['venue', new RegExp(`^(?:সভা\\s*)?স্থান\\s*${COLON}+\\s*`, 'u')],
+  ['date', new RegExp(`^${OF_MEETING}তারিখ\\s*${COLON}+\\s*`, 'u')],
+  ['time', new RegExp(`^${OF_MEETING}সময়\\s*${COLON}+\\s*`, 'u')],
+  [
+    'venue',
+    new RegExp(`^${OF_MEETING}(?:সভা\\s*)?স্থান\\s*${COLON}+\\s*`, 'u'),
+  ],
   [
     'agenda',
-    new RegExp(`^আলোচ্য\\s*(?:সূচি|সূচী|বিষয়)\\s*${COLON}+\\s*`, 'u'),
+    // "সী": OCR of "সূচি" in the reference notice.
+    new RegExp(`^আলোচ্য\\s*(?:সূচি|সূচী|সুচি|বিষয়|সী)\\s*${COLON}+\\s*`, 'u'),
   ],
 ];
 
 /** "২। সভায় …": a numbered paragraph of the body ends the labelled block. */
 const BODY_PARAGRAPH = /^[০-৯0-9]{1,2}\s*।/u;
 const DISTRIBUTION = /^বিতরণ/u;
-const COPY_TO = /^অনুলিপি/u;
+/** "অনুলিপি" at the start, or a heading ending with it ("সদয় অবগতির জন্য অনুলিপি:"). */
+const COPY_TO = /^অনুলিপি|অনুলিপি\s*(?::|ঃ)?\s*$/u;
 /** A numbered list item "১.", "১)", "(১)", "১।". */
 const LIST_ITEM = /^\(?([০-৯0-9]{1,2})\s*[.)।:]\s*(.*)$/u;
 /** An agenda item "ক)", "(খ)", "১)" — kept on its own line. */
@@ -116,7 +134,7 @@ function joinAgenda(lines: string[]): string | null {
 const TITLE_PREFIX = /^.{0,120}?কর্তৃক\s+বাস্তবায়নাধীন\s+/u;
 const TITLE_END = /^(.*?)\s*একটি\s+((?:জরুরি\s+|বিশেষ\s+)?সভা)/u;
 const TITLE_END_ALT = /^(.*?সভা)\s+(?:নিম্নবর্ণিত|আগামী|অনুষ্ঠিত)/u;
-const HEADING = /নোটিশ/u;
+const HEADING = /নোটিশ|বিজ্ঞপ্তি/u;
 
 function parseTitle(lines: string[]): string | null {
   const heading = lines.findIndex((l) => HEADING.test(l));
@@ -147,7 +165,51 @@ const HONORIFIC =
 /** A name may also start directly with "মোঃ" / "মো." / "মোহাম্মদ". */
 const NAME_START = /^(?:মোঃ|মো\s*[.:]|মুঃ|মোহাম্মদ|মুহাম্মদ)/u;
 const GROUP =
-  /\(\s*সকল\s*\)|সকল\s+কর্মকর্তা|কর্মকর্তাবৃন্দ|সংশ্লিষ্ট\s+সকল|সকল\s+(?:উপ|সহকারী)?পরিচালক/u;
+  /\(\s*সকল\s*\)|সকল\s+কর্মকর্তা|কর্মকর্তাবৃন্দ|সংশ্লিষ্ট\s+সকল|(?:^|\s)সকল\s+\S|গণ(?:\s|,|$)/u;
+/** "-এর", " এর", "য়ের", "ের" at the end of a wing name (stored nukta form). */
+const POSSESSIVE = new RegExp(
+  normalizeBangla('(?:\\s*-?\\s*এর|য়ের|ের)$'),
+  'u',
+);
+/** Words that mean "every officer" (no designation). */
+const ANY_OFFICER =
+  /^(?:কর্মকর্তা|কর্মকর্তাবৃন্দ|কর্মকর্তাগণ|সংশ্লিষ্ট(?:\s+কর্মকর্তা)?)$/u;
+
+/**
+ * v1.24: designation and wing of a group line. "সিস্টেম এনালিস্ট (সকল), কম্পিউটার উইং" → (সিস্টেম
+ * এনালিস্ট, কম্পিউটার উইং); "সকল উপপরিচালক" → (উপপরিচালক, null = whole office); "উপপরিচালকগণ, …";
+ * "কম্পিউটার উইং-এর সকল কর্মকর্তা" → (null = every officer, কম্পিউটার উইং).
+ */
+function parseGroup(segments: string[]): {
+  designation: string | null;
+  wing: string | null;
+} {
+  const first = segments[0] ?? '';
+  const rest = segments.slice(1).filter((s) => !ADDRESS.test(s));
+  // "<wing>-এর সকল কর্মকর্তা" / "<wing>য়ের সকল <designation>"
+  const ofWing = /^(.+?)\s+সকল\s+(.+)$/u.exec(first);
+  if (ofWing) {
+    const d = ofWing[2].trim();
+    const wing = ofWing[1].replace(POSSESSIVE, '').trim();
+    return { designation: ANY_OFFICER.test(d) ? null : d, wing: wing || null };
+  }
+  let designation = first
+    .replace(/\(\s*সকল\s*\)/u, '')
+    .replace(/^সকল\s+/u, '')
+    .replace(/গণ$/u, '')
+    .trim();
+  if (ANY_OFFICER.test(designation) || /^সকল$/u.test(designation))
+    designation = '';
+  return { designation: designation || null, wing: rest[0] ?? null };
+}
+
+/** v1.24: lines sent only for arrangements (never added automatically). Stored nukta form. */
+const ARRANGEMENT = new RegExp(
+  normalizeBangla(
+    'আপ্যায়ন|ব্যবস্থা\\s*গ্রহণ|ব্যবস্থা\\s*গ্রহন|ব্যাবস্থা\\s*গ্রহ|আয়ন\\s*ব্যয়ন|প্রয়োজনীয়\\s*ব্যবস্থা',
+  ),
+  'u',
+);
 
 /** Latin letters as written in Bangla names ("এ, কে, এম", "এইচ, এম"). */
 const INITIALS = new Set(
@@ -193,7 +255,11 @@ export function isInitials(segment: string): boolean {
  * One cleaned distribution line → name / designation / wing (for display and "add as guest";
  * the officer matching itself always uses the WHOLE line, SPEC.md §6.12).
  */
-export function parseParticipantLine(text: string): ParticipantLine {
+export function parseParticipantLine(
+  text: string,
+  opts: { isArrangement?: boolean } = {},
+): ParticipantLine {
+  const isArrangement = opts.isArrangement ?? ARRANGEMENT.test(text);
   const isGroup = GROUP.test(text);
   let rest = text;
   let hasName = false;
@@ -222,10 +288,14 @@ export function parseParticipantLine(text: string): ParticipantLine {
     }
     name = nameParts.join(', ');
   }
-  const designation = !isGroup && segments[i] ? segments[i] : null;
-  const wingSeg = segments[isGroup ? 1 : i + 1];
+  if (isGroup) {
+    const group = parseGroup(segments);
+    return { text, name: null, ...group, isGroup, isArrangement };
+  }
+  const designation = segments[i] ? segments[i] : null;
+  const wingSeg = segments[i + 1];
   const wing = wingSeg && !ADDRESS.test(wingSeg) ? wingSeg : null;
-  return { text, name, designation, wing, isGroup };
+  return { text, name, designation, wing, isGroup, isArrangement };
 }
 
 function cleanItem(text: string): string {
@@ -244,15 +314,83 @@ function parseDistribution(lines: string[]): ParticipantLine[] | null {
       items[items.length - 1] = `${items[items.length - 1]} ${line}`;
     }
   }
+  // The arrangement note is in parentheses that cleanItem removes: decide on the raw item.
   return items
-    .map(cleanItem)
-    .filter((t) => t.length > 1)
-    .map(parseParticipantLine);
+    .map((raw) => ({
+      text: cleanItem(raw),
+      isArrangement: ARRANGEMENT.test(raw),
+    }))
+    .filter((i) => i.text.length > 1)
+    .map((i) =>
+      parseParticipantLine(i.text, { isArrangement: i.isArrangement }),
+    );
+}
+
+/** "(মোঃ আখতার হাসান খান)" — the signed name in the signature block. */
+const SIGNED_NAME = /^\(\s*([^()]{3,100}?)\s*\)$/u;
+
+/**
+ * v1.24: the signatory — the last "(name)" line before "বিতরণ" plus up to two following lines
+ * (designation, wing), never contact lines. Null when there is none.
+ */
+function parseSignatory(lines: string[]): string | null {
+  const end = lines.findIndex((l) => DISTRIBUTION.test(l));
+  const block = end >= 0 ? lines.slice(0, end) : lines;
+  for (let i = block.length - 1; i >= 0; i--) {
+    const m = SIGNED_NAME.exec(block[i]);
+    if (!m) continue;
+    const parts = [m[1].trim()];
+    for (const next of block.slice(i + 1, i + 3)) {
+      if (CONTACT.test(next) || BODY_PARAGRAPH.test(next)) break;
+      parts.push(trimEnd(next));
+    }
+    return parts.filter(Boolean).join(', ');
+  }
+  return null;
+}
+
+/** "সভায় ৪০ জনের আপ্যায়ন…": the first head count before "অনুলিপি". */
+const HEAD_COUNT = /([০-৯0-9]{1,4})\s*জনের/u;
+function parseHeadCount(lines: string[]): number | null {
+  for (const line of lines) {
+    const m = HEAD_COUNT.exec(line);
+    if (m) {
+      const n = Number(toAsciiDigits(m[1]));
+      if (n > 0) return n;
+    }
+  }
+  return null;
+}
+
+/**
+ * v1.24: OCR digit repairs. A Latin "8" next to Bangla digits is "৪" ("8০" → "৪০"); a list number
+ * read with Latin look-alikes and "|" ("ob |" → "০৮।", "০৩ |" → "০৩।").
+ */
+const OCR_DIGIT = { o: '০', O: '০', b: '৮', '8': '৪' } as Record<
+  string,
+  string
+>;
+export function fixOcrDigits(line: string): string {
+  const out = line.replace(/8(?=[০-৯])|(?<=[০-৯])8/gu, '৪');
+  return out.replace(/^([০-৯0-9oOb8]{1,2})\s*[|।]\s*/u, (_m, num: string) => {
+    if (
+      !/[০-৯]/u.test(num) &&
+      !/^[oOb8]+$/u.test(num) &&
+      !/^[0-9]+$/u.test(num)
+    )
+      return _m;
+    const fixed = [...num].map((c) => OCR_DIGIT[c] ?? c).join('');
+    return `${fixed}। `;
+  });
 }
 
 /** Splits, normalizes and cuts the text at "অনুলিপি". */
 function noticeLines(raw: string): string[] {
-  const lines = applyOcrFixes(raw).split(/\r?\n/).map(collapse).filter(Boolean);
+  const lines = applyOcrFixes(raw)
+    .split(/\r?\n/)
+    .map(collapse)
+    .map(fixOcrDigits)
+    .filter(Boolean);
   const cut = lines.findIndex((l) => COPY_TO.test(l));
   return cut >= 0 ? lines.slice(0, cut) : lines;
 }
@@ -287,6 +425,8 @@ export function parseNotice(raw: string): ParsedNotice {
       })()
     : null;
   const participants = parseDistribution(lines);
+  const signatoryText = parseSignatory(lines);
+  const headCount = parseHeadCount(lines);
 
   if (!title) warnings.push(warning('TITLE_NOT_FOUND'));
   if (!dt?.date) warnings.push(warning('DATE_NOT_FOUND'));
@@ -308,6 +448,8 @@ export function parseNotice(raw: string): ParsedNotice {
     },
     chairText,
     participants: participants ?? [],
+    signatoryText,
+    headCount,
     warnings,
   };
 }

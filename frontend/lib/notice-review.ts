@@ -16,6 +16,8 @@ export type ReviewState =
    * "অতিথি" tag): automatically for a sure match, or by its button on a possible one. Dismissable.
    */
   | { kind: "guestAdded"; name: string }
+  /** v1.24 part 4: a group card after "সবাইকে যোগ করুন": "✓ যোগ হয়েছে — N জন". */
+  | { kind: "groupAdded"; count: number }
   /** collapsed: "বাদ দেওয়া হয়েছে · ফেরত আনুন" */
   | { kind: "dismissed" };
 
@@ -23,10 +25,11 @@ export type ReviewAction =
   | { type: "add"; person: FillPerson }
   | { type: "guest" }
   | { type: "addGuest"; name: string }
+  | { type: "addGroup"; count: number }
   | { type: "dismiss" }
   | { type: "undo" };
 
-export type ReviewSection = "sure" | "guest" | "maybe" | "unmatched";
+export type ReviewSection = "sure" | "guest" | "group" | "maybe" | "unmatched";
 export const reviewKey = (section: ReviewSection, line: number) => `${section}:${line}`;
 
 /**
@@ -40,12 +43,14 @@ export function reviewStep(state: ReviewState, action: ReviewAction): ReviewStat
   if (action.type === "add") return { kind: "added", person: action.person };
   if (action.type === "guest") return { kind: "guest" };
   if (action.type === "addGuest") return { kind: "guestAdded", name: action.name };
+  if (action.type === "addGroup") return { kind: "groupAdded", count: action.count };
   return { kind: "dismissed" };
 }
 
 /** Start states: sure lines already in the form are "added"; everything else is open. */
 export function initialReview(
-  plan: Pick<FillPlan, "sure" | "maybe" | "unmatched"> & Partial<Pick<FillPlan, "guestSure">>,
+  plan: Pick<FillPlan, "sure" | "maybe" | "unmatched"> &
+    Partial<Pick<FillPlan, "guestSure" | "groups">>,
 ) {
   const states: Record<string, ReviewState> = {};
   for (const s of plan.sure) {
@@ -56,6 +61,8 @@ export function initialReview(
   // v1.24 part 3: sure guest matches are added automatically.
   for (const g of plan.guestSure ?? [])
     states[reviewKey("guest", g.line)] = { kind: "guestAdded", name: g.guest.name };
+  // v1.24 part 4: group cards are never added automatically.
+  for (const g of plan.groups ?? []) states[reviewKey("group", g.line)] = { kind: "open" };
   for (const m of plan.maybe) states[reviewKey("maybe", m.line)] = { kind: "open" };
   for (const u of plan.unmatched) states[reviewKey("unmatched", u.line)] = { kind: "open" };
   return states;

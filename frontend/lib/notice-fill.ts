@@ -62,6 +62,36 @@ export interface SureLine {
   person: FillPerson;
   /** In the form after the fill (added now, or already there). False only when the form was full. */
   added: boolean;
+  /** v1.24 part 4: the signatory of the notice (line 0), added as a member. */
+  signatory?: boolean;
+}
+
+/** v1.24 part 4: a named ref of a group card (designation / wing), both languages. */
+export interface FillNamed {
+  id: string;
+  nameBn: string;
+  nameEn: string;
+}
+
+/**
+ * v1.24 part 4: a group line ("সিস্টেম এনালিস্ট (সকল), কম্পিউটার উইং"): its members are offered with
+ * "সবাইকে যোগ করুন (N জন)", never added automatically.
+ */
+export interface GroupLine {
+  line: number;
+  text: string;
+  designation: FillNamed | null;
+  wing: FillNamed | null;
+  members: FillPerson[];
+}
+
+/** The members a group card may still add: not the organizer, not people already in the form. */
+export function groupCandidates(
+  group: Pick<GroupLine, "members">,
+  excludeIds: readonly string[],
+): FillPerson[] {
+  const skip = new Set(excludeIds);
+  return group.members.filter((m) => !skip.has(m.id));
 }
 
 export interface MaybeLine {
@@ -73,6 +103,8 @@ export interface MaybeLine {
   candidates: FillPerson[];
   /** v1.24 part 3: possible guest directory entries ("<name> — অতিথি হিসেবে যোগ করুন"). */
   guestCandidates: FillGuest[];
+  /** v1.24 part 4: sent only for arrangements (a suggestion, never added automatically). */
+  arrangement: boolean;
 }
 
 export interface UnmatchedLine {
@@ -95,6 +127,10 @@ export interface FillPlan {
   sure: SureLine[];
   /** v1.24 part 3: sure guest directory matches, added to the guests automatically. */
   guestSure: SureGuestLine[];
+  /** v1.24 part 4: group cards. */
+  groups: GroupLine[];
+  /** v1.24 part 4: a head count named in the notice ("৪০ জনের"). */
+  headCount: number | null;
   maybe: MaybeLine[];
   unmatched: UnmatchedLine[];
   /** The counts of the summary box, as the backend sent them. */
@@ -175,17 +211,33 @@ export function planFill(
   }
 
   for (const s of res.participants.sure) add(s.match.officer);
+  // v1.24 part 4: a sure signatory joins as a member (never the organizer: `taken` holds them).
+  const sig = res.signatory;
+  const signatoryLines: SureLine[] = [];
+  // The organizer is always the logged-in user: a signatory who is the organizer adds nothing.
+  if (sig?.status === "sure" && sig.match && sig.match.officer.id !== opts.organizerId) {
+    add(sig.match.officer);
+    signatoryLines.push({
+      line: 0,
+      text: sig.text,
+      person: officerToPerson(sig.match.officer),
+      added: taken.has(sig.match.officer.id),
+      signatory: true,
+    });
+  }
   // `taken` now holds everyone in the form after the fill (the organizer counts as present).
-  const sureLines: SureLine[] = res.participants.sure.map((s) => ({
+  const sureLines: SureLine[] = [...signatoryLines, ...res.participants.sure.map((s) => ({
     line: s.line,
     text: s.text,
     person: officerToPerson(s.match.officer),
     added: taken.has(s.match.officer.id),
-  }));
+  }))];
 
   const { sure, maybe, unmatched } = res.participants;
   const guestSure = res.participants.guestSure ?? [];
-  const total = sure.length + guestSure.length + maybe.length + unmatched.length;
+  const groups = res.participants.groups ?? [];
+  const total =
+    sure.length + guestSure.length + groups.length + maybe.length + unmatched.length;
   return {
     method: res.method,
     values,
@@ -194,6 +246,14 @@ export function planFill(
     chair,
     sure: sureLines,
     guestSure: guestSure.map((g) => ({ line: g.line, text: g.text, guest: g.match.guest })),
+    groups: groups.map((g) => ({
+      line: g.line,
+      text: g.text,
+      designation: g.designationRef,
+      wing: g.wingRef,
+      members: g.members.map(officerToPerson),
+    })),
+    headCount: res.headCount ?? null,
     maybe: maybe.map((m) => ({
       line: m.line,
       text: m.text,
@@ -201,6 +261,7 @@ export function planFill(
       designation: m.designation,
       candidates: m.candidates.slice(0, 3).map((x) => officerToPerson(x.officer)),
       guestCandidates: (m.guestCandidates ?? []).slice(0, 3).map((x) => x.guest),
+      arrangement: m.arrangement === true,
     })),
     unmatched: unmatched.map((u) => ({
       line: u.line,

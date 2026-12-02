@@ -501,6 +501,34 @@ export const MESSAGE_CATALOG = {
     bn: 'একই Email ({email}) একাধিক অতিথি কর্মকর্তার জন্য দেওয়া যাবে না।',
     en: 'The same email ({email}) cannot be used for more than one guest officer.',
   },
+  WING_ALIAS_TAKEN: {
+    bn: '"{name}" নামটি আরেকটি উইংয়ের অন্য নাম হিসেবে আছে।',
+    en: '"{name}" is already another wing\'s extra name.',
+  },
+  WING_ALIAS_DUPLICATE: {
+    bn: 'একই অন্য নাম দুবার দেওয়া হয়েছে।',
+    en: 'The same extra name was given twice.',
+  },
+  WING_ALIASES_NOT_ARRAY: {
+    bn: 'অন্য নামের তালিকা দিন।',
+    en: 'Give the list of extra names.',
+  },
+  WING_ALIASES_MAX: {
+    bn: 'সর্বোচ্চ ২০টি অন্য নাম দেওয়া যাবে।',
+    en: 'At most 20 extra names are allowed.',
+  },
+  WING_ALIAS_NOT_STRING: {
+    bn: 'অন্য নাম লেখা হতে হবে।',
+    en: 'An extra name must be text.',
+  },
+  WING_ALIAS_EMPTY: {
+    bn: 'অন্য নাম খালি রাখা যাবে না।',
+    en: 'An extra name cannot be empty.',
+  },
+  WING_ALIAS_TOO_LONG: {
+    bn: 'অন্য নাম সর্বোচ্চ ২০০ অক্ষরের হতে পারে।',
+    en: 'An extra name can have at most 200 characters.',
+  },
   GUEST_DUPLICATE_CONTACT: {
     bn: 'একই অতিথি কর্মকর্তা একাধিকবার যোগ করা হয়েছে।',
     en: 'The same guest officer was added more than once.',

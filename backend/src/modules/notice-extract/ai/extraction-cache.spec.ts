@@ -15,6 +15,8 @@ function value(title: string): NoticeExtraction {
       agenda: null,
     },
     chairText: null,
+    signatoryText: null,
+    headCount: null,
     participants: [],
     warnings: [],
   };

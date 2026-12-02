@@ -35,8 +35,17 @@ export interface ParticipantLine {
   designation: string | null;
   /** Wing / office / project part. */
   wing: string | null;
-  /** "কর্মকর্তা (সকল), …": a group, never matched to one officer. */
+  /**
+   * A group, never matched to one officer: "কর্মকর্তা (সকল)", "সকল <designation>", "<designation> (সকল)",
+   * "<designation>গণ", "<wing>-এর সকল কর্মকর্তা". v1.24: `designation` is then the group's designation
+   * (null = every officer) and `wing` its wing (null = the whole office).
+   */
   isGroup: boolean;
+  /**
+   * v1.24: the line is sent only for arrangements (আপ্যায়ন, ব্যবস্থা গ্রহণ, আয়ন ব্যয়ন কর্মকর্তা …):
+   * offered as a possible match only, never added automatically.
+   */
+  isArrangement: boolean;
 }
 
 /** What an extractor returns (before officer matching). */
@@ -45,6 +54,10 @@ export interface NoticeExtraction {
   fields: ExtractedFields;
   /** The raw "সভাপতি" text (name + designation) or null. */
   chairText: string | null;
+  /** v1.24: the signatory (name + designation of the signature block) or null. Added as a member. */
+  signatoryText: string | null;
+  /** v1.24: a head count named in the notice ("৪০ জনের") or null. */
+  headCount: number | null;
   participants: ParticipantLine[];
   warnings: ExtractWarning[];
 }

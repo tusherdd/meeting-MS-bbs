@@ -13,6 +13,7 @@ holding TypeScript enum values (no native Postgres enums).
 erDiagram
     designations ||--o{ users : "has (RESTRICT)"
     wings ||--o{ users : "has (RESTRICT)"
+    wings ||--o{ wing_aliases : "extra names (CASCADE, v1.24)"
 
     users ||--o{ user_additional_charges : "holds (CASCADE)"
     designations |o--o{ user_additional_charges : "charge designation (RESTRICT, v1.16)"
@@ -57,6 +58,11 @@ erDiagram
         varchar nameBn
         varchar nameEn
         boolean isActive
+    }
+    wing_aliases {
+        uuid wingId FK "indexed (CASCADE)"
+        varchar name "extra name used in notices, max 200"
+        varchar nameKey UK "normalized; one alias belongs to one wing"
     }
     users {
         varchar loginEmail UK "lowercase CHECK"
@@ -304,6 +310,7 @@ erDiagram
 | `1795500000000-AppSettings` | `app_settings` key-value table (v1.21 part 2; v1.23 adds the storage keys, no schema change) |
 | `1795600000000-FileSoftDelete` | `deletedAt` (timestamptz) + `deletedReason` (varchar 30) on `meeting_decision_files`, `meeting_notice_files`, `meeting_attachments` (soft delete by the storage cleanup, v1.23) |
 | `1795700000000-GuestDirectory` | `guest_contacts` (guest directory "অতিথি তালিকা", v1.24); `meeting_guests`: designation and email nullable, + `organization`, `emailFromDirectory`, `guestContactId` (SET NULL); backfill of every existing guest, deduplicated by email, linked. `down` deletes guests without an email |
+| `1795800000000-WingAliases` | `wing_aliases` (extra names of a wing for the notice matching, v1.24 part 4): `wingId` (CASCADE, indexed), `name`, unique `nameKey` |
 
 Schema changes are made only through migrations (`synchronize` is always `false`):
 `npm run migration:generate -- src/database/migrations/<Name>`, then `npm run migration:run`.

@@ -678,6 +678,43 @@ the form UI. Module `modules/notice-extract/`.
   Part 3 (frontend): `tests/unit/notice-fill.test.ts` (response → form state), `e2e/v121-notice-fill.spec.ts` (endpoint
   mocked: notice field on top, fill, markers, sure / maybe / unmatched, confirm, cancel, 429 / 422).
 - **UI** (v1.21 part 3): the form part in §13.6 ("Fill from the notice").
+- **v1.24 part 4 — matching by designation and wing (owner request 2026-12-02).** Reference notice:
+  `docs/samples/v1.24/notice-computer-wing.pdf`; its OCR text is saved once as `notice-computer-wing.ocr.txt` next to it, so
+  tests never run OCR. OCR and AI modes alike (the AI schema gained `isArrangement` per line, `signatory`, `headCount`; for
+  a group the AI keeps its designation and wing).
+  - **Format:** also the heading "সভার বিজ্ঞপ্তি" and the labels with a "সভার" prefix ("সভার সভাপতি", "সভার তারিখ",
+    "সভার সময়", "সভার স্থান", "আলোচ্য সূচি"); the copy section starts at "অনুলিপি" or a heading ending with it ("সদয়
+    অবগতির জন্য অনুলিপি:") and is ignored completely (nobody added or suggested). OCR repairs: "8০" → "৪০", list numbers
+    "ob |" → "০৮।", "০৩ |" → "০৩।", a few misread words (`ocr-fixes.ts`).
+  - **"<designation>, <wing>" without a name:** exactly one active officer with that designation in that wing (additional
+    charges included) → **sure**, added automatically; several → **possible matches**, one button each (max 10); none →
+    the guest directory (§6.15), then "অতিথি হিসেবে যোগ করুন" (the name = the notice text as written). A line naming
+    another wing is searched in THAT wing.
+  - **Group lines** — "<designation> (সকল)", "সকল <designation>" (no wing = the whole office), "<designation>গণ",
+    "<wing>-এর সকল কর্মকর্তা" (every officer of the wing), "… সকল <designation>": `participants.groups[]` with
+    `designationRef`, `wingRef` and `members` (`resolveGroup()`). The form shows a **GROUP card** "<wing>-এর সকল
+    <designation> (N জন)" with "সবাইকে যোগ করুন (N জন)" — **never added automatically**; the button opens a dialog with every
+    name ticked, people can be unticked; the organizer, the president and anyone already added are left out
+    (`groupCandidates()`). A group whose designation / wing is unknown stays unmatched.
+  - **Chair:** "সভাপতি: <designation>, <wing>" without a name is matched the same way (sure → set automatically).
+  - **Signatory** (the "(name)" line of the signature block + designation): matched like the chair, response `signatory`;
+    a sure match is **added as a member** (tag "স্বাক্ষরকারী"). The organizer never changes: it is always the logged-in user
+    (a signatory who is the organizer adds nothing).
+  - **Arrangement lines** (আপ্যায়ন, ব্যবস্থা গ্রহণ, আয়ন ব্যয়ন কর্মকর্তা …): `maybe[].arrangement = true`, a suggestion only
+    (tag "শুধু ব্যবস্থার জন্য"), never added automatically.
+  - **Head count** ("৪০ জনের"): response `headCount`; above the review "নোটিশ অনুযায়ী প্রায় ৪০ জন · যোগ হয়েছে N জন" (N = the
+    organizer + participants + guests in the form).
+  - **Normalization** (`officer-matcher.ts`): address tails ignored (whole-token matching), Bangla digits = ASCII digits,
+    spelling variants (সহকারি = সহকারী, এ্যানালিস্ট = এনালিস্ট), possessive endings ("উইংয়ের", "উইং-এর" = "উইং"), English
+    names ("Computer Wing"), **wing aliases** and the nukta rules; a designation misread by OCR is found by similarity
+    (≥ 0.85).
+  - **Wing aliases** ("অন্য নাম"): table `wing_aliases` (migration `WingAliases1795800000000`); `PUT /wings/:id/aliases`
+    (ADMIN, replaces the list, one name belongs to one wing → 409, audited `WING_UPDATE`); `GET /wings` returns `aliases`; the
+    wings admin page has an "অন্য নাম" button per wing.
+  - Tests: `match/notice-v124.spec.ts` (the fixture: chair = the Computer wing director, line 03 sure, lines 01 02 05 07 08 09
+    group cards with counts, line 10 a suggestion, the copy lines ignored, the signatory, the head count 40; every group
+    pattern and normalization), `officer-matcher.spec.ts`, `ai-reply.spec.ts`, `test/notice-extract-v124.e2e-spec.ts`,
+    frontend `notice-fill.test.ts`, `notice-review.test.ts`, `e2e/v124-notice-groups.spec.ts`.
 
 ### 6.13 App settings "সেটিংস" (v1.21 part 2, owner request 2026-11-25)
 - Table `app_settings` (key-value, §7), module `modules/settings/`. A missing row = the default.
@@ -753,6 +790,7 @@ All tables have `id` (uuid), `createdAt`, `updatedAt`.
 
 - **designations**: nameBn, nameEn, priority (int), isActive, officeReportScope (`NONE` | `WING` | `OFFICE`, v1.15, §6.10)
 - **wings**: nameBn, nameEn, isActive
+- **wing_aliases** (v1.24 part 4): wingId (→ wings, CASCADE, indexed), name, nameKey (normalized, unique) — §6.12
 - **users**: loginEmail (unique, citext/lowercased), notificationEmail, pendingNotificationEmail,
   notificationEmailTokenHash, notificationEmailTokenExpiresAt, passwordHash, nameBn, nameEn,
   mobile, mobileAlt, officePhone, fax, photoPath, designationId → designations (nullable only for the
@@ -849,6 +887,7 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | POST | `/wings` | 🛡 | Create |
 | PATCH | `/wings/:id` | 🛡 | Update |
 | DELETE | `/wings/:id` | 🛡 | Delete only if unused |
+| PUT | `/wings/:id/aliases` | 🛡 | v1.24: replace the extra names ("অন্য নাম") used by the notice matching |
 
 ### Change requests (admin)
 | Method | Path | Access | Purpose |
@@ -1176,6 +1215,11 @@ and DEPLOY.md Part B (§14). No migration, no API change.
 Release **v1.24** prompt 1 (2026-12-02, no tag; progress in `docs/progress/v1.24.md`): part 1 — the request id
 ("অনুরোধ নম্বর") only for a SUPER_ADMIN (§9.15, §13.5); part 2 — buttons and cards of the notice-fill review and the
 shared button variants officer / guest / dismiss (§13.23). No migration, no new message code.
+Prompt 3, part 4 (2026-12-02, no tag): notice matching by designation and wing — sure / possible / group cards / chair /
+signatory / arrangement lines / head count / the copy section ignored, normalization and wing aliases (§6.12). Migration
+`WingAliases1795800000000`. New message codes: `WING_ALIAS_TAKEN`, `WING_ALIAS_DUPLICATE`, `WING_ALIASES_NOT_ARRAY`,
+`WING_ALIASES_MAX`, `WING_ALIAS_NOT_STRING`, `WING_ALIAS_EMPTY`, `WING_ALIAS_TOO_LONG`. Response fields `signatory`,
+`headCount`, `participants.groups`, `maybe[].arrangement`.
 Prompt 2, part 3 (2026-12-02, no tag): the guest directory "অতিথি তালিকা" (§6.15); guests need only a name (designation,
 organization and email optional; no email → no mails, §6.7); guest matching in the notice fill. Migration
 `GuestDirectory1795700000000` (with backfill). New message codes: `GUEST_DUPLICATE_CONTACT`, `GUEST_ORGANIZATION_REQUIRED`,

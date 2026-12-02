@@ -174,6 +174,12 @@ export class MaybeParticipantDto extends ParsedLineDto {
       'v1.24: up to 3 guest directory entries ("<name> — অতিথি হিসেবে যোগ করুন"), best first',
   })
   guestCandidates!: GuestCandidateDto[];
+
+  @ApiProperty({
+    description:
+      'v1.24: the line is sent only for arrangements (আপ্যায়ন, ব্যবস্থা গ্রহণ): a suggestion, never added automatically',
+  })
+  arrangement!: boolean;
 }
 
 export const UNMATCHED_REASONS = ['group', 'not-found', 'ambiguous'] as const;
@@ -185,6 +191,33 @@ export class UnmatchedParticipantDto extends ParsedLineDto {
       'group = "কর্মকর্তা (সকল)" etc.; not-found = no officer fits; ambiguous = a line without a name fits several officers',
   })
   reason!: (typeof UNMATCHED_REASONS)[number];
+}
+
+/**
+ * v1.24: a group line ("সিস্টেম এনালিস্ট (সকল), কম্পিউটার উইং", "সকল উপপরিচালক", "<wing>-এর সকল কর্মকর্তা").
+ * Never added automatically: the form offers "সবাইকে যোগ করুন (N জন)" with a list to untick.
+ */
+export class GroupParticipantDto extends ParsedLineDto {
+  @ApiProperty({
+    type: ExtractNamedRefDto,
+    nullable: true,
+    description: 'The group designation; null = every officer of the wing',
+  })
+  designationRef!: ExtractNamedRefDto | null;
+
+  @ApiProperty({
+    type: ExtractNamedRefDto,
+    nullable: true,
+    description: 'The group wing; null = the whole office',
+  })
+  wingRef!: ExtractNamedRefDto | null;
+
+  @ApiProperty({
+    type: [MatchedOfficerDto],
+    description:
+      'Active officers with that designation in that wing (additional charges included)',
+  })
+  members!: MatchedOfficerDto[];
 }
 
 export class ExtractedParticipantsDto {
@@ -203,6 +236,13 @@ export class ExtractedParticipantsDto {
       'v1.24: lines without an officer that match one guest directory entry for sure (the form adds them as guests)',
   })
   guestSure!: SureGuestParticipantDto[];
+
+  @ApiProperty({
+    type: [GroupParticipantDto],
+    description:
+      'v1.24: group lines with their members (never added automatically)',
+  })
+  groups!: GroupParticipantDto[];
 }
 
 export class ExtractedChairDto {
@@ -264,6 +304,22 @@ export class NoticeExtractResponseDto {
     description: 'null when the notice has no "সভাপতি" line',
   })
   chair!: ExtractedChairDto | null;
+
+  @ApiProperty({
+    type: ExtractedChairDto,
+    nullable: true,
+    description:
+      'v1.24: the signatory of the notice (signature block), matched like the chair; a sure match is added as a member. Never the organizer.',
+  })
+  signatory!: ExtractedChairDto | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 40,
+    description: 'v1.24: a head count named in the notice ("৪০ জনের")',
+  })
+  headCount!: number | null;
 
   @ApiProperty({ type: ExtractedParticipantsDto })
   participants!: ExtractedParticipantsDto;

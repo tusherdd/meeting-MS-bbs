@@ -1,3 +1,5 @@
+import { normalizeBangla } from '../../../common/utils/bangla';
+import { toAsciiDigits } from '../../../common/utils/digits';
 import { applyOcrFixes } from '../parse/ocr-fixes';
 import { similarity } from './similarity';
 
@@ -14,8 +16,12 @@ import { similarity } from './similarity';
  *   same way — so "এইচ, এম, ফিরোজ" equals "এইচ.এম. ফিরোজ" and "এইচএম ফিরোজ".
  * - Score = name similarity (Levenshtein ratio) + 0.10 when a designation of the officer (main or
  *   structured additional charge) is in the line + 0.05 for the wing.
- * - Lines without a name: designation (+ wing when the line names one) only, and only when
- *   exactly ONE officer fits. Group lines ("কর্মকর্তা (সকল)") are never matched.
+ * - Lines without a name: designation (+ wing when the line names one): exactly ONE officer fits → sure;
+ *   v1.24: several → possible matches (one button each); none → unmatched (guest directory next).
+ *   Group lines are never matched to one officer (resolveGroup() lists their members instead).
+ * - v1.24 normalization: Bangla digits = ASCII digits; spelling variants (সহকারি = সহকারী); a
+ *   possessive ending is ignored ("উইংয়ের" / "উইং-এর" = "উইং"); English names and admin-defined wing
+ *   aliases count like the Bangla name; a designation misread by OCR is found by similarity (≥ 0.85).
  */
 
 export interface NamedRef {
@@ -108,14 +114,36 @@ const JOIN_NEXT = new Set(['উপ', 'মহা', 'যুগ্ম'].map((s) => 
 const PUNCTUATION = /(?:[.,:;()[\]{}"'`‘’“”\-–—।/\\|!?]|ঃ)+/gu;
 const JOINERS = /[\u200c\u200d]/g;
 
+/** v1.24: spelling variants written both ways in notices (stored nukta form). */
+const VARIANTS = new Map(
+  [
+    ['সহকারি', 'সহকারী'],
+    ['এ্যানালিস্ট', 'এনালিস্ট'],
+    ['অ্যানালিস্ট', 'এনালিস্ট'],
+  ].map(([a, b]) => [normalizeBangla(a), normalizeBangla(b)] as const),
+);
+/** "উইংয়ের", "উইংএর", "মহাপরিচালকের" → the word without the possessive ending. */
+const POSSESSIVE_END = new RegExp(normalizeBangla('(?:য়ের|এর|ের)$'), 'u');
+/** Stand-alone possessive tokens left by "উইং-এর" → "উইং এর". */
+const POSSESSIVE_TOKEN = new Set(['এর', 'র'].map((s) => normalizeBangla(s)));
+
+function normalizeWord(word: string): string {
+  const w = VARIANTS.get(word) ?? word;
+  // Only longer words: a short name such as "শের" stays as written.
+  if ([...w].length > 4 && POSSESSIVE_END.test(w))
+    return w.replace(POSSESSIVE_END, '');
+  return w;
+}
+
 /** Normalized tokens of a text (see the file comment). */
 export function normalizeTokens(text: string): string[] {
-  const words = applyOcrFixes(text)
+  const words = toAsciiDigits(applyOcrFixes(text))
     .replace(JOINERS, '')
     .toLowerCase()
     .replace(PUNCTUATION, ' ')
     .split(/\s+/u)
-    .filter(Boolean);
+    .filter((w) => w && !POSSESSIVE_TOKEN.has(w))
+    .map(normalizeWord);
   const out: string[] = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
@@ -146,12 +174,12 @@ interface PreparedRef {
   variants: string[][];
 }
 
-function prepareRef(ref: NamedRef): PreparedRef {
+function prepareRef(ref: NamedRef, extra: readonly string[] = []): PreparedRef {
   return {
     id: ref.id,
-    variants: [normalizeTokens(ref.nameBn), normalizeTokens(ref.nameEn)].filter(
-      (v) => v.length > 0,
-    ),
+    variants: [ref.nameBn, ref.nameEn, ...extra]
+      .map(normalizeTokens)
+      .filter((v) => v.length > 0),
   };
 }
 
@@ -190,10 +218,18 @@ export interface OfficerIndex {
   officers: PreparedOfficer[];
   designations: PreparedRef[];
   wings: PreparedRef[];
+  /** v1.24: the refs themselves (labels of group cards). */
+  designationRefs: Map<string, NamedRef>;
+  wingRefs: Map<string, NamedRef>;
 }
 
+/**
+ * v1.24: `wingAliases` = extra names of a wing (admin page "অন্য নাম"), by wing id. They are searched
+ * like the Bangla and English names.
+ */
 export function buildOfficerIndex(
   officers: ReadonlyArray<OfficerRecord>,
+  wingAliases: ReadonlyMap<string, readonly string[]> = new Map(),
 ): OfficerIndex {
   const designations = new Map<string, NamedRef>();
   const wings = new Map<string, NamedRef>();
@@ -225,9 +261,33 @@ export function buildOfficerIndex(
   });
   return {
     officers: prepared,
-    designations: [...designations.values()].map(prepareRef),
-    wings: [...wings.values()].map(prepareRef),
+    designations: [...designations.values()].map((d) => prepareRef(d)),
+    wings: [...wings.values()].map((w) => prepareRef(w, wingAliases.get(w.id))),
+    designationRefs: designations,
+    wingRefs: wings,
   };
+}
+
+/** v1.24: designations named in a text — whole tokens, else the closest name by similarity (OCR). */
+const FUZZY_DESIGNATION = 0.85;
+function findDesignations(
+  tokens: string[],
+  segment: string | null | undefined,
+  index: OfficerIndex,
+): Set<string> {
+  const exact = findRefs(tokens, index.designations);
+  if (exact.size > 0 || !segment) return exact;
+  const joined = normalizeTokens(segment).join('');
+  if (!joined) return exact;
+  let best: { id: string; score: number } | null = null;
+  for (const ref of index.designations) {
+    for (const v of ref.variants) {
+      const score = similarity(joined, v.join(''));
+      if (score >= FUZZY_DESIGNATION && (!best || score > best.score))
+        best = { id: ref.id, score };
+    }
+  }
+  return best ? new Set([best.id]) : exact;
 }
 
 /** Best similarity of the officer's name with the first tokens of the line (whole line, see top). */
@@ -253,7 +313,12 @@ interface MatchInput {
   /** Whether the line names a person (parser: a name after "জনাব" etc.). */
   hasName: boolean;
   isGroup: boolean;
+  /** v1.24: the parsed designation part (for the similarity fallback). */
+  designation?: string | null;
 }
+
+/** v1.24: at most this many possible matches for a line without a name. */
+const MAX_DESIGNATION_MAYBE = 10;
 
 function round(n: number): number {
   return Math.round(n * 100) / 100;
@@ -262,7 +327,7 @@ function round(n: number): number {
 export function matchLine(input: MatchInput, index: OfficerIndex): LineMatch {
   if (input.isGroup) return { status: 'unmatched', reason: 'group' };
   const tokens = normalizeTokens(input.text);
-  const designations = findRefs(tokens, index.designations);
+  const designations = findDesignations(tokens, input.designation, index);
   const wings = findRefs(tokens, index.wings);
 
   const flags = (o: PreparedOfficer) => {
@@ -288,10 +353,24 @@ export function matchLine(input: MatchInput, index: OfficerIndex): LineMatch {
           (wings.size === 0 || (p.wingId !== null && wings.has(p.wingId))),
       ),
     );
-    if (fits.length !== 1)
+    if (fits.length === 0) return { status: 'unmatched', reason: 'not-found' };
+    if (fits.length > 1)
+      // v1.24: several officers fit → one button each.
       return {
-        status: 'unmatched',
-        reason: fits.length === 0 ? 'not-found' : 'ambiguous',
+        status: 'maybe',
+        candidates: fits
+          .slice()
+          .sort((a, b) =>
+            a.officer.nameBn.localeCompare(b.officer.nameBn, 'bn'),
+          )
+          .slice(0, MAX_DESIGNATION_MAYBE)
+          .map((o) => ({
+            officer: o.officer,
+            nameScore: 1,
+            score: 1,
+            ...flags(o),
+            designationMatch: true,
+          })),
       };
     const f = flags(fits[0]);
     return {
@@ -333,4 +412,52 @@ export function matchLine(input: MatchInput, index: OfficerIndex): LineMatch {
     (best.nameScore >= SURE_NAME_WITH_DESIGNATION && best.designationMatch);
   if (clearLead && strongName) return { status: 'sure', candidate: best };
   return { status: 'maybe', candidates: scored.slice(0, MAX_MAYBE) };
+}
+
+/**
+ * v1.24: the members of a group line ("<designation> (সকল), <wing>", "সকল <designation>",
+ * "<wing>-এর সকল কর্মকর্তা"): every active officer with a post (main or additional charge) of that
+ * designation in that wing. No designation = every officer of the wing; no wing = the whole office.
+ * Null when neither a designation nor a wing could be found (stays an unmatched group).
+ */
+export function resolveGroup(
+  input: { text: string; designation: string | null; wing: string | null },
+  index: OfficerIndex,
+): {
+  designation: NamedRef | null;
+  wing: NamedRef | null;
+  members: OfficerRecord[];
+} | null {
+  const designationIds = input.designation
+    ? findDesignations(
+        normalizeTokens(input.designation),
+        input.designation,
+        index,
+      )
+    : new Set<string>();
+  const wingIds = findRefs(
+    normalizeTokens(input.wing ?? input.text),
+    index.wings,
+  );
+  if (input.designation && designationIds.size === 0) return null;
+  if (designationIds.size === 0 && wingIds.size === 0) return null;
+  const members = index.officers
+    .filter((o) =>
+      o.posts.some(
+        (p) =>
+          (designationIds.size === 0 || designationIds.has(p.designationId)) &&
+          (wingIds.size === 0 || (p.wingId !== null && wingIds.has(p.wingId))),
+      ),
+    )
+    .map((o) => o.officer)
+    .sort((a, b) => a.nameBn.localeCompare(b.nameBn, 'bn'));
+  const first = <T>(ids: Set<string>, refs: Map<string, T>) => {
+    const [id] = [...ids];
+    return id ? (refs.get(id) ?? null) : null;
+  };
+  return {
+    designation: first(designationIds, index.designationRefs),
+    wing: first(wingIds, index.wingRefs),
+    members,
+  };
 }

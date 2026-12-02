@@ -26,6 +26,7 @@ import { UserRole } from '../users/enums/user-role.enum';
 import type { NoticeExtractResponseDto } from './dto/notice-extract.dto';
 import { NoticeReader, type NoticeReadMeta } from './extractors/notice-reader';
 import { GuestContact } from '../guests/entities/guest-contact.entity';
+import { WingAlias } from '../wings/entities/wing-alias.entity';
 import type { GuestRecord } from './match/guest-matcher';
 import { buildExtractResponse } from './match/notice-matching';
 
@@ -100,6 +101,7 @@ export class NoticeExtractService {
         result.extraction,
         await this.loadOfficers(),
         await this.loadGuests(),
+        await this.loadWingAliases(),
       );
       await this.logAudit(actor, ip, true, started, meta);
       return response;
@@ -167,6 +169,17 @@ export class NoticeExtractService {
       designation: c.designation,
       organization: c.organization,
     }));
+  }
+
+  /** v1.24: extra names of the wings ("অন্য নাম", wings admin page), by wing id. */
+  private async loadWingAliases(): Promise<Map<string, string[]>> {
+    const rows = await this.dataSource
+      .getRepository(WingAlias)
+      .find({ select: { wingId: true, name: true } });
+    const out = new Map<string, string[]>();
+    for (const r of rows)
+      out.set(r.wingId, [...(out.get(r.wingId) ?? []), r.name]);
+    return out;
   }
 
   /** Active officers (never the SUPER_ADMIN) with designation, wing and structured charges. */

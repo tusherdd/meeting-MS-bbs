@@ -53,7 +53,7 @@ describe("initialReview", () => {
         { line: 1, text: "a", person: person("a"), added: true },
         { line: 2, text: "b", person: person("b"), added: false },
       ],
-      maybe: [{ ...line(3), candidates: [person("c")], guestCandidates: [] }],
+      maybe: [{ ...line(3), candidates: [person("c")], guestCandidates: [], arrangement: false }],
       unmatched: [{ ...line(4), reason: "not-found" }],
     });
     expect(states).toEqual({
@@ -116,5 +116,24 @@ describe("v1.24 part 3: guests from the guest directory", () => {
     expect(added).toEqual({ kind: "guestAdded", name: "ক" });
     expect(reviewStep(added, { type: "add", person: person("a") })).toBe(added);
     expect(reviewStep(added, { type: "undo" })).toBe(added);
+  });
+});
+
+describe("v1.24 part 4: group cards", () => {
+  it("start open; \"সবাইকে যোগ করুন\" → groupAdded; dismiss / undo as usual", () => {
+    const states = initialReview({
+      sure: [],
+      maybe: [],
+      unmatched: [],
+      groups: [{ line: 2, text: "প্রোগ্রামার (সকল)", designation: null, wing: null, members: [] }],
+    });
+    const key = reviewKey("group", 2);
+    expect(states[key]).toEqual(open);
+    expect(reviewReducer(states, { type: "addGroup", count: 3, key })[key]).toEqual({
+      kind: "groupAdded",
+      count: 3,
+    });
+    const dismissed = reviewReducer(states, { type: "dismiss", key });
+    expect(reviewReducer(dismissed, { type: "undo", key })[key]).toEqual(open);
   });
 });

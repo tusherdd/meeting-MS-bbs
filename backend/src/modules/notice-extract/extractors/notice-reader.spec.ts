@@ -25,6 +25,8 @@ function extraction(method: 'OCR' | 'AI'): NoticeExtraction {
       agenda: null,
     },
     chairText: null,
+    signatoryText: null,
+    headCount: null,
     participants: [],
     warnings: [{ code: 'DATE_NOT_FOUND', message: 'x' }],
   };

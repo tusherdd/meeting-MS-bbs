@@ -38,6 +38,7 @@ export function wingOptions(
       nameEn: current.nameEn ?? "",
       isActive: false,
       userCount: 0,
+      aliases: [],
       createdAt: "",
       updatedAt: "",
     });

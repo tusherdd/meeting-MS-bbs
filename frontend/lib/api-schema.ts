@@ -468,6 +468,23 @@ export interface paths {
         patch: operations["WingsController_update"];
         trace?: never;
     };
+    "/api/v1/wings/{id}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the extra names ("অন্য নাম") of a wing used by the notice matching (ADMIN, v1.24) */
+        put: operations["WingsController_setAliases"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile": {
         parameters: {
             query?: never;
@@ -1911,6 +1928,13 @@ export interface components {
              * @example 23
              */
             userCount: number;
+            /**
+             * @description v1.24: extra names used by the notice matching ("অন্য নাম")
+             * @example [
+             *       "আইসিটি উইং"
+             *     ]
+             */
+            aliases: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1943,6 +1967,16 @@ export interface components {
              * @example true
              */
             isActive: boolean;
+        };
+        WingAliasesDto: {
+            /**
+             * @description Each 1–200 characters; an empty list removes all
+             * @example [
+             *       "আইসিটি উইং",
+             *       "ICT Wing"
+             *     ]
+             */
+            aliases: string[];
         };
         ProfileResponseDto: {
             /** Format: uuid */
@@ -2969,6 +3003,8 @@ export interface components {
             candidates: components["schemas"]["MatchCandidateDto"][];
             /** @description v1.24: up to 3 guest directory entries ("<name> — অতিথি হিসেবে যোগ করুন"), best first */
             guestCandidates: components["schemas"]["GuestCandidateDto"][];
+            /** @description v1.24: the line is sent only for arrangements (আপ্যায়ন, ব্যবস্থা গ্রহণ): a suggestion, never added automatically */
+            arrangement: boolean;
         };
         UnmatchedParticipantDto: {
             /**
@@ -3000,12 +3036,32 @@ export interface components {
             wing: string | null;
             match: components["schemas"]["GuestCandidateDto"];
         };
+        GroupParticipantDto: {
+            /**
+             * @description 1-based position in the distribution list
+             * @example 3
+             */
+            line: number;
+            /** @description The cleaned line */
+            text: string;
+            name: string | null;
+            designation: string | null;
+            wing: string | null;
+            /** @description The group designation; null = every officer of the wing */
+            designationRef: components["schemas"]["ExtractNamedRefDto"] | null;
+            /** @description The group wing; null = the whole office */
+            wingRef: components["schemas"]["ExtractNamedRefDto"] | null;
+            /** @description Active officers with that designation in that wing (additional charges included) */
+            members: components["schemas"]["MatchedOfficerDto"][];
+        };
         ExtractedParticipantsDto: {
             sure: components["schemas"]["SureParticipantDto"][];
             maybe: components["schemas"]["MaybeParticipantDto"][];
             unmatched: components["schemas"]["UnmatchedParticipantDto"][];
             /** @description v1.24: lines without an officer that match one guest directory entry for sure (the form adds them as guests) */
             guestSure: components["schemas"]["SureGuestParticipantDto"][];
+            /** @description v1.24: group lines with their members (never added automatically) */
+            groups: components["schemas"]["GroupParticipantDto"][];
         };
         ExtractWarningDto: {
             /** @example DATE_NOT_FOUND */
@@ -3022,6 +3078,13 @@ export interface components {
             fields: components["schemas"]["ExtractedFieldsDto"];
             /** @description null when the notice has no "সভাপতি" line */
             chair: components["schemas"]["ExtractedChairDto"] | null;
+            /** @description v1.24: the signatory of the notice (signature block), matched like the chair; a sure match is added as a member. Never the organizer. */
+            signatory: components["schemas"]["ExtractedChairDto"] | null;
+            /**
+             * @description v1.24: a head count named in the notice ("৪০ জনের")
+             * @example 40
+             */
+            headCount: number | null;
             participants: components["schemas"]["ExtractedParticipantsDto"];
             warnings: components["schemas"]["ExtractWarningDto"][];
         };
@@ -4793,6 +4856,55 @@ export interface operations {
                 content?: never;
             };
             /** @description English name already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WingsController_setAliases: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WingAliasesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WingResponseDto"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wing not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A name belongs to another wing, or is given twice */
             409: {
                 headers: {
                     [name: string]: unknown;

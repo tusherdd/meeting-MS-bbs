@@ -510,6 +510,20 @@ export const en: Messages = {
     /** v1.24 part 3: a guest directory entry offered by the notice. */
     addGuestCandidate: (name: string) => `${name} — Add as guest`,
     guestTag: "Guest",
+    /** v1.24 part 4: group lines, head count, signatory, arrangement lines (SPEC.md §6.12). */
+    groupsTitle: "Group lines",
+    groupLabel: (wing: string | null, designation: string | null, count: string) =>
+      `All ${designation ?? "officers"}${wing ? ` of ${wing}` : ""} (${count})`,
+    groupAddAll: (count: string) => `Add everyone (${count})`,
+    groupNone: "Nobody left to add (organizer, president or already added).",
+    groupModalTitle: "Add everyone?",
+    groupModalHint: "Untick anyone you do not want to add.",
+    groupModalConfirm: (count: string) => `Add (${count})`,
+    groupAdded: (count: string) => `Added — ${count}`,
+    headCount: (expected: string, added: string) =>
+      `About ${expected} people according to the notice · ${added} added`,
+    signatoryTag: "Signatory",
+    arrangementTag: "Arrangements only",
     dismiss: "Dismiss",
     /** v1.24 part 2: the review cards (SPEC.md §13.23). Odd parts of `instruction` are bold. */
     instruction: [
@@ -955,6 +969,12 @@ export const en: Messages = {
     savedItem: "Saved.",
     deleted: "Deleted.",
     delete: "Delete",
+    /** v1.24 part 4: extra names of a wing for the notice matching. */
+    aliases: "Other names",
+    aliasesFor: (name: string) => `${name}: other names`,
+    aliasesHint: "Names the notices use for this wing (one per line), e.g. \"ICT Wing\".",
+    aliasesSave: "Save",
+    aliasesSaved: "The other names were saved.",
     deleteDisabled:
       "Officers still have this designation or wing, so it cannot be deleted. Move them to another one or deactivate them first.",
     deleteTitle: "Delete permanently?",
