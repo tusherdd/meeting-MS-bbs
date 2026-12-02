@@ -301,7 +301,9 @@ describe('v1.21: fill the meeting form from the notice + app settings (e2e)', ()
       expect(all).not.toContain(NAMES.copy);
       expect(all).not.toContain(ids.copy);
       expect(all).not.toContain('অফিস কপি');
-      expect(all).not.toContain('করিম উদ্দিন');
+      // v1.24 (SPEC.md §6.12): the signatory is reported in `signatory`, never as a participant line.
+      expect(JSON.stringify(body.participants)).not.toContain('করিম উদ্দিন');
+      expect(body.signatory?.name).toBe('মোঃ করিম উদ্দিন');
     });
 
     it('stores nothing and audits only method / success / duration', async () => {
