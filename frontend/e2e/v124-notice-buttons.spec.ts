@@ -141,7 +141,8 @@ test("hover and focus: officer, guest and dismiss buttons", async ({ browser }) 
     await candidate.hover();
     await expect.poll(() => style(candidate, "background-color")).toBe("rgb(1, 86, 63)");
     await expect.poll(() => style(candidate, "color")).toBe("rgb(255, 255, 255)");
-    expect(await style(candidate, "transform")).not.toBe("none");
+    // Tailwind v4 writes the lift to the CSS `translate` property (not `transform`).
+    await expect.poll(() => style(candidate, "translate")).toMatch(/-1px/);
     expect(await style(candidate, "box-shadow")).not.toBe("none");
 
     const guest = maybe.getByRole("button", { name: bn.noticeFill.addAsGuest });
