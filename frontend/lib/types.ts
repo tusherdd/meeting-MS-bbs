@@ -91,6 +91,13 @@ export type StoragePreview = S["StoragePreviewDto"];
 export type NoticeExtractResult = S["NoticeExtractResponseDto"];
 export type NoticeMatchedOfficer = S["MatchedOfficerDto"];
 export type NoticeUnmatchedReason = S["UnmatchedParticipantDto"]["reason"];
+/** v1.24: a guest directory entry in the notice result (never email or phone). */
+export type NoticeMatchedGuest = S["MatchedGuestDto"];
+// v1.24 part 3: the guest directory "অতিথি তালিকা" (SPEC.md §6.15).
+export type GuestSuggestion = S["GuestSuggestionDto"];
+export type GuestContact = S["GuestContactDto"];
+export type UpdateGuestContactInput = S["UpdateGuestContactDto"];
+export type GuestSuggestField = "name" | "designation" | "organization";
 export type EmailOutboxItem = S["EmailOutboxItemDto"];
 export type EmailStatus = EmailOutboxItem["status"];
 export type AuditAction = AuditLogItem["action"];

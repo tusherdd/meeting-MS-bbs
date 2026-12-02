@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { ClampedText } from "@/components/ui/clamped-text";
 import type { FillPerson } from "@/lib/notice-fill";
 import type { ReviewState } from "@/lib/notice-review";
@@ -70,11 +71,25 @@ export function useCandidateDetail() {
     [names.maybe(p.designation), names.maybe(p.wing)].filter(Boolean).join(" · ");
 }
 
+/** v1.24 part 3: the purple "অতিথি" / "Guest" tag. */
+export function GuestTag() {
+  const f = useT().noticeFill;
+  return (
+    <span
+      className="rounded-full bg-guest-tag px-2 text-xs font-semibold text-guest-tag-text"
+      data-guest-tag
+    >
+      {f.guestTag}
+    </span>
+  );
+}
+
 export function ReviewCard({
   state,
   text,
   badge,
   onUndo,
+  onDismiss,
   children,
 }: {
   state: ReviewState;
@@ -83,12 +98,38 @@ export function ReviewCard({
   /** A short note next to "নোটিশে লেখা:" (e.g. "a group, not one officer"). */
   badge?: string | null;
   onUndo: () => void;
+  /** v1.24 part 3: "বাদ দিন" on a guest added from the guest directory. */
+  onDismiss?: () => void;
   /** The actions of an open card. */
   children?: ReactNode;
 }) {
   const t = useT();
   const f = t.noticeFill;
   const names = useNames();
+
+  if (state.kind === "guestAdded") {
+    return (
+      <li
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5 text-brand-900"
+        data-review-state="guestAdded"
+      >
+        <span className="flex flex-wrap items-center gap-2">
+          <span>
+            <span aria-hidden="true" data-v124-glyph>
+              {"\u2713"}
+            </span>{" "}
+            {f.addedPrefix} <strong className="font-bold">{state.name}</strong>
+          </span>
+          <GuestTag />
+        </span>
+        {onDismiss && (
+          <Button variant="dismiss" size="sm" onClick={onDismiss}>
+            {f.dismiss}
+          </Button>
+        )}
+      </li>
+    );
+  }
 
   if (state.kind === "added") {
     const designation = names.maybe(state.person.designation);

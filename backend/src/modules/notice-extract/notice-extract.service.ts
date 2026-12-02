@@ -25,7 +25,12 @@ import { User } from '../users/entities/user.entity';
 import { UserRole } from '../users/enums/user-role.enum';
 import type { NoticeExtractResponseDto } from './dto/notice-extract.dto';
 import { NoticeReader, type NoticeReadMeta } from './extractors/notice-reader';
+import { GuestContact } from '../guests/entities/guest-contact.entity';
+import type { GuestRecord } from './match/guest-matcher';
 import { buildExtractResponse } from './match/notice-matching';
+
+/** v1.24: the guest directory entries the notice lines are compared with (most used first). */
+const MAX_GUESTS_TO_MATCH = 5000;
 import type { OfficerRecord } from './match/officer-matcher';
 import { NOTICE_EXTRACT_MESSAGES as MSG } from './notice-extract.messages';
 
@@ -94,6 +99,7 @@ export class NoticeExtractService {
       const response = buildExtractResponse(
         result.extraction,
         await this.loadOfficers(),
+        await this.loadGuests(),
       );
       await this.logAudit(actor, ip, true, started, meta);
       return response;
@@ -140,6 +146,27 @@ export class NoticeExtractService {
       },
       ip,
     });
+  }
+
+  /**
+   * v1.24: the guest directory for matching (most used first, capped). Only id, name, designation
+   * and organization are read — never email or phone, so they cannot reach the response.
+   */
+  private async loadGuests(): Promise<GuestRecord[]> {
+    const rows = await this.dataSource
+      .getRepository(GuestContact)
+      .createQueryBuilder('c')
+      .select(['c.id', 'c.name', 'c.designation', 'c.organization'])
+      .orderBy('c.useCount', 'DESC')
+      .addOrderBy('c.id', 'ASC')
+      .take(MAX_GUESTS_TO_MATCH)
+      .getMany();
+    return rows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      designation: c.designation,
+      organization: c.organization,
+    }));
   }
 
   /** Active officers (never the SUPER_ADMIN) with designation, wing and structured charges. */

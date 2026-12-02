@@ -57,6 +57,9 @@
   --color-info-tint-strong: #dbeafe;
   --color-maybe-chip: #fef3c7;
   --color-maybe-chip-text: #78350f;
+  /* v1.24 part 3: the purple "অতিথি" / "Guest" tag of a guest added from the guest directory. */
+  --color-guest-tag: #f3e8ff;
+  --color-guest-tag-text: #6b21a8;
 
   --color-brand-50: #f4f8f6;
   --color-brand-100: #e3efea;

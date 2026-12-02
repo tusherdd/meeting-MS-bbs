@@ -214,7 +214,9 @@ export function ReportMeetingsTable({
                 // Guest officers are listed under the meeting only; they are never counted.
                 <p className="mt-1 text-xs text-slate-600" data-testid="report-guests">
                   <span className="font-semibold">{t.reports.guests}:</span>{" "}
-                  {m.guests.map((g) => `${g.name} — ${g.designation}`).join("; ")}
+                  {m.guests
+                    .map((g) => (g.designation ? `${g.name} — ${g.designation}` : g.name))
+                    .join("; ")}
                 </p>
               )}
             </Td>

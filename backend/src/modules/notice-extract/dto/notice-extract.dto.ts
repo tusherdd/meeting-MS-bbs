@@ -128,12 +128,52 @@ export class SureParticipantDto extends ParsedLineDto {
   match!: MatchCandidateDto;
 }
 
+/**
+ * v1.24 (SPEC.md §6.15): a guest directory entry. Never the email or the phone: the form links the
+ * entry by id and the server uses the stored address.
+ */
+export class MatchedGuestDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি' })
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  designation!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  organization!: string | null;
+}
+
+export class GuestCandidateDto {
+  @ApiProperty({ type: MatchedGuestDto })
+  guest!: MatchedGuestDto;
+
+  @ApiProperty({ example: 0.93 })
+  score!: number;
+}
+
+/** v1.24: a line matched "sure" with the guest directory (after the officers): added as a guest. */
+export class SureGuestParticipantDto extends ParsedLineDto {
+  @ApiProperty({ type: GuestCandidateDto })
+  match!: GuestCandidateDto;
+}
+
 export class MaybeParticipantDto extends ParsedLineDto {
   @ApiProperty({
     type: [MatchCandidateDto],
-    description: 'Up to 3, best first',
+    description:
+      'Up to 3 officers, best first (v1.24: may be empty when only guests fit)',
   })
   candidates!: MatchCandidateDto[];
+
+  @ApiProperty({
+    type: [GuestCandidateDto],
+    description:
+      'v1.24: up to 3 guest directory entries ("<name> — অতিথি হিসেবে যোগ করুন"), best first',
+  })
+  guestCandidates!: GuestCandidateDto[];
 }
 
 export const UNMATCHED_REASONS = ['group', 'not-found', 'ambiguous'] as const;
@@ -156,6 +196,13 @@ export class ExtractedParticipantsDto {
 
   @ApiProperty({ type: [UnmatchedParticipantDto] })
   unmatched!: UnmatchedParticipantDto[];
+
+  @ApiProperty({
+    type: [SureGuestParticipantDto],
+    description:
+      'v1.24: lines without an officer that match one guest directory entry for sure (the form adds them as guests)',
+  })
+  guestSure!: SureGuestParticipantDto[];
 }
 
 export class ExtractedChairDto {

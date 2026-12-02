@@ -53,7 +53,7 @@ describe("initialReview", () => {
         { line: 1, text: "a", person: person("a"), added: true },
         { line: 2, text: "b", person: person("b"), added: false },
       ],
-      maybe: [{ ...line(3), candidates: [person("c")] }],
+      maybe: [{ ...line(3), candidates: [person("c")], guestCandidates: [] }],
       unmatched: [{ ...line(4), reason: "not-found" }],
     });
     expect(states).toEqual({
@@ -82,5 +82,39 @@ describe("reviewReducer", () => {
   it("reset replaces everything (a new fill)", () => {
     const fresh = { "sure:9": open };
     expect(reviewReducer(start, { type: "reset", states: fresh })).toBe(fresh);
+  });
+});
+
+describe("v1.24 part 3: guests from the guest directory", () => {
+  it("sure guest lines start as guestAdded; dismiss removes, undo reopens", () => {
+    const states = initialReview({
+      sure: [],
+      guestSure: [
+        {
+          line: 7,
+          text: "প্রতিনিধি",
+          guest: { id: "g", name: "প্রতিনিধি", designation: null, organization: null },
+        },
+      ],
+      maybe: [],
+      unmatched: [],
+    });
+    const key = reviewKey("guest", 7);
+    expect(states[key]).toEqual({ kind: "guestAdded", name: "প্রতিনিধি" });
+    const dismissed = reviewReducer(states, { type: "dismiss", key });
+    expect(dismissed[key]).toEqual({ kind: "dismissed" });
+    const reopened = reviewReducer(dismissed, { type: "undo", key });
+    expect(reopened[key]).toEqual({ kind: "open" });
+    expect(reviewReducer(reopened, { type: "addGuest", name: "প্রতিনিধি", key })[key]).toEqual({
+      kind: "guestAdded",
+      name: "প্রতিনিধি",
+    });
+  });
+
+  it("a possible guest picked by its button → guestAdded; other actions are ignored then", () => {
+    const added = reviewStep(open, { type: "addGuest", name: "ক" });
+    expect(added).toEqual({ kind: "guestAdded", name: "ক" });
+    expect(reviewStep(added, { type: "add", person: person("a") })).toBe(added);
+    expect(reviewStep(added, { type: "undo" })).toBe(added);
   });
 });

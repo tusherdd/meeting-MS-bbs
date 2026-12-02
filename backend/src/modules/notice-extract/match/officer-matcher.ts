@@ -109,7 +109,7 @@ const PUNCTUATION = /(?:[.,:;()[\]{}"'`‘’“”\-–—।/\\|!?]|ঃ)+/gu;
 const JOINERS = /[\u200c\u200d]/g;
 
 /** Normalized tokens of a text (see the file comment). */
-function normalizeTokens(text: string): string[] {
+export function normalizeTokens(text: string): string[] {
   const words = applyOcrFixes(text)
     .replace(JOINERS, '')
     .toLowerCase()
@@ -231,7 +231,7 @@ export function buildOfficerIndex(
 }
 
 /** Best similarity of the officer's name with the first tokens of the line (whole line, see top). */
-function nameScore(lineTokens: string[], officerName: string[]): number {
+export function nameScore(lineTokens: string[], officerName: string[]): number {
   const name = officerName.join('');
   if (!name || lineTokens.length === 0) return 0;
   let best = 0;

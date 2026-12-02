@@ -44,7 +44,7 @@ function response(over: Partial<NoticeExtractResult> = {}): NoticeExtractResult 
       agenda: null,
     },
     chair: null,
-    participants: { sure: [], maybe: [], unmatched: [] },
+    participants: { sure: [], maybe: [], unmatched: [], guestSure: [] },
     warnings: [],
     ...over,
   };
@@ -87,6 +87,7 @@ describe("planFill", () => {
           ],
           maybe: [],
           unmatched: [],
+          guestSure: [],
         },
       }),
       { ...opts, existingIds: ["b"] },
@@ -102,6 +103,7 @@ describe("planFill", () => {
           sure: ["a", "b", "c"].map((id, i) => ({ ...line(i + 1, id), match: match(officer(id)) })),
           maybe: [],
           unmatched: [],
+          guestSure: [],
         },
       }),
       { ...opts, existingIds: ["x"], maxPeople: 3 },
@@ -189,9 +191,11 @@ describe("planFill", () => {
             {
               ...line(2, "m"),
               candidates: ["a", "b", "c", "d"].map((id) => match(officer(id))),
+              guestCandidates: [],
             },
           ],
           unmatched: [{ ...line(5, "কর্মকর্তা (সকল)"), reason: "group" }],
+          guestSure: [],
         },
       }),
       opts,
@@ -223,23 +227,28 @@ describe("planFill", () => {
               name: "করিম",
               designation: "উপসচিব",
               candidates: [match(officer("a"))],
+              guestCandidates: [],
             },
           ],
           unmatched: [],
+          guestSure: [],
         },
       }),
       opts,
     );
     expect(plan.chair).toMatchObject({ kind: "maybe", name: "রহিম", designation: "যুগ্মসচিব" });
     expect(plan.maybe[0]).toMatchObject({ line: 3, name: "করিম", designation: "উপসচিব" });
-    // The same prefill as for a "মেলেনি" line.
-    expect(guestPrefill(plan.maybe[0])).toEqual({ name: "করিম", designation: "উপসচিব" });
-    if (plan.chair.kind !== "maybe") throw new Error("expected a maybe chair");
-    expect(guestPrefill(plan.chair)).toEqual({ name: "রহিম", designation: "যুগ্মসচিব" });
-    // Without a parsed name the raw text becomes the name (the user corrects it).
-    expect(guestPrefill({ text: " জনাব কেউ ", name: null, designation: null })).toEqual({
-      name: "জনাব কেউ",
+    // v1.24 part 3: the same prefill as for a "মেলেনি" line — the notice text exactly as written.
+    expect(guestPrefill(plan.maybe[0])).toEqual({
+      name: "জনাব করিম, উপসচিব",
       designation: "",
+      organization: "",
+    });
+    if (plan.chair.kind !== "maybe") throw new Error("expected a maybe chair");
+    expect(guestPrefill(plan.chair)).toEqual({
+      name: "জনাব রহিম, যুগ্মসচিব",
+      designation: "",
+      organization: "",
     });
   });
 
@@ -307,15 +316,51 @@ describe("fillErrorKind", () => {
   });
 });
 
-describe("guestPrefill", () => {
-  it("uses the parsed name and designation, else the raw text", () => {
-    expect(guestPrefill({ text: "t", name: "করিম", designation: "সচিব" })).toEqual({
-      name: "করিম",
-      designation: "সচিব",
-    });
-    expect(guestPrefill({ text: " প্রকল্প পরিচালক ", name: null, designation: null })).toEqual({
-      name: "প্রকল্প পরিচালক",
+describe("guestPrefill (v1.24 part 3: the name is the notice text exactly as written)", () => {
+  const YA = String.fromCodePoint(0x09af, 0x09bc);
+  const YYA = String.fromCodePoint(0x09df);
+
+  it("copies the text trimmed, never built from designation or organization", () => {
+    expect(guestPrefill({ text: `  পরিকল্পনা মন্ত্রণাল${YA}ের একজন প্রতিনিধি ` })).toEqual({
+      name: `পরিকল্পনা মন্ত্রণাল${YA}ের একজন প্রতিনিধি`,
       designation: "",
+      organization: "",
     });
+    // Inner spacing and punctuation stay as written.
+    expect(guestPrefill({ text: "জনাব  করিম, সচিব।" }).name).toBe("জনাব  করিম, সচিব।");
+  });
+
+  it("only normalizeBangla is applied (the stored nukta form)", () => {
+    expect(guestPrefill({ text: `মন্ত্রণাল${YYA}` }).name).toBe(`মন্ত্রণাল${YA}`);
+  });
+});
+
+describe("planFill: guest directory matches (v1.24 part 3)", () => {
+  const guest = { id: "g1", name: "প্রতিনিধি", designation: null, organization: "ইআরডি" };
+
+  it("sure guest lines are listed for the auto-add; possible ones keep up to 3 guest candidates", () => {
+    const plan = planFill(
+      response({
+        participants: {
+          sure: [],
+          maybe: [
+            {
+              ...line(2, "m"),
+              candidates: [],
+              guestCandidates: ["a", "b", "c", "d"].map((id) => ({
+                guest: { ...guest, id },
+                score: 0.7,
+              })),
+            },
+          ],
+          unmatched: [],
+          guestSure: [{ ...line(1, "প্রতিনিধি"), match: { guest, score: 1 } }],
+        },
+      }),
+      opts,
+    );
+    expect(plan.guestSure).toEqual([{ line: 1, text: "প্রতিনিধি", guest }]);
+    expect(plan.maybe[0].guestCandidates.map((g) => g.id)).toEqual(["a", "b", "c"]);
+    expect(plan.stats).toMatchObject({ total: 2, sure: 1, maybe: 1 });
   });
 });

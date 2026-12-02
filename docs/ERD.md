@@ -28,6 +28,8 @@ erDiagram
     users |o--o{ meetings : "chairs (SET NULL)"
     meetings ||--o{ meeting_participants : "has (CASCADE)"
     meetings ||--o{ meeting_guests : "guest officers (CASCADE)"
+    guest_contacts |o--o{ meeting_guests : "guest directory link (SET NULL, v1.24)"
+    users |o--o{ guest_contacts : "created (SET NULL, v1.24)"
     meetings ||--o{ meeting_decision_files : "minutes files (CASCADE)"
     meetings ||--o| meeting_notice_files : "notice file, at most one (CASCADE)"
     meetings ||--o{ meeting_attachments : "other attachments, at most 5 (CASCADE)"
@@ -140,10 +142,25 @@ erDiagram
     }
     meeting_guests {
         uuid meetingId FK "indexed; UK with lower(email)"
-        varchar name
-        varchar designation
-        varchar email "lowercased; CHECK"
+        varchar name "required free text, shown exactly as entered"
+        varchar designation "nullable since v1.24"
+        varchar organization "nullable, v1.24"
+        varchar email "lowercased; CHECK; nullable since v1.24 (no email = no mail)"
+        boolean emailFromDirectory "v1.24: stored address taken from the directory (admins only see it)"
+        uuid guestContactId FK "v1.24, indexed, nullable (SET NULL)"
         boolean isChair "at most one per meeting"
+    }
+    guest_contacts {
+        varchar name "required free text"
+        varchar designation "nullable"
+        varchar organization "nullable"
+        varchar email "lowercased; CHECK; unique when present"
+        varchar phone "nullable, max 30"
+        varchar nameKey "normalized name, indexed"
+        varchar organizationKey "normalized organization, '' when none"
+        uuid createdById FK "nullable (SET NULL)"
+        int useCount "times added to a meeting"
+        timestamptz lastUsedAt "nullable"
     }
     meeting_decision_files {
         uuid meetingId FK "indexed"
@@ -236,6 +253,8 @@ erDiagram
 | meeting_guests | `UQ_meeting_guests_meetingId_email` (unique on `meetingId, lower(email)`) | one guest officer per address per meeting |
 | meeting_guests | `UQ_meeting_guests_one_chair` (unique on `meetingId` where `isChair`) | at most one guest chair |
 | meeting_guests | `IDX_meeting_guests_meetingId`, `CHK_meeting_guests_email_lowercase` (check) | guests of a meeting; emails stored lowercased |
+| meeting_guests | `IDX_meeting_guests_guestContactId` | v1.24: meetings of a guest directory entry (merge moves them) |
+| guest_contacts | `UQ_guest_contacts_email` (unique on `lower(email)` where email is not null), `CHK_guest_contacts_email_lowercase`, `IDX_guest_contacts_nameKey` | v1.24: one entry per address; dedupe / search by the normalized name |
 | meetings + meeting_guests | `TRG_meeting_single_chair_meetings` / `_guests` (deferred constraint triggers) | a meeting never has an officer chair (`meetings.chairId`) and a guest chair at once |
 | meeting_decision_files | `IDX_meeting_decision_files_meetingId` | minutes files "সভা কার্যবিবরণী" of a meeting; status (v1.11) |
 | meeting_notice_files | `UQ_meeting_notice_files_meetingId` (unique) | one uploaded notice "সভার নোটিশ" per meeting (v1.13) |
@@ -284,6 +303,7 @@ erDiagram
 | `1795400000000-MeetingMinutesRequired` | `meetings.minutesRequired` boolean NOT NULL DEFAULT true (minutes required yes / no, v1.19); existing meetings true |
 | `1795500000000-AppSettings` | `app_settings` key-value table (v1.21 part 2; v1.23 adds the storage keys, no schema change) |
 | `1795600000000-FileSoftDelete` | `deletedAt` (timestamptz) + `deletedReason` (varchar 30) on `meeting_decision_files`, `meeting_notice_files`, `meeting_attachments` (soft delete by the storage cleanup, v1.23) |
+| `1795700000000-GuestDirectory` | `guest_contacts` (guest directory "অতিথি তালিকা", v1.24); `meeting_guests`: designation and email nullable, + `organization`, `emailFromDirectory`, `guestContactId` (SET NULL); backfill of every existing guest, deduplicated by email, linked. `down` deletes guests without an email |
 
 Schema changes are made only through migrations (`synchronize` is always `false`):
 `npm run migration:generate -- src/database/migrations/<Name>`, then `npm run migration:run`.

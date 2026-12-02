@@ -302,11 +302,38 @@ export class MeetingGuestDto {
   @ApiProperty({ example: 'ড. ফারহানা ইসলাম' })
   name!: string;
 
-  @ApiProperty({ example: 'যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়' })
-  designation!: string;
+  @ApiProperty({ example: 'যুগ্মসচিব', type: String, nullable: true })
+  designation!: string | null;
 
-  @ApiProperty({ example: 'farhana@plancomm.gov.bd' })
-  email!: string;
+  @ApiProperty({
+    example: 'পরিকল্পনা মন্ত্রণালয়',
+    type: String,
+    nullable: true,
+    description: 'v1.24',
+  })
+  organization!: string | null;
+
+  @ApiProperty({
+    example: 'farhana@plancomm.gov.bd',
+    type: String,
+    nullable: true,
+    description:
+      'v1.24: null when the guest has none, or when it came from the guest directory and the viewer is not an admin (then hasEmail is true)',
+  })
+  email!: string | null;
+
+  @ApiProperty({
+    description: 'v1.24: the guest gets mails (an email is stored)',
+  })
+  hasEmail!: boolean;
+
+  @ApiProperty({
+    format: 'uuid',
+    type: String,
+    nullable: true,
+    description: 'v1.24: the guest directory entry',
+  })
+  guestContactId!: string | null;
 
   @ApiProperty({ example: false, description: 'This guest chairs the meeting' })
   isChair!: boolean;

@@ -1,3 +1,4 @@
+import type { GuestContactsService } from '../guests/guest-contacts.service';
 import {
   BadRequestException,
   ConflictException,
@@ -23,7 +24,7 @@ import { ParticipantRole } from './enums/participant-role.enum';
 import type { MeetingNotifierService } from './meeting-notifier.service';
 import type { Clash } from './meeting-rules';
 import { MEETING_MESSAGES } from './meetings.messages';
-import { MeetingsService } from './meetings.service';
+import { matchGuests, MeetingsService } from './meetings.service';
 
 const secretary: AuthUser = {
   id: 'secretary',
@@ -141,12 +142,24 @@ function setup(classification: {
     guests: jest.fn(),
   };
   const audit = { log: jest.fn() };
+  const guestDirectory = {
+    recordMeetingGuest: jest.fn(
+      (_m: unknown, _a: unknown, _i: unknown, g: { email: string | null }) =>
+        Promise.resolve({
+          guestContactId: 'contact-1',
+          email: g.email,
+          emailFromDirectory: false,
+        }),
+    ),
+  };
   const service = new MeetingsService(
     {} as unknown as Repository<Meeting>,
     engine as unknown as ConflictEngineService,
     notifier as unknown as MeetingNotifierService,
     audit as unknown as AuditService,
     dataSource as unknown as DataSource,
+    // v1.24: the guest directory step links every guest (a fake entry per guest).
+    guestDirectory as unknown as GuestContactsService,
   );
   jest
     .spyOn(service, 'findOne')
@@ -161,6 +174,7 @@ function setup(classification: {
     conflictRepo,
     userRepo,
     guestRepo,
+    guestDirectory,
   };
 }
 
@@ -661,5 +675,73 @@ describe('MeetingsService: lead rule for the chair (SPEC.md §6.4, v1.13)', () =
     expect((err as ConflictException).getResponse()).toMatchObject({
       message: MEETING_MESSAGES.chairBlocking,
     });
+  });
+});
+
+describe('matchGuests (v1.24: guests kept by row id, else by email)', () => {
+  const row = (
+    id: string,
+    email: string | null,
+    extra: Partial<MeetingGuest> = {},
+  ): MeetingGuest =>
+    ({
+      id,
+      name: `অতিথি ${id}`,
+      designation: null,
+      organization: null,
+      email,
+      emailFromDirectory: false,
+      guestContactId: `c-${id}`,
+      isChair: false,
+      ...extra,
+    }) as MeetingGuest;
+  const input = (over: Partial<Parameters<typeof matchGuests>[1][number]>) => ({
+    guestContactId: null,
+    name: 'নাম',
+    designation: null,
+    organization: null,
+    email: null,
+    emailFromDirectory: false,
+    isChair: false,
+    ...over,
+  });
+
+  it('keeps a row by id even when the email changes or is missing', () => {
+    const out = matchGuests(
+      [row('a', 'a@x.org')],
+      [input({ id: 'a', email: 'new@x.org' })],
+    );
+    expect(out[0]).toMatchObject({
+      id: 'a',
+      email: 'new@x.org',
+      guestContactId: 'c-a',
+    });
+  });
+
+  it('falls back to the email (older clients); an unknown id is a new guest', () => {
+    const out = matchGuests(
+      [row('a', 'a@x.org'), row('b', null)],
+      [input({ email: 'a@x.org' }), input({ id: 'zzz' })],
+    );
+    expect(out.map((g) => g.id)).toEqual(['a', undefined]);
+  });
+
+  it('a hidden directory address stays when the guest is sent without one', () => {
+    const out = matchGuests(
+      [row('a', 'dir@x.org', { emailFromDirectory: true })],
+      [input({ id: 'a' })],
+    );
+    expect(out[0]).toMatchObject({
+      email: 'dir@x.org',
+      emailFromDirectory: true,
+    });
+  });
+
+  it('…but not when another directory entry was picked', () => {
+    const out = matchGuests(
+      [row('a', 'dir@x.org', { emailFromDirectory: true })],
+      [input({ id: 'a', guestContactId: 'other' })],
+    );
+    expect(out[0]).toMatchObject({ email: null, guestContactId: 'other' });
   });
 });

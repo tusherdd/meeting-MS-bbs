@@ -49,6 +49,7 @@ import type {
 } from './dto/meeting-response.dto';
 import { MeetingConflict } from './entities/meeting-conflict.entity';
 import { MeetingGuest } from './entities/meeting-guest.entity';
+import { GuestContactsService } from '../guests/guest-contacts.service';
 import { MeetingParticipant } from './entities/meeting-participant.entity';
 import { Meeting } from './entities/meeting.entity';
 import { ConflictStatus } from './enums/conflict-status.enum';
@@ -139,6 +140,8 @@ export class MeetingsService {
     private readonly notifier: MeetingNotifierService,
     private readonly audit: AuditService,
     private readonly dataSource: DataSource,
+    /** v1.24: the guest directory "অতিথি তালিকা" (SPEC.md §6.15). */
+    private readonly guestDirectory: GuestContactsService,
     /** v1.11: a hard delete also removes the meeting's decision files from disk. */
     @Optional() private readonly decisionFiles?: DecisionStorageService,
     /** v1.15: office report viewers may open meetings in their scope read-only. */
@@ -157,9 +160,12 @@ export class MeetingsService {
     const id = await this.dataSource.transaction(async (manager) => {
       const organizer = await this.loadOrganizer(manager, actor.id);
       const chairId = dto.chairId ?? null;
-      const guests = guestInputs(dto.guests);
+      let guests = guestInputs(dto.guests);
       this.assertGuestList(guests, chairId);
       await this.assertGuestsAreNotOfficers(manager, guests);
+      // v1.24: every guest goes into the guest directory (found or created) and is linked.
+      guests = await this.linkGuests(manager, actor.id, ip, guests, []);
+      this.assertGuestList(guests, chairId);
       const memberIds = (dto.participantIds ?? []).filter(
         (p) => p !== actor.id,
       );
@@ -226,8 +232,8 @@ export class MeetingsService {
             endAt: endAt.toISOString(),
             priority,
             people,
-            guests: guests.map((g) => g.email).sort(),
-            chairGuest: guests.find((g) => g.isChair)?.email ?? null,
+            guests: guests.map(guestAuditKey).sort(),
+            chairGuest: guestAuditChair(guests),
             minutesRequired: meeting.minutesRequired,
           },
           ip,
@@ -301,9 +307,10 @@ export class MeetingsService {
         order: { createdAt: 'ASC' },
       });
       let chairId = dto.chairId !== undefined ? dto.chairId : meeting.chairId;
+      // v1.24: a sent guest keeps its row by id (else by email); a directory email stays hidden.
       let nextGuests =
         dto.guests !== undefined
-          ? guestInputs(dto.guests)
+          ? matchGuests(oldGuests, guestInputs(dto.guests))
           : oldGuests.map(toGuestInput);
       if (chairId && nextGuests.some((g) => g.isChair)) {
         if (dto.chairId !== undefined && dto.guests !== undefined)
@@ -320,6 +327,16 @@ export class MeetingsService {
         manager,
         nextGuests.filter((g) => !oldEmails.has(g.email)),
       );
+      if (dto.guests !== undefined) {
+        nextGuests = await this.linkGuests(
+          manager,
+          actor.id,
+          ip,
+          nextGuests,
+          oldGuests,
+        );
+        this.assertGuestList(nextGuests, chairId);
+      }
 
       const memberIds = (
         dto.participantIds !== undefined
@@ -756,7 +773,11 @@ export class MeetingsService {
         id: g.id,
         name: g.name,
         designation: g.designation,
-        email: g.email,
+        organization: g.organization,
+        // v1.24: an address taken from the guest directory is shown to admins only.
+        email: g.emailFromDirectory && !isAdmin(actor) ? null : g.email,
+        hasEmail: !!g.email,
+        guestContactId: g.guestContactId,
         isChair: g.isChair,
       })),
       participants: meeting.participants
@@ -916,15 +937,25 @@ export class MeetingsService {
     );
   }
 
-  /** One chair at most: an officer or one guest; one guest per email (case-insensitive). */
+  /**
+   * One chair at most: an officer or one guest; one guest per email (case-insensitive). v1.24:
+   * guests without an email are not limited; an address that came from the guest directory is
+   * never named in the message (officers must not learn it).
+   */
   private assertGuestList(
     guests: readonly GuestInput[],
     chairId: string | null,
   ): void {
     const seen = new Set<string>();
     for (const g of guests) {
+      if (!g.email) continue;
       if (seen.has(g.email))
-        throw new BadRequestException(MSG.guestDuplicateEmail(g.email));
+        throw new BadRequestException(
+          g.emailFromDirectory ||
+            guests.some((o) => o.email === g.email && o.emailFromDirectory)
+            ? MSG.guestDuplicateContact
+            : MSG.guestDuplicateEmail(g.email),
+        );
       seen.add(g.email);
     }
     const guestChairs = guests.filter((g) => g.isChair).length;
@@ -937,8 +968,12 @@ export class MeetingsService {
     manager: EntityManager,
     guests: readonly GuestInput[],
   ): Promise<void> {
-    if (guests.length === 0) return;
-    const emails = guests.map((g) => g.email);
+    // v1.24: only typed addresses (a directory address is checked when an admin stores it).
+    const emails = guests
+      .filter((g) => !g.emailFromDirectory)
+      .map((g) => g.email)
+      .filter((e): e is string => !!e);
+    if (emails.length === 0) return;
     const user = await manager.getRepository(User).findOne({
       select: {
         id: true,
@@ -985,14 +1020,71 @@ export class MeetingsService {
     guests: readonly GuestInput[],
   ): Promise<void> {
     if (guests.length === 0) return;
-    await manager
-      .getRepository(MeetingGuest)
-      .insert(guests.map((g) => ({ ...g, meetingId })));
+    await manager.getRepository(MeetingGuest).insert(
+      guests.map((g) => ({
+        meetingId,
+        name: g.name,
+        designation: g.designation,
+        organization: g.organization,
+        email: g.email,
+        emailFromDirectory: g.emailFromDirectory,
+        guestContactId: g.guestContactId,
+        isChair: g.isChair,
+      })),
+    );
   }
 
   /**
-   * Replace the guest list (matched by email): removed rows are deleted, kept rows updated
-   * (name, designation, chair), new rows inserted. Returns who was added / removed / kept.
+   * v1.24 (SPEC.md §6.15): the guest directory step. A new guest is found in or added to the
+   * directory (use counted); a kept guest only fills empty fields of its entry. Returns the list
+   * with the links, and — only for an entry the user picked without typing an email — the stored
+   * address (emailFromDirectory).
+   */
+  private async linkGuests(
+    manager: EntityManager,
+    actorId: string,
+    ip: string | null,
+    guests: GuestInput[],
+    before: readonly MeetingGuest[],
+  ): Promise<GuestInput[]> {
+    const byId = new Map(before.map((g) => [g.id, g]));
+    const out: GuestInput[] = [];
+    for (const g of guests) {
+      const old = g.id ? byId.get(g.id) : undefined;
+      const picked =
+        !!g.guestContactId &&
+        g.guestContactId !== (old?.guestContactId ?? null);
+      const link = await this.guestDirectory.recordMeetingGuest(
+        manager,
+        actorId,
+        ip,
+        {
+          name: g.name,
+          designation: g.designation,
+          organization: g.organization,
+          email: g.emailFromDirectory ? null : g.email,
+          guestContactId: g.guestContactId ?? old?.guestContactId ?? null,
+        },
+        { countUse: !old, useStoredEmail: picked },
+      );
+      out.push(
+        g.emailFromDirectory && !picked
+          ? { ...g, guestContactId: link.guestContactId } // keeps its hidden address
+          : {
+              ...g,
+              guestContactId: link.guestContactId,
+              email: link.email,
+              emailFromDirectory: link.emailFromDirectory,
+            },
+      );
+    }
+    return out;
+  }
+
+  /**
+   * Replace the guest list (v1.24: matched by row id — see matchGuests()): removed rows are
+   * deleted, kept rows updated, new rows inserted. `kept` lists the guests whose address did not
+   * change; a kept guest with a new address is in `added` (an invitation to that address).
    */
   private async syncGuests(
     manager: EntityManager,
@@ -1006,29 +1098,46 @@ export class MeetingsService {
     all: GuestInput[];
   }> {
     const repo = manager.getRepository(MeetingGuest);
-    const nextByEmail = new Map(next.map((g) => [g.email, g]));
-    const beforeByEmail = new Map(before.map((g) => [g.email, g]));
-    const removed = before.filter((g) => !nextByEmail.has(g.email));
-    const added = next.filter((g) => !beforeByEmail.has(g.email));
-    const kept = next.filter((g) => beforeByEmail.has(g.email));
+    const beforeById = new Map(before.map((g) => [g.id, g]));
+    const nextIds = new Set(next.map((g) => g.id).filter(Boolean));
+    const removed = before.filter((g) => !nextIds.has(g.id));
+    const fresh = next.filter((g) => !g.id || !beforeById.has(g.id));
+    const kept: GuestInput[] = [];
+    const readdressed: GuestInput[] = [];
     if (removed.length > 0)
       await repo.delete({ id: In(removed.map((g) => g.id)) });
-    for (const g of kept) {
-      const old = beforeByEmail.get(g.email)!;
-      if (
+    // Chair flags first off, so the one-guest-chair index never sees two at once.
+    for (const g of next) {
+      const old = g.id ? beforeById.get(g.id) : undefined;
+      if (old?.isChair && !g.isChair)
+        await repo.update(old.id, { isChair: false });
+    }
+    for (const g of next) {
+      const old = g.id ? beforeById.get(g.id) : undefined;
+      if (!old) continue;
+      if (old.email !== g.email && g.email) readdressed.push(g);
+      else kept.push(g);
+      const changed =
         old.name !== g.name ||
         old.designation !== g.designation ||
-        old.isChair !== g.isChair
-      ) {
+        old.organization !== g.organization ||
+        old.email !== g.email ||
+        old.emailFromDirectory !== g.emailFromDirectory ||
+        old.guestContactId !== g.guestContactId ||
+        old.isChair !== g.isChair;
+      if (changed)
         await repo.update(old.id, {
           name: g.name,
           designation: g.designation,
+          organization: g.organization,
+          email: g.email,
+          emailFromDirectory: g.emailFromDirectory,
+          guestContactId: g.guestContactId,
           isChair: g.isChair,
         });
-      }
     }
-    await this.writeGuests(manager, meetingId, added);
-    return { added, removed, kept, all: next };
+    await this.writeGuests(manager, meetingId, fresh);
+    return { added: [...fresh, ...readdressed], removed, kept, all: next };
   }
 
   /** Row lock on the meeting (no outer joins under FOR UPDATE), then its participants. */
@@ -1357,7 +1466,7 @@ export class MeetingsService {
   private snapshot(
     m: Meeting,
     people: string[],
-    guests: ReadonlyArray<Pick<MeetingGuest, 'email' | 'isChair'>>,
+    guests: ReadonlyArray<Pick<MeetingGuest, 'name' | 'email' | 'isChair'>>,
   ): Record<string, unknown> {
     return {
       title: m.title,
@@ -1369,8 +1478,8 @@ export class MeetingsService {
       status: m.status,
       people: [...people].sort(),
       priority: m.priority,
-      guests: guests.map((g) => g.email).sort(),
-      chairGuest: guests.find((g) => g.isChair)?.email ?? null,
+      guests: guests.map(guestAuditKey).sort(),
+      chairGuest: guestAuditChair(guests),
       // v1.19: audit-logged with every meeting update.
       minutesRequired: m.minutesRequired,
     };
@@ -1538,28 +1647,89 @@ function roleRank(role: ParticipantRole): number {
 
 /** A guest as stored (email lowercased by the DTO, isChair always set). */
 interface GuestInput {
+  /** v1.24: the existing meeting_guests row this input keeps (update), else undefined. */
+  id?: string;
+  guestContactId: string | null;
   name: string;
-  designation: string;
-  email: string;
+  designation: string | null;
+  organization: string | null;
+  /** Lower-cased; null = no mails for this guest (v1.24). */
+  email: string | null;
+  /** The address came from the guest directory (hidden from non-admins). */
+  emailFromDirectory: boolean;
   isChair: boolean;
 }
 
 function guestInputs(guests: MeetingGuestInputDto[] | undefined): GuestInput[] {
   return (guests ?? []).map((g) => ({
+    id: g.id,
+    guestContactId: g.guestContactId ?? null,
     name: g.name,
-    designation: g.designation,
-    email: g.email.trim().toLowerCase(),
+    designation: g.designation ?? null,
+    organization: g.organization ?? null,
+    email: g.email ? g.email.trim().toLowerCase() : null,
+    emailFromDirectory: false,
     isChair: g.isChair === true,
   }));
 }
 
 function toGuestInput(g: MeetingGuest): GuestInput {
   return {
+    id: g.id,
+    guestContactId: g.guestContactId,
     name: g.name,
     designation: g.designation,
+    organization: g.organization,
     email: g.email,
+    emailFromDirectory: g.emailFromDirectory,
     isChair: g.isChair,
   };
+}
+
+/**
+ * v1.24: which stored guest each sent guest keeps — its `id` (a row of this meeting), else the
+ * same email (older clients). A kept guest whose address came from the directory and who is sent
+ * without one (non-admins never see it) keeps that address.
+ */
+export function matchGuests(
+  before: ReadonlyArray<MeetingGuest>,
+  next: GuestInput[],
+): GuestInput[] {
+  const free = new Map(before.map((g) => [g.id, g]));
+  const out = next.map((g) => {
+    const old = g.id ? free.get(g.id) : undefined;
+    if (old) free.delete(old.id);
+    return { ...g, id: old?.id };
+  });
+  return out.map((g) => {
+    let old = g.id ? before.find((b) => b.id === g.id) : undefined;
+    if (!old && g.email) {
+      old = [...free.values()].find((b) => b.email === g.email);
+      if (old) free.delete(old.id);
+    }
+    if (!old) return { ...g, id: undefined };
+    const keepHidden =
+      old.emailFromDirectory &&
+      !g.email &&
+      (g.guestContactId ?? old.guestContactId) === old.guestContactId;
+    return {
+      ...g,
+      id: old.id,
+      guestContactId: g.guestContactId ?? old.guestContactId,
+      ...(keepHidden ? { email: old.email, emailFromDirectory: true } : {}),
+    };
+  });
+}
+
+/** Audit: the email, else the name (v1.24: guests may have no email). */
+function guestAuditKey(g: Pick<MeetingGuest, 'name' | 'email'>): string {
+  return g.email ?? `name:${g.name}`;
+}
+function guestAuditChair(
+  guests: ReadonlyArray<Pick<MeetingGuest, 'name' | 'email' | 'isChair'>>,
+): string | null {
+  const chair = guests.find((g) => g.isChair);
+  return chair ? guestAuditKey(chair) : null;
 }
 
 /** Chair first, then by name. */

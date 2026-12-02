@@ -42,7 +42,7 @@ export interface ReportMeeting {
    * Guest officers (v1.5): listed under the meeting, never counted in any statistic
    * (the counts only use organizer and participant rows).
    */
-  guests: Array<{ name: string; designation: string }>;
+  guests: Array<{ name: string; designation: string | null }>;
   /** v1.11: number of decision files (for the row menu's "Upload decision"). */
   decisionFileCount?: number;
   /** v1.13: an uploaded notice exists (row menu "সভার নোটিশ"). */

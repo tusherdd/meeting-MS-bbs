@@ -72,6 +72,7 @@ const TEXT_PAIRS: Array<[string, string, string]> = [
   ["brand-800", "white", "v1.24: officer candidate text"],
   ["danger-text", "red-100", "v1.24: dismiss pressed"],
   ["maybe-chip-text", "maybe-chip", "v1.24: amber count chip"],
+  ["guest-tag-text", "guest-tag", "v1.24 part 3: purple guest tag"],
   ["brand-900", "brand-100", "v1.24: green count chip"],
 ];
 

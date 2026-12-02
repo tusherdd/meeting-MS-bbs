@@ -363,9 +363,17 @@ meeting **E** that shares at least one officer (v1.12, owner decision 2026-11-19
 ### 6.7 Guest officers — "অতিথি কর্মকর্তা" (v1.5, owner decision 2026-11-16)
 People invited to a meeting who are not in the database. They never log in.
 - Table `meeting_guests` (§7). Create/update DTOs take an optional `guests` array (on update it replaces
-  the whole list, matched by email): `name` and `designation` (required, trimmed, `normalizeBangla`, max
-  200), `email` (required, valid, trimmed and lowercased, max 254), optional `isChair`. At most 50 per meeting.
-- Rejected with a Bangla message: duplicate email in the meeting (case-insensitive); an email that belongs
+  the whole list): `name` (**required**, free text, trimmed, `normalizeBangla`, max 200 — a person's name or a
+  description such as "পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি", shown everywhere exactly as entered),
+  **v1.24 (owner request 2026-12-02): `designation`, `organization` and `email` are optional** ('' = none;
+  the email requirement was removed), optional `isChair`, `id` (the meeting's stored guest: keeps that row on
+  update; without it a guest is matched by email, else it is new) and `guestContactId` (the guest directory entry,
+  §6.15). At most 50 per meeting.
+- **A guest without an email gets no mails at all** (`MeetingNotifierService.guests` skips it); the meeting page
+  shows a muted "email নেই" / "no email" next to it. A display label is never built from designation or
+  organization: the name field is the label (PDFs, lists, reports, mails).
+- Rejected with a Bangla message: duplicate email in the meeting (case-insensitive; guests without one are not
+  limited); an email that belongs
   to an existing account (login or notification email) — "select that officer from the list instead";
   more than one chair in total (officer `chairId` + a guest chair, or two guest chairs). When an update
   sends only one side (`chairId` or `guests`) and it sets a chair, the stored chair of the other kind is
@@ -378,6 +386,46 @@ People invited to a meeting who are not in the database. They never log in.
   as the organizer's wing since v1.9, §13.17 —, chair) and no link that needs a login; never a password.
 - `GET /meetings/:id` returns `guests` (chair first). The phrase for outside guests used before is never
   used; the term is always "অতিথি কর্মকর্তা" (checked by `wording.spec.ts`).
+
+### 6.15 Guest directory "অতিথি তালিকা" (v1.24 part 3, owner request 2026-12-02)
+Every guest officer ever added to a meeting, so they can be found again. Module `modules/guests/`.
+- **Table `guest_contacts`** (§7): name (required free text), designation, organization, email (lower-case, unique when
+  present), phone (all optional), `nameKey` / `organizationKey` (`guest-keys.ts`: normalizeBangla + nukta rules §13.13,
+  zero-width joiners removed, lower case, punctuation → space, spaces collapsed), createdById, useCount, lastUsedAt.
+  `meeting_guests.guestContactId` (→ guest_contacts, **ON DELETE SET NULL**). **The meeting keeps its own copy** of the
+  guest's details: editing, merging or deleting an entry never changes past meetings, PDFs or reports.
+- **Backfill** (migration `GuestDirectory1795700000000`, `guest-backfill.ts`): every existing meeting guest went into the
+  directory, deduplicated by email (latest details, useCount = rows, createdById = first organizer), and was linked.
+- **Saving** (`GuestContactsService.recordMeetingGuest`, inside the meeting transaction, one advisory lock): whenever a guest
+  is added to a meeting (by hand or from the notice) the entry is found or created, its **empty** fields are filled
+  (e.g. an email given later; stored values are never overwritten) and useCount / lastUsedAt are updated. Dedupe order:
+  the picked entry (`guestContactId`); else the **same email**; else the **same name key + organization key** (organization
+  may be empty; an entry with another email is a different person). A kept guest (edit) only fills empty fields.
+- **Picked entries and hidden addresses:** a guest picked in the autocomplete (or linked by the notice fill) without a typed
+  email gets the **stored** email for mails (`meeting_guests.emailFromDirectory`). Such an address is shown only to admins
+  (`GET /meetings/:id` sends `email: null`, `hasEmail: true` to everybody else) and kept when the guest is sent back
+  without one. A name match alone never fills an email. Error messages never name a directory address
+  (`GUEST_DUPLICATE_CONTACT`).
+- **Autocomplete** `GET /guest-contacts/suggest?q=&field=name|designation|organization` (every logged-in user, ≥ 2
+  characters, 8 entries, most used first): **officers get only id, name, designation and organization** — email and phone
+  are never sent to them; admins also get both.
+- **Admin** (ADMIN and SUPER_ADMIN only, 403 for others): `GET /guest-contacts` (search, paged, with email and phone),
+  `GET/PATCH/DELETE /guest-contacts/:id` (edit: email unique → 409, an officer's address → 400), `POST /guest-contacts/merge`
+  `{ keepId, removeId }` (links move to the kept entry, its empty fields are filled, uses add up, the other is deleted).
+  Page `/admin/guests` "অতিথি তালিকা" / "Guest list" (search, edit, select two → merge with "which to keep", delete).
+- **Audit:** `GUEST_CONTACT_CREATE` (also from meetings, `source: 'meeting'`), `GUEST_CONTACT_UPDATE` (admin edits and
+  fields filled from meetings), `GUEST_CONTACT_MERGE`, `GUEST_CONTACT_DELETE`.
+- **Notice fill** (§6.12): officers are matched FIRST, then the directory (`match/guest-matcher.ts`, pure): a line equal to
+  a stored name → sure; a person's name with the officer thresholds (+0.10 designation, +0.05 organization); a line without
+  a name (a description) against the stored name. A **sure** guest match is in `participants.guestSure` and is **added
+  automatically** as a guest (purple tag "অতিথি" / "Guest", the usual dismiss / undo); **possible** ones are in
+  `maybe[].guestCandidates` with the button "<name> — অতিথি হিসেবে যোগ করুন". Only id, name, designation and organization
+  of an entry are read for matching and sent back. The same entry on two lines → once, warning `DUPLICATE_GUEST`.
+- Tests: backend `guest-keys.spec.ts`, `guest-backfill.spec.ts`, `guest-matcher.spec.ts`, `meeting-notifier.service.spec.ts`
+  (no email → no mail), `meetings.service.spec.ts` (`matchGuests`), `test/guest-directory.e2e-spec.ts`,
+  `test/meetings-v15.e2e-spec.ts` (only the name required); frontend `tests/unit/guest-entry.test.ts`,
+  `notice-fill.test.ts`, `notice-review.test.ts`, `e2e/v124-guest-directory.spec.ts`, `e2e/v121-notice-fill.spec.ts`,
+  `e2e/guests.spec.ts`.
 
 ### 6.8 Meeting notice "সভার নোটিশ" — uploaded file (v1.13, owner decision 2026-11-19)
 The organizer uploads the official notice as a file (the system-generated notice PDF of v1.10 —
@@ -615,7 +663,8 @@ the form UI. Module `modules/notice-extract/`.
   - The same officer "sure" on two lines is kept once (warning `DUPLICATE_OFFICER`).
   - **Chair:** the same matching on the "সভাপতি" text → `sure` / `maybe` / `unmatched` (unmatched may become a guest chair).
 - **Response:** `{ method, fields: { title, date, startTime, endTime, venue, agenda }, chair, participants: { sure, maybe,
-  unmatched }, warnings: [{ code, message }] }` (`method`: `OCR` or `AI`, the one that actually read the notice;
+  unmatched, guestSure (v1.24) }, warnings: [{ code, message }] }` (v1.24: `maybe[].guestCandidates`; guest matching
+  after the officers, §6.15) (`method`: `OCR` or `AI`, the one that actually read the notice;
   `dto/notice-extract.dto.ts`; warning messages in Bangla,
   `parse/notice-warnings.ts`). A file that cannot be read at all → 422 `NOTICE_EXTRACT_FAILED`.
 - **Time and memory notes:** a text-layer PDF takes well under a second; a scanned page about 5–20 s on a laptop
@@ -720,8 +769,11 @@ All tables have `id` (uuid), `createdAt`, `updatedAt`.
 - **meetings**: title, agenda, startAt, endAt, room, onlineLink, organizerId, chairId, priority,
   status, cancelReason, notes, cancelledAt, completedAt, minutesRequired (boolean, default true, v1.19, §6.9)
 - **meeting_participants**: meetingId, userId, role (`ORGANIZER` | `CHAIR` | `MEMBER`) — unique (meetingId, userId)
-- **meeting_guests** (v1.5): meetingId (→ meetings, CASCADE), name, designation, email (lowercased), isChair —
-  unique (meetingId, lower(email)); one guest chair per meeting; never together with `meetings.chairId`
+- **meeting_guests** (v1.5): meetingId (→ meetings, CASCADE), name, designation (optional since v1.24), organization
+  (v1.24), email (lowercased; optional since v1.24), emailFromDirectory (v1.24), guestContactId (→ guest_contacts, SET NULL,
+  v1.24), isChair — unique (meetingId, lower(email)); one guest chair per meeting; never together with `meetings.chairId`
+- **guest_contacts** (v1.24, §6.15): name, designation, organization, email (lowercased, unique when present), phone,
+  nameKey, organizationKey, createdById (→ users, SET NULL), useCount, lastUsedAt
 - **meeting_decision_files** (v1.11): meetingId (→ meetings, CASCADE, indexed), uploadedById (→ users, RESTRICT),
   originalName (sanitized), storedName (random), mime (varchar 100 since v1.13), size, sha256, deletedAt, deletedReason
   (v1.23 soft delete, §6.14) — §6.9
@@ -868,6 +920,10 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | GET | `/admin/settings/storage/preview` | 🛡 | v1.23: what the next cleanup run would remove; nothing is deleted (§6.14) |
 | GET | `/audit-logs` | 🛡 | Audit trail (filter by actor, action, entity, date) |
 | GET | `/admin/email-outbox` | 🛡 | Mail queue status, retry failed |
+| GET | `/guest-contacts/suggest` | 👤 | v1.24: guest directory autocomplete (`q`, `field`); officers get no email / phone (§6.15) |
+| GET | `/guest-contacts` | 🛡 | v1.24: guest directory, search + paged, with email and phone |
+| GET / PATCH / DELETE | `/guest-contacts/:id` | 🛡 | v1.24: one entry / edit (audited) / delete (meetings keep their copy) |
+| POST | `/guest-contacts/merge` | 🛡 | v1.24: `{ keepId, removeId }` — links move to the kept entry (audited) |
 | POST | `/admin/email-outbox/:id/retry` | 🛡 | Retry one failed mail |
 
 ## 9. Security requirements (must all be implemented)
@@ -922,7 +978,8 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
     `MEETING_NOTICE_EXPORTED` stays for old rows), other attachments add / remove (`MEETING_ATTACHMENT_ADDED` /
     `_REMOVED`, v1.17), notice extraction (`NOTICE_EXTRACTED`: method / success / duration only, v1.21; + AI counts, part 2), app settings
     (`SETTING_CHANGED`, v1.21 part 2), minutes file upload / delete
-    (`MEETING_DECISION_UPLOADED` / `_DELETED`, v1.11), designation priority changes.
+    (`MEETING_DECISION_UPLOADED` / `_DELETED`, v1.11), designation priority changes, the guest directory
+    (`GUEST_CONTACT_CREATE` / `_UPDATE` / `_MERGE` / `_DELETE`, v1.24, §6.15).
 14. Swagger enabled only when `SWAGGER_ENABLED=true` (off by default); in production only behind HTTP basic auth
     (`SWAGGER_USER`, `SWAGGER_PASSWORD`).
 15. Errors never leak stack traces or SQL in production. Every request gets a request id, and the access log always
@@ -1119,6 +1176,13 @@ and DEPLOY.md Part B (§14). No migration, no API change.
 Release **v1.24** prompt 1 (2026-12-02, no tag; progress in `docs/progress/v1.24.md`): part 1 — the request id
 ("অনুরোধ নম্বর") only for a SUPER_ADMIN (§9.15, §13.5); part 2 — buttons and cards of the notice-fill review and the
 shared button variants officer / guest / dismiss (§13.23). No migration, no new message code.
+Prompt 2, part 3 (2026-12-02, no tag): the guest directory "অতিথি তালিকা" (§6.15); guests need only a name (designation,
+organization and email optional; no email → no mails, §6.7); guest matching in the notice fill. Migration
+`GuestDirectory1795700000000` (with backfill). New message codes: `GUEST_DUPLICATE_CONTACT`, `GUEST_ORGANIZATION_REQUIRED`,
+`GUEST_ORGANIZATION_TOO_LONG`, `GUEST_DESIGNATION_TOO_LONG`, `GUEST_CONTACT_NOT_FOUND`, `GUEST_CONTACT_EMAIL_TAKEN`,
+`GUEST_CONTACT_MERGE_SAME`, `GUEST_CONTACT_EMAIL_IS_OFFICER`, `GUEST_CONTACT_NOTHING_TO_CHANGE`, `GUEST_SEARCH_REQUIRED`,
+`GUEST_SUGGEST_LENGTH`, `GUEST_SEARCH_TOO_LONG`, `GUEST_SUGGEST_FIELD`, `GUEST_PHONE_INVALID`, `GUEST_PHONE_TOO_LONG`;
+audit `GUEST_CONTACT_CREATE` / `_UPDATE` / `_MERGE` / `_DELETE`; notice warning `DUPLICATE_GUEST`.
 
 ## 13. Frontend (`frontend/`)
 
@@ -1255,11 +1319,19 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
   at most 12 h) still decides. Helpers `DEFAULT_MEETING_MINUTES`, `durationMinutes`, `moveEndWithStart` in
   `lib/meeting-time.ts` (test `tests/unit/meeting-time.test.ts`; e2e `e2e/v118.spec.ts`).
 - v1.5: no priority box. Directly above the chair select, the section "অতিথি কর্মকর্তা"
-  (`guest-officers.tsx`): নাম, পদবি, Email and "যোগ করুন" (enabled once all three are filled and the email is
-  valid and new; Enter adds instead of submitting; fields clear after adding; inline errors for an invalid or
-  duplicate email); the list "নাম — পদবি — email" with "বাদ দিন". The chair select lists the organizer, the
-  participants and the guests ("নাম (অতিথি কর্মকর্তা)", stored as `guest:<email>` in the form); removing the
-  guest who chairs clears the chair. The detail page has an "অতিথি কর্মকর্তা" section; guests are editable.
+  (`guest-officers.tsx`): নাম, পদবি, প্রতিষ্ঠান (v1.24), Email and "যোগ করুন" (v1.24: enabled once the **name** is
+  filled and the email, now optional, is valid and new when given; Enter adds instead of submitting; fields clear after
+  adding; inline errors for an invalid or duplicate email); under Email the muted hint "email দিলে অতিথি updated
+  notification পাবেন।" / "Add an email so the guest receives updated notifications." (no required mark). The list
+  "নাম — পদবি — প্রতিষ্ঠান — email" (or "email নেই") with "বাদ দিন". The chair select lists the organizer, the
+  participants and the guests ("নাম (অতিথি কর্মকর্তা)", stored as `guest:<key>` in the form — v1.24: the stored
+  guest's id or a new key, no longer the email); removing the guest who chairs clears the chair. The detail page has
+  an "অতিথি কর্মকর্তা" section (v1.24: "email নেই" for a guest without one); guests are editable.
+- v1.24 part 3 (§6.15): typing a guest's name, designation or organization (≥ 2 characters, 250 ms) offers entries of
+  the guest directory ("অতিথি তালিকা থেকে বেছে নিন": name, designation · organization — never email or phone); picking one
+  fills the fields and links it (then the server uses its stored email). A guest from the notice ("অতিথি হিসেবে যোগ
+  করুন") gets the notice text **exactly as written** in the name field (trimmed, normalizeBangla only), designation and
+  organization stay empty, the section scrolls into view and the Email field gets the focus.
 - Whenever the time or the people change, `POST /meetings/check-conflicts` runs 600 ms later (older requests
   aborted): green = only the line "এই সময়ে নির্বাচিত কারও অন্য কোনো সভা নেই।" (no heading, v1.5), amber (v1.12) =
   "নির্বাচিত কর্মকর্তাদের কারও এই সময়ে আরেকটি সভা আছে" with the list of clashes; Save stays enabled, no extra
@@ -1302,8 +1374,8 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
     or "বাদ দিন".
   - **"অতিথি হিসেবে যোগ করুন" on a "সম্ভাব্য মিল" line (v1.22, owner request 2026-11-29):** for the participants AND the
     chair, next to the candidates and "বাদ দিন". It works like the "মেলেনি" button: it prefills the guest-officer fields
-    with the parsed name and designation of the line (`name` / `designation` of the response; the raw text as the name
-    when there is none), moves the focus to the Email field (the email is still required) and removes the line from
+    with the parsed name and designation of the line (v1.24 part 3: the notice text exactly as written as the name,
+    designation empty, §6.15), moves the focus to the Email field (the email is still required) and removes the line from
     the "সম্ভাব্য মিল" list (v1.24: the card stays and shows "অতিথি হিসেবে যোগ হয়েছে", §13.23). For the chair it also ticks "এই অতিথি কর্মকর্তাকে সভাপতি করুন" (the guest becomes the chair
     once added) and closes the chair chooser. Tests: `tests/unit/notice-fill.test.ts`, `e2e/v121-notice-fill.spec.ts`.
   - The concurrent-meeting check runs as usual after the fill. The file is still uploaded as the meeting's notice on

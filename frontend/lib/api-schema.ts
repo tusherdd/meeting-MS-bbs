@@ -645,6 +645,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guest-contacts/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Autocomplete for the guest fields of the meeting form (any logged-in user; email and phone only for admins) */
+        get: operations["GuestContactsController_suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the guest directory (ADMIN) */
+        get: operations["GuestContactsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest-contacts/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge two entries: the meetings of removeId move to keepId, then removeId is deleted (ADMIN) */
+        post: operations["GuestContactsController_merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest-contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One directory entry (ADMIN) */
+        get: operations["GuestContactsController_findOne"];
+        put?: never;
+        post?: never;
+        /** Delete an entry (ADMIN). Meetings keep their guests (only the link is cleared). */
+        delete: operations["GuestContactsController_remove"];
+        options?: never;
+        head?: never;
+        /** Edit an entry (ADMIN). Past meetings keep their own copy and do not change. */
+        patch: operations["GuestContactsController_update"];
+        trace?: never;
+    };
     "/api/v1/meetings/today": {
         parameters: {
             query?: never;
@@ -1206,7 +1276,7 @@ export interface components {
              * @example MEETING_CREATE
              * @enum {string}
              */
-            action: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
+            action: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "GUEST_CONTACT_CREATE" | "GUEST_CONTACT_UPDATE" | "GUEST_CONTACT_MERGE" | "GUEST_CONTACT_DELETE" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
             /** @example meeting */
             entityType: string;
             entityId: string | null;
@@ -2038,6 +2108,55 @@ export interface components {
              */
             note: string;
         };
+        GuestSuggestionDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি */
+            name: string;
+            designation: string | null;
+            organization: string | null;
+            /** @description Admins only */
+            email?: string | null;
+            /** @description Admins only */
+            phone?: string | null;
+        };
+        GuestContactDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            designation: string | null;
+            organization: string | null;
+            email: string | null;
+            phone: string | null;
+            /**
+             * @description Times added to a meeting
+             * @example 3
+             */
+            useCount: number;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MergeGuestContactsDto: {
+            /**
+             * Format: uuid
+             * @description The entry that stays
+             */
+            keepId: string;
+            /**
+             * Format: uuid
+             * @description The entry merged into keepId and deleted
+             */
+            removeId: string;
+        };
+        UpdateGuestContactDto: {
+            name?: string;
+            designation?: string | null;
+            organization?: string | null;
+            email?: string | null;
+            phone?: string | null;
+        };
         DesignationBriefDto: {
             /** @example উপপরিচালক */
             nameBn: string;
@@ -2127,12 +2246,27 @@ export interface components {
             decisionFilesRemoved: boolean;
         };
         MeetingGuestInputDto: {
+            /**
+             * Format: uuid
+             * @description v1.24: id of this meeting's existing guest (from GET /meetings/:id) — keeps that guest on update. Without it a guest is matched by email, else it is new.
+             */
+            id?: string;
+            /**
+             * Format: uuid
+             * @description v1.24: the guest directory entry picked in the autocomplete; without an email the stored one is used for mails
+             */
+            guestContactId?: string | null;
             /** @example ড. ফারহানা ইসলাম */
             name: string;
-            /** @example যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয় */
-            designation: string;
-            /** @example farhana@plancomm.gov.bd */
-            email: string;
+            /** @example যুগ্মসচিব */
+            designation?: string | null;
+            /** @example পরিকল্পনা মন্ত্রণালয় */
+            organization?: string | null;
+            /**
+             * @description v1.24: optional — a guest without an email gets no mails
+             * @example farhana@plancomm.gov.bd
+             */
+            email?: string | null;
             /**
              * @description This guest chairs the meeting (then chairId must be empty; at most one chair in total)
              * @default false
@@ -2274,10 +2408,25 @@ export interface components {
             id: string;
             /** @example ড. ফারহানা ইসলাম */
             name: string;
-            /** @example যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয় */
-            designation: string;
-            /** @example farhana@plancomm.gov.bd */
-            email: string;
+            /** @example যুগ্মসচিব */
+            designation: string | null;
+            /**
+             * @description v1.24
+             * @example পরিকল্পনা মন্ত্রণালয়
+             */
+            organization: string | null;
+            /**
+             * @description v1.24: null when the guest has none, or when it came from the guest directory and the viewer is not an admin (then hasEmail is true)
+             * @example farhana@plancomm.gov.bd
+             */
+            email: string | null;
+            /** @description v1.24: the guest gets mails (an email is stored) */
+            hasEmail: boolean;
+            /**
+             * Format: uuid
+             * @description v1.24: the guest directory entry
+             */
+            guestContactId: string | null;
             /**
              * @description This guest chairs the meeting
              * @example false
@@ -2792,6 +2941,19 @@ export interface components {
             wing: string | null;
             match: components["schemas"]["MatchCandidateDto"];
         };
+        MatchedGuestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example পরিকল্পনা মন্ত্রণালয়ের একজন প্রতিনিধি */
+            name: string;
+            designation: string | null;
+            organization: string | null;
+        };
+        GuestCandidateDto: {
+            guest: components["schemas"]["MatchedGuestDto"];
+            /** @example 0.93 */
+            score: number;
+        };
         MaybeParticipantDto: {
             /**
              * @description 1-based position in the distribution list
@@ -2803,8 +2965,10 @@ export interface components {
             name: string | null;
             designation: string | null;
             wing: string | null;
-            /** @description Up to 3, best first */
+            /** @description Up to 3 officers, best first (v1.24: may be empty when only guests fit) */
             candidates: components["schemas"]["MatchCandidateDto"][];
+            /** @description v1.24: up to 3 guest directory entries ("<name> — অতিথি হিসেবে যোগ করুন"), best first */
+            guestCandidates: components["schemas"]["GuestCandidateDto"][];
         };
         UnmatchedParticipantDto: {
             /**
@@ -2823,10 +2987,25 @@ export interface components {
              */
             reason: "group" | "not-found" | "ambiguous";
         };
+        SureGuestParticipantDto: {
+            /**
+             * @description 1-based position in the distribution list
+             * @example 3
+             */
+            line: number;
+            /** @description The cleaned line */
+            text: string;
+            name: string | null;
+            designation: string | null;
+            wing: string | null;
+            match: components["schemas"]["GuestCandidateDto"];
+        };
         ExtractedParticipantsDto: {
             sure: components["schemas"]["SureParticipantDto"][];
             maybe: components["schemas"]["MaybeParticipantDto"][];
             unmatched: components["schemas"]["UnmatchedParticipantDto"][];
+            /** @description v1.24: lines without an officer that match one guest directory entry for sure (the form adds them as guests) */
+            guestSure: components["schemas"]["SureGuestParticipantDto"][];
         };
         ExtractWarningDto: {
             /** @example DATE_NOT_FOUND */
@@ -3034,8 +3213,11 @@ export interface components {
         ReportGuestDto: {
             /** @example ড. ফারহানা ইসলাম */
             name: string;
-            /** @example যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয় */
-            designation: string;
+            /**
+             * @description v1.24: optional
+             * @example যুগ্মসচিব, পরিকল্পনা মন্ত্রণালয়
+             */
+            designation: string | null;
         };
         ReportMeetingDto: {
             /** Format: uuid */
@@ -3451,7 +3633,7 @@ export interface operations {
                 limit?: number;
                 /** @description Who did it */
                 actorId?: string;
-                action?: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
+                action?: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "GUEST_CONTACT_CREATE" | "GUEST_CONTACT_UPDATE" | "GUEST_CONTACT_MERGE" | "GUEST_CONTACT_DELETE" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
                 /** @description user, meeting, designation, change_request, … */
                 entityType?: string;
                 /** @description Id of the changed record */
@@ -5048,6 +5230,247 @@ export interface operations {
                 content?: never;
             };
             /** @description Already decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GuestContactsController_suggest: {
+        parameters: {
+            query: {
+                /** @description At least 2 characters */
+                q: string;
+                /** @description The field being typed (name, designation or organization) */
+                field?: "name" | "designation" | "organization";
+            };
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestSuggestionDto"][];
+                };
+            };
+        };
+    };
+    GuestContactsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Name, designation, organization, email or phone */
+                search?: components["schemas"]["Object"];
+            };
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                        items: components["schemas"]["GuestContactDto"][];
+                    };
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GuestContactsController_merge: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeGuestContactsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestContactDto"];
+                };
+            };
+            /** @description The same entry twice */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GuestContactsController_findOne: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestContactDto"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GuestContactsController_remove: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GuestContactsController_update: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGuestContactDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestContactDto"];
+                };
+            };
+            /** @description Validation error / nothing to change */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The email belongs to another entry */
             409: {
                 headers: {
                     [name: string]: unknown;
