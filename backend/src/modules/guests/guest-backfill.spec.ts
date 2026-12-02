@@ -51,4 +51,12 @@ describe('groupGuestsForBackfill', () => {
       useCount: 2,
     });
   });
+
+  it('an empty name key (punctuation only) never merges rows', () => {
+    const groups = groupGuestsForBackfill([
+      row('1', null, '—', 1),
+      row('2', null, '...', 2),
+    ]);
+    expect(groups.map((g) => g.rowIds)).toEqual([['1'], ['2']]);
+  });
 });

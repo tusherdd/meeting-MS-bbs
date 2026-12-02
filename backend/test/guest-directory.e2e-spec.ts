@@ -233,6 +233,13 @@ describe('v1.24 guest directory (e2e)', () => {
       expect(rows).toHaveLength(2);
     });
 
+    it('a name of punctuation only (empty name key) never matches another one', async () => {
+      await create('org', [{ name: '—' }]).expect(201);
+      await create('org', [{ name: '...' }]).expect(201);
+      const rows = (await contacts()).filter((c) => c.nameKey === '');
+      expect(rows).toHaveLength(2);
+    });
+
     it('a name match with another email is a different person', async () => {
       await create('org', [
         {

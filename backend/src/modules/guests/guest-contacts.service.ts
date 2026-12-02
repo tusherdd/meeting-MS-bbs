@@ -192,9 +192,12 @@ export class GuestContactsService {
       const byEmail = await repo.findOneBy({ email: input.email });
       if (byEmail) return byEmail;
     }
+    // An empty name key (a name of punctuation only) never matches anything.
+    const nameKey = guestTextKey(input.name);
+    if (nameKey === '') return null;
     return repo.findOne({
       where: {
-        nameKey: guestTextKey(input.name),
+        nameKey,
         organizationKey: guestTextKey(input.organization),
         ...(input.email ? { email: IsNull() } : {}),
       },
