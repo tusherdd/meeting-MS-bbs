@@ -22,6 +22,10 @@ import { similarity } from './similarity';
  * - v1.24 normalization: Bangla digits = ASCII digits; spelling variants (সহকারি = সহকারী); a
  *   possessive ending is ignored ("উইংয়ের" / "উইং-এর" = "উইং"); English names and admin-defined wing
  *   aliases count like the Bangla name; a designation misread by OCR is found by similarity (≥ 0.85).
+ * - v1.24.1 (owner decision 2026-12-02): a designation counts only as the WHOLE title — never a
+ *   shorter word inside a longer one ("পরিচালক" is not found in "প্রকল্প পরিচালক", "সহকারী পরিচালক",
+ *   "অতিরিক্ত মহাপরিচালক"). A line whose title is no known designation is matched with the officers'
+ *   additional charges (their free-text notes) before the guest directory.
  */
 
 export interface NamedRef {
@@ -38,6 +42,12 @@ export interface OfficerRecord {
   wing: NamedRef | null;
   /** Structured additional charges (v1.16); a charge without a wing uses the officer's wing. */
   charges: ReadonlyArray<{ designation: NamedRef; wing: NamedRef | null }>;
+  /**
+   * v1.24.1: the free-text notes of the additional charges (also of charges that still need review
+   * and have no designation), e.g. "প্রকল্প পরিচালক, জিআইএস ও জিওকোড প্রকল্প". Matching only; never
+   * sent in a response.
+   */
+  chargeNotes?: readonly string[];
 }
 
 export interface MatchCandidate {
@@ -156,6 +166,61 @@ export function normalizeTokens(text: string): string[] {
   return out;
 }
 
+/**
+ * v1.24.1: words that make a longer title out of a designation ("প্রকল্প পরিচালক", "সহকারী পরিচালক",
+ * "সিনিয়র প্রোগ্রামার", "অতিরিক্ত মহাপরিচালক"). A designation found right after one of them (in the
+ * same comma part) is a different title and does not count. "উপ", "যুগ্ম", "মহা" are joined to the
+ * next word by normalizeTokens, so "উপ-প্রকল্প" arrives as one token: a joined prefix counts too.
+ */
+const TITLE_PREFIXES = new Set(
+  [
+    'প্রকল্প',
+    'সহকারী',
+    'সিনিয়র',
+    'জুনিয়র',
+    'অতিরিক্ত',
+    'উপ',
+    'যুগ্ম',
+    'মহা',
+    'প্রধান',
+    'সহযোগী',
+    'project',
+    'assistant',
+    'senior',
+    'junior',
+    'additional',
+    'deputy',
+    'joint',
+    'chief',
+    'associate',
+  ].map((w) => normalizeWord(applyOcrFixes(w).toLowerCase())),
+);
+
+function isTitlePrefix(token: string): boolean {
+  if (TITLE_PREFIXES.has(token)) return true;
+  for (const p of JOIN_NEXT)
+    if (token.startsWith(p) && TITLE_PREFIXES.has(token.slice(p.length)))
+      return true;
+  return false;
+}
+
+/**
+ * v1.24.1: tokens of a text plus the indexes where a new comma part starts, so a word of the previous
+ * part ("…, জিআইএস প্রকল্প, পরিচালক") is never taken as a title prefix.
+ */
+function segmentTokens(text: string): {
+  tokens: string[];
+  starts: Set<number>;
+} {
+  const tokens: string[] = [];
+  const starts = new Set<number>();
+  for (const part of text.split(/[,;:।]/u)) {
+    starts.add(tokens.length);
+    tokens.push(...normalizeTokens(part));
+  }
+  return { tokens, starts };
+}
+
 /** Name tokens: without honorifics and without "মো" (written or not, it is the same person). */
 export function nameTokens(text: string): string[] {
   return normalizeTokens(text).filter(
@@ -183,14 +248,29 @@ function prepareRef(ref: NamedRef, extra: readonly string[] = []): PreparedRef {
   };
 }
 
-/** Ids of the refs whose name occurs in the line as whole tokens; a name inside a longer found name is ignored. */
-function findRefs(tokens: string[], refs: PreparedRef[]): Set<string> {
+/**
+ * Ids of the refs whose name occurs in the line as whole tokens; a name inside a longer found name is
+ * ignored. v1.24.1: with `titles` (designations), a name right after a title prefix of the same comma
+ * part is part of a longer title and ignored too.
+ */
+function findRefs(
+  tokens: string[],
+  refs: PreparedRef[],
+  titles?: { starts: Set<number> },
+): Set<string> {
   const spans: Span[] = [];
   for (const ref of refs) {
     for (const v of ref.variants) {
       for (let i = 0; i + v.length <= tokens.length; i++) {
-        if (v.every((t, k) => tokens[i + k] === t))
-          spans.push({ id: ref.id, start: i, end: i + v.length });
+        if (!v.every((t, k) => tokens[i + k] === t)) continue;
+        if (
+          titles &&
+          i > 0 &&
+          !titles.starts.has(i) &&
+          isTitlePrefix(tokens[i - 1])
+        )
+          continue;
+        spans.push({ id: ref.id, start: i, end: i + v.length });
       }
     }
   }
@@ -212,6 +292,8 @@ interface PreparedOfficer {
   names: string[][];
   /** (designation, wing) pairs: the main one and every charge (wing defaults to the main wing). */
   posts: Array<{ designationId: string; wingId: string | null }>;
+  /** v1.24.1: normalized tokens (with comma parts) of the additional-charge notes. */
+  notes: Array<{ tokens: string[]; starts: Set<number> }>;
 }
 
 export interface OfficerIndex {
@@ -257,6 +339,9 @@ export function buildOfficerIndex(
         (n) => n.length > 0,
       ),
       posts,
+      notes: (officer.chargeNotes ?? [])
+        .map(segmentTokens)
+        .filter((n) => n.tokens.length > 0),
     };
   });
   return {
@@ -268,14 +353,18 @@ export function buildOfficerIndex(
   };
 }
 
-/** v1.24: designations named in a text — whole tokens, else the closest name by similarity (OCR). */
+/**
+ * v1.24: designations named in a text — whole tokens, else the closest name by similarity (OCR).
+ * v1.24.1: only whole titles (see TITLE_PREFIXES).
+ */
 const FUZZY_DESIGNATION = 0.85;
 function findDesignations(
-  tokens: string[],
+  text: string,
   segment: string | null | undefined,
   index: OfficerIndex,
 ): Set<string> {
-  const exact = findRefs(tokens, index.designations);
+  const { tokens, starts } = segmentTokens(text);
+  const exact = findRefs(tokens, index.designations, { starts });
   if (exact.size > 0 || !segment) return exact;
   const joined = normalizeTokens(segment).join('');
   if (!joined) return exact;
@@ -324,10 +413,90 @@ function round(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Words of a charge note that do not tell one project from another: small words and the status words
+ * of a charge (SPEC.md §6.2 examples "বিকল্প", "চলতি দায়িত্ব").
+ */
+const FILLER = new Set(
+  [
+    'ও',
+    'এবং',
+    'and',
+    'of',
+    'the',
+    '&',
+    'চলতি',
+    'দায়িত্ব',
+    'অতিরিক্ত',
+    'বিকল্প',
+    'ভারপ্রাপ্ত',
+  ].map((w) => normalizeWord(applyOcrFixes(w).toLowerCase())),
+);
+/** Share of a note's other words (the project / office) that must be in the line. */
+const NOTE_FIT = 0.8;
+
+/** The tokens of `run` occur in `tokens` as one whole title (not after a title prefix of the same part). */
+function hasWholeTitle(
+  tokens: string[],
+  starts: Set<number>,
+  run: string[],
+): number {
+  for (let i = 0; i + run.length <= tokens.length; i++) {
+    if (!run.every((t, k) => tokens[i + k] === t)) continue;
+    if (i > 0 && !starts.has(i) && isTitlePrefix(tokens[i - 1])) continue;
+    return i;
+  }
+  return -1;
+}
+
+/**
+ * v1.24.1: a line without a name whose title is no known designation ("প্রকল্প পরিচালক, জিআইএস ও
+ * জিওকোড প্রকল্প, কম্পিউটার উইং"): an officer fits when one of their additional-charge notes holds the
+ * title as a whole title and at least 80 % of the note's other words are in the line (so another
+ * project's director does not fit). One officer → sure; several → possible; none → not-found (then
+ * the guest directory).
+ */
+function matchChargeNotes(input: MatchInput, index: OfficerIndex): LineMatch {
+  const title = normalizeTokens(input.designation ?? '');
+  if (title.length === 0) return { status: 'unmatched', reason: 'not-found' };
+  const lineWords = new Set(normalizeTokens(input.text));
+  const fits = index.officers.filter((o) =>
+    o.notes.some((n) => {
+      const at = hasWholeTitle(n.tokens, n.starts, title);
+      if (at < 0) return false;
+      const rest = n.tokens
+        .filter((_, k) => k < at || k >= at + title.length)
+        .filter((t) => !FILLER.has(t));
+      if (rest.length === 0) return true;
+      const found = rest.filter((t) => lineWords.has(t)).length;
+      return found / rest.length >= NOTE_FIT;
+    }),
+  );
+  if (fits.length === 0) return { status: 'unmatched', reason: 'not-found' };
+  const wings = findRefs(normalizeTokens(input.text), index.wings);
+  const candidate = (o: PreparedOfficer): MatchCandidate => ({
+    officer: o.officer,
+    nameScore: 1,
+    score: 1,
+    designationMatch: true,
+    wingMatch: o.posts.some((p) => p.wingId !== null && wings.has(p.wingId)),
+  });
+  if (fits.length === 1)
+    return { status: 'sure', candidate: candidate(fits[0]) };
+  return {
+    status: 'maybe',
+    candidates: fits
+      .slice()
+      .sort((a, b) => a.officer.nameBn.localeCompare(b.officer.nameBn, 'bn'))
+      .slice(0, MAX_DESIGNATION_MAYBE)
+      .map(candidate),
+  };
+}
+
 export function matchLine(input: MatchInput, index: OfficerIndex): LineMatch {
   if (input.isGroup) return { status: 'unmatched', reason: 'group' };
   const tokens = normalizeTokens(input.text);
-  const designations = findDesignations(tokens, input.designation, index);
+  const designations = findDesignations(input.text, input.designation, index);
   const wings = findRefs(tokens, index.wings);
 
   const flags = (o: PreparedOfficer) => {
@@ -344,8 +513,8 @@ export function matchLine(input: MatchInput, index: OfficerIndex): LineMatch {
   };
 
   if (!input.hasName) {
-    if (designations.size === 0)
-      return { status: 'unmatched', reason: 'not-found' };
+    // v1.24.1: a title that is no known designation → the additional-charge notes.
+    if (designations.size === 0) return matchChargeNotes(input, index);
     const fits = index.officers.filter((o) =>
       o.posts.some(
         (p) =>
@@ -429,11 +598,7 @@ export function resolveGroup(
   members: OfficerRecord[];
 } | null {
   const designationIds = input.designation
-    ? findDesignations(
-        normalizeTokens(input.designation),
-        input.designation,
-        index,
-      )
+    ? findDesignations(input.designation, input.designation, index)
     : new Set<string>();
   const wingIds = findRefs(
     normalizeTokens(input.wing ?? input.text),

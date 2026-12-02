@@ -182,7 +182,7 @@ export class NoticeExtractService {
     return out;
   }
 
-  /** Active officers (never the SUPER_ADMIN) with designation, wing and structured charges. */
+  /** Active officers (never the SUPER_ADMIN) with designation, wing, structured charges and (v1.24.1) charge notes. */
   private async loadOfficers(): Promise<OfficerRecord[]> {
     const users = await this.dataSource
       .getRepository(User)
@@ -200,15 +200,20 @@ export class NoticeExtractService {
     const charges = await this.dataSource
       .getRepository(UserAdditionalCharge)
       .createQueryBuilder('c')
-      .innerJoin('c.designation', 'cd')
+      // v1.24.1: left join — a charge that still needs review (no designation) has a note to match.
+      .leftJoin('c.designation', 'cd')
       .leftJoin('c.wing', 'cw')
-      .select(['c.id', 'c.userId'])
+      .select(['c.id', 'c.userId', 'c.note'])
       .addSelect(['cd.id', 'cd.nameBn', 'cd.nameEn'])
       .addSelect(['cw.id', 'cw.nameBn', 'cw.nameEn'])
       .where('c.userId IN (:...ids)', { ids: users.map((u) => u.id) })
       .getMany();
     const byUser = new Map<string, OfficerRecord['charges'][number][]>();
+    const notesByUser = new Map<string, string[]>();
     for (const c of charges) {
+      const note = c.note?.trim();
+      if (note)
+        notesByUser.set(c.userId, [...(notesByUser.get(c.userId) ?? []), note]);
       if (!c.designation) continue;
       const list = byUser.get(c.userId) ?? [];
       list.push({
@@ -225,6 +230,7 @@ export class NoticeExtractService {
       designation: u.designation ? ref(u.designation) : null,
       wing: u.wing ? ref(u.wing) : null,
       charges: byUser.get(u.id) ?? [],
+      chargeNotes: notesByUser.get(u.id) ?? [],
     }));
   }
 }

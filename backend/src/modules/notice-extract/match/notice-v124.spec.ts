@@ -142,6 +142,39 @@ describe('the reference notice (notice-computer-wing)', () => {
     expect(byLine(3).sure?.match.officer.nameBn).toBe('একমাত্র উপপরিচালক');
   });
 
+  it('line 06 প্রকল্প পরিচালক is NOT the Computer director (v1.24.1: whole titles only)', () => {
+    const line = byLine(6);
+    expect(line.sure).toBeUndefined();
+    expect(line.maybe).toBeUndefined();
+    // No officer holds that title (no charge note either) → guest directory, then "add as guest".
+    expect(line.unmatched).toMatchObject({ reason: 'not-found' });
+    expect(JSON.stringify(line)).not.toContain('কম্পিউটার পরিচালক');
+  });
+
+  it('line 06: the officer whose additional charge is that project director → sure (v1.24.1)', () => {
+    const projectDirector: OfficerRecord = {
+      ...officer(D.dd, OTHER, 'প্রকল্পের দায়িত্বে'),
+      chargeNotes: ['প্রকল্প পরিচালক, জিআইএস ও জিওকোড প্রকল্প'],
+    };
+    const r = buildExtractResponse(
+      {
+        method: 'OCR',
+        fields: parsed.fields,
+        chairText: parsed.chairText,
+        participants: parsed.participants,
+        signatoryText: parsed.signatoryText,
+        headCount: parsed.headCount,
+        warnings: parsed.warnings,
+      },
+      [...OFFICERS, projectDirector],
+    );
+    expect(
+      r.participants.sure.find((x) => x.line === 6)?.match.officer.nameBn,
+    ).toBe('প্রকল্পের দায়িত্বে');
+    // The chair stays the wing's director.
+    expect(r.chair?.match?.officer.nameBn).toBe('কম্পিউটার পরিচালক');
+  });
+
   it('lines 01, 02, 05, 07, 08, 09 → group cards with their counts', () => {
     const counts = Object.fromEntries(
       res.participants.groups.map((g) => [g.line, g.members.length]),
