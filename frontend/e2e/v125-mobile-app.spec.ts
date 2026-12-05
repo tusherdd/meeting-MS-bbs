@@ -19,7 +19,7 @@ async function mockVersion(page: Page, status: 200 | 404) {
           body: JSON.stringify({
             versionCode: 2,
             versionName: "1.0.1",
-            apkUrl: "https://203.112.218.75:8443/api/v1/app/android.apk",
+            apkUrl: "/api/v1/app/android.apk",
             minSupportedVersionCode: 1,
             notes: "",
             apkSize: 18 * 1024 * 1024,

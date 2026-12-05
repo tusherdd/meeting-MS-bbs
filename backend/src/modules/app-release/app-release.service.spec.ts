@@ -34,7 +34,6 @@ describe('AppReleaseService (v1.25 part 2)', () => {
       minVersionCode: 1,
       notes: 'নতুন সংস্করণ',
       downloadsDir: dir,
-      appUrl: 'https://meeting.example.gov.bd/',
       ...over,
     });
 
@@ -47,12 +46,12 @@ describe('AppReleaseService (v1.25 part 2)', () => {
   });
 
   describe('androidVersion()', () => {
-    it('returns the env values, the fixed apkUrl and the file size', async () => {
+    it('returns the env values, the relative apkUrl and the file size', async () => {
       writeFileSync(join(dir, APK_FILE_NAME), APK_BYTES);
       await expect(service().androidVersion()).resolves.toEqual({
         versionCode: 3,
         versionName: '1.0.2',
-        apkUrl: 'https://meeting.example.gov.bd/api/v1/app/android.apk',
+        apkUrl: '/api/v1/app/android.apk',
         minSupportedVersionCode: 1,
         notes: 'নতুন সংস্করণ',
         apkSize: APK_BYTES.length,

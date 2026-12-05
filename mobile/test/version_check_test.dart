@@ -46,6 +46,43 @@ void main() {
       expect(info().apkUrl.toString(), 'https://203.112.218.75:8443/downloads/bbs.apk');
     });
 
+    test('the server\'s relative path resolves against the BASE_URL in use', () {
+      Uri? resolve(String apk, Uri baseUri) => AndroidVersionInfo.tryParse(
+        {
+          'versionCode': 2,
+          'versionName': '1.0.1',
+          'apkUrl': apk,
+          'minSupportedVersionCode': 1,
+          'notes': '',
+        },
+        baseUri: baseUri,
+        allowedHosts: hosts,
+      )?.apkUrl;
+      // Public address and office LAN: each downloads from its own host (no hairpin NAT).
+      expect(
+        resolve('/api/v1/app/android.apk', base).toString(),
+        'https://203.112.218.75:8443/api/v1/app/android.apk',
+      );
+      expect(
+        resolve('/api/v1/app/android.apk', Uri.parse('https://192.168.218.197:8443')).toString(),
+        'https://192.168.218.197:8443/api/v1/app/android.apk',
+      );
+      // A base URL with a path does not change an absolute path.
+      expect(
+        resolve('/api/v1/app/android.apk', Uri.parse('https://192.168.218.197:8443/login')).toString(),
+        'https://192.168.218.197:8443/api/v1/app/android.apk',
+      );
+      // Absolute URLs keep working (future use).
+      expect(
+        resolve('https://192.168.218.197:8443/api/v1/app/android.apk', base).toString(),
+        'https://192.168.218.197:8443/api/v1/app/android.apk',
+      );
+      // Relative path but the BASE_URL host is not allowed → refused.
+      expect(resolve('/api/v1/app/android.apk', Uri.parse('https://evil.example')), isNull);
+      // Protocol-relative URL to another host → refused.
+      expect(resolve('//evil.example/bbs.apk', base), isNull);
+    });
+
     test('APK on another host or over http is refused', () {
       Object? parse(String apk) => AndroidVersionInfo.tryParse(
         {

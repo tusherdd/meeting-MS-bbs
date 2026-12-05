@@ -8,9 +8,11 @@
      published one; MinVersionCode not above VersionCode).
   2. Creates the downloads folder if needed and gives the service account READ permission only.
   3. Copies the APK there as bbs-meeting.apk (the old one is kept as bbs-meeting.previous.apk).
-  4. Sets APP_DOWNLOADS_DIR and ANDROID_APP_* in backend\.env (UTF-8 without BOM; other lines unchanged).
+  4. Backs up <AppDir>\backend\.env to <SecretsDir>\backend.env.before-apk-<timestamp>, then sets
+     APP_DOWNLOADS_DIR and ANDROID_APP_* in it (UTF-8 without BOM; other lines unchanged).
   5. Restarts bbs-meeting-api and checks GET /api/v1/app/android-version.
   Never prints .env values other than the ANDROID_APP_* / APP_DOWNLOADS_DIR lines it writes.
+  Server layout (v1.25): app C:\bbs\app, data F:\bbs\{uploads,decisions,logs,backups,secrets,app-downloads}.
 
 .EXAMPLE
   .\publish-apk.ps1 -ApkPath C:\Users\admin\Desktop\app-release.apk -VersionCode 2 -VersionName 1.0.1 `
@@ -27,7 +29,9 @@ param(
   [ValidateRange(0, 2100000000)] [int] $MinVersionCode = 0,
   [string] $Notes = '',
   [string] $DownloadsDir = 'F:\bbs\app-downloads',
-  [string] $EnvFile = 'C:\bbs-meeting\app\backend\.env',
+  [string] $AppDir = 'C:\bbs\app',
+  [string] $SecretsDir = 'F:\bbs\secrets',
+  [string] $LogDir = 'F:\bbs\logs',
   [string] $ServiceUser = 'bbsmeeting',
   [string] $ServiceName = 'bbs-meeting-api',
   [string] $ApiBase = 'http://127.0.0.1:4000'
@@ -59,7 +63,13 @@ if ($VersionName -notmatch '^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$') {
 if ($MinVersionCode -gt $VersionCode) { Fail 'MinVersionCode must not be greater than VersionCode.' }
 if ($Notes.Length -gt 1000) { Fail 'Notes: at most 1000 characters.' }
 if ($Notes -match '["\r\n]') { Fail 'Notes: one line, no double quotes (").' }
-if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) { Fail "backend .env not found: $EnvFile" }
+$EnvFile = Join-Path $AppDir 'backend\.env'
+if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) {
+  Fail "backend .env not found: $EnvFile. Is the app installed in $AppDir? Use -AppDir <folder> (the folder that contains backend\.env)."
+}
+if (-not (Test-Path -LiteralPath $SecretsDir -PathType Container)) {
+  Fail "Backup folder for .env not found: $SecretsDir (use -SecretsDir)."
+}
 if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) { Fail "Service $ServiceName not found." }
 
 $utf8NoBom = New-Object Text.UTF8Encoding $false
@@ -93,7 +103,11 @@ Move-Item -LiteralPath $temp -Destination $target -Force
 $hash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
 Write-Host "APK: $target ($([math]::Round($apk.Length / 1MB, 1)) MB, SHA-256 $hash)"
 
-# --- 4. backend\.env --------------------------------------------------------------------------
+# --- 4. backend\.env (backup first) ----------------------------------------------------------
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$backup = Join-Path $SecretsDir "backend.env.before-apk-$stamp"
+Copy-Item -LiteralPath $EnvFile -Destination $backup
+Write-Host "Backup of .env: $backup"
 $values = [ordered] @{
   APP_DOWNLOADS_DIR            = ($DownloadsDir -replace '\\', '/')
   ANDROID_APP_VERSION_CODE     = "$VersionCode"
@@ -123,7 +137,7 @@ for ($try = 1; $try -le 12 -and -not $ok; $try++) {
   } catch { }
 }
 if (-not $ok) {
-  Fail "$ServiceName did not answer with versionCode $VersionCode within 60 s. Check <DataRoot>\logs\bbs-meeting-api*.log (a wrong .env value stops the API)."
+  Fail "$ServiceName did not answer with versionCode $VersionCode within 60 s. Check $LogDir\bbs-meeting-api*.log (a wrong .env value stops the API). The previous .env is $backup."
 }
 Write-Host "Published: $($v.versionName) (versionCode $($v.versionCode), minSupported $($v.minSupportedVersionCode))" -ForegroundColor Green
 Write-Host "Download page: <FRONTEND_URL>/app   APK: $($v.apkUrl)"

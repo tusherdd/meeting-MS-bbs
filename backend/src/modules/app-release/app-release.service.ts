@@ -15,6 +15,12 @@ export const APK_FILE_NAME = 'bbs-meeting.apk';
 export const APK_MIME = 'application/vnd.android.package-archive';
 /** Path of the download route below the API prefix. */
 export const APK_ROUTE = 'app/android.apk';
+/**
+ * apkUrl of the version answer: a RELATIVE path (v1.25 fix). The app resolves it against the
+ * address it is using right now, so a phone in the office LAN downloads from the LAN address
+ * (no hairpin NAT through the public IP) and the website's /app page stays same-origin.
+ */
+export const APK_URL_PATH = `/${API_PREFIX}/${APK_ROUTE}`;
 
 /** O_NOFOLLOW where the OS has it (not on Windows): never read through a symbolic link. */
 const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
@@ -38,7 +44,7 @@ export class AppReleaseService {
     return {
       versionCode,
       versionName: this.options.versionName ?? String(versionCode),
-      apkUrl: `${this.options.appUrl.replace(/\/+$/, '')}/${API_PREFIX}/${APK_ROUTE}`,
+      apkUrl: APK_URL_PATH,
       minSupportedVersionCode: this.options.minVersionCode,
       notes: this.options.notes,
       apkSize: size,

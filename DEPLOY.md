@@ -553,7 +553,7 @@ folder এ রেখে দিন (সার্ভারের backup এ APK �
 **২. সার্ভারে:** `app-release.apk` RDP drive দিয়ে সার্ভারে আনুন, তারপর Administrator PowerShell এ একটা script:
 
 ```powershell
-cd C:\bbs-meeting\app\deploy\windows
+cd C:\bbs\app\deploy\windows
 .\publish-apk.ps1 -ApkPath C:\Users\<admin>\Desktop\app-release.apk -VersionCode 2 -VersionName 1.0.1 `
                   -Notes "Short release notes"
 # পুরোনো সব অ্যাপকে update বাধ্য করতে (build 2 এর নিচে "পরে" বোতাম থাকবে না):  -MinVersionCode 2
@@ -563,11 +563,15 @@ Script যা করে (কোনো check ব্যর্থ হলে কি�
 1. APK আর version যাচাই: ফাইলটা সত্যিই APK, `VersionCode` এখন প্রকাশিত সংখ্যার চেয়ে বড়, `MinVersionCode` ≤ `VersionCode`।
 2. `F:\bbs\app-downloads` না থাকলে তৈরি করে, `bbsmeeting` service account কে শুধু **পড়ার** অনুমতি দেয়।
 3. APK টা সেখানে `bbs-meeting.apk` নামে রাখে (আগেরটা `bbs-meeting.previous.apk` হয়ে থাকে) আর SHA-256 দেখায়।
-4. `backend\.env` এ `APP_DOWNLOADS_DIR`, `ANDROID_APP_VERSION_CODE`, `ANDROID_APP_VERSION_NAME`,
+4. `.env` এর backup নিয়ে `backend\.env` এ `APP_DOWNLOADS_DIR`, `ANDROID_APP_VERSION_CODE`, `ANDROID_APP_VERSION_NAME`,
    `ANDROID_APP_MIN_VERSION_CODE`, `ANDROID_APP_NOTES` বসায় (বাকি লাইন যেমন ছিল তেমন, UTF-8 BOM ছাড়া)।
 5. `bbs-meeting-api` restart করে `http://127.0.0.1:4000/api/v1/app/android-version` এ নতুন versionCode দেখে।
 
-অন্য folder / service নাম হলে: `-DownloadsDir`, `-EnvFile`, `-ServiceUser`, `-ServiceName`।
+সার্ভারের layout (v1.25): app `C:\bbs\app` (`.env` = `C:\bbs\app\backend\.env`), tools `C:\bbs\tools`, data
+`F:\bbs\uploads`, `F:\bbs\decisions`, `F:\bbs\logs`, `F:\bbs\backups`, `F:\bbs\secrets`, APK `F:\bbs\app-downloads`।
+`.env` বদলানোর আগে script তার একটা copy রাখে: `F:\bbs\secrets\backend.env.before-apk-<সময়>` (এতে secret আছে, অন্য কোথাও
+copy করবেন না)। `C:\bbs\app\backend\.env` না পেলে script থেমে যায়। অন্য folder / service নাম হলে: `-AppDir`, `-SecretsDir`,
+`-LogDir`, `-DownloadsDir`, `-ServiceUser`, `-ServiceName`।
 
 **৩. যাচাই:** Android ফোনের browser এ `https://<server>/app` খুলুন: সংস্করণ আর ফাইলের আকার দেখা যাবে, "অ্যাপ ডাউনলোড
 করুন" চাপলে APK নামবে। আগের অ্যাপ খোলা থাকলে পরের বার খোলার সময় (বা ৬ ঘণ্টা পর) "নতুন সংস্করণ এসেছে" দেখাবে।

@@ -142,13 +142,15 @@ On start, and on resume at most once every 6 hours, the app calls `GET {BASE_URL
 (server side: `backend/src/modules/app-release/`, v1.25 part 2). Example answer:
 
 ```json
-{ "versionCode": 2, "versionName": "1.0.1", "apkUrl": "https://203.112.218.75:8443/api/v1/app/android.apk",
+{ "versionCode": 2, "versionName": "1.0.1", "apkUrl": "/api/v1/app/android.apk",
   "minSupportedVersionCode": 1, "notes": "...", "apkSize": 18874368 }
 ```
 
 How to publish a new APK on the server: DEPLOY.md, "B14. নতুন APK প্রকাশ" (`deploy/windows/publish-apk.ps1`).
 
-`apkUrl` may be relative to `BASE_URL`; it must be `https` on an allowed host, otherwise it is ignored.
+`apkUrl` is a relative path: the app resolves it against the `BASE_URL` it is using (a LAN build downloads from the
+LAN address, no hairpin NAT). An absolute URL is also accepted. The result must be `https` on an allowed host, otherwise
+it is ignored.
 A 404 or any other failure is ignored silently.
 
 ## Icon and splash

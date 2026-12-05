@@ -16,14 +16,16 @@ class AndroidVersionInfo {
   final int versionCode;
   final String versionName;
 
-  /// Absolute https URL on an allowed host (relative paths are resolved
-  /// against the base URL when parsing).
+  /// Absolute https URL on an allowed host. The server sends a relative path
+  /// ("/api/v1/app/android.apk", hairpin-safe); it is resolved against the
+  /// BASE_URL the app is using. An absolute URL is still accepted.
   final Uri apkUrl;
   final int minSupportedVersionCode;
   final String notes;
 
-  /// Null when the JSON is not the expected shape or the APK URL is not on an
-  /// allowed https host (never download an APK from anywhere else).
+  /// [baseUri] is the BASE_URL the app is using right now. Null when the JSON
+  /// is not the expected shape or the resolved APK URL is not https on an
+  /// allowed host (never download an APK from anywhere else).
   static AndroidVersionInfo? tryParse(
     Object? json, {
     required Uri baseUri,

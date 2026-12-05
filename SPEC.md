@@ -2141,8 +2141,9 @@ truth and website features are never re-built in Flutter. Details and commands: 
 - Update check: `GET {BASE_URL}/api/v1/app/android-version` on start and on resume (at most every 6 h); failures are ignored.
   The APK URL must be https on an allowed host.
 - Server side (part 2, `backend/src/modules/app-release/`): both routes public with the normal per-IP rate limit. The
-  version comes from `ANDROID_APP_VERSION_CODE` / `_VERSION_NAME` / `_MIN_VERSION_CODE` / `_NOTES`; `apkUrl` =
-  `{APP_URL}/api/v1/app/android.apk`; `apkSize` in bytes. 404 "অ্যাপ এখনো প্রকাশ হয়নি" (`APP_NOT_PUBLISHED`) when the version code
+  version comes from `ANDROID_APP_VERSION_CODE` / `_VERSION_NAME` / `_MIN_VERSION_CODE` / `_NOTES`; `apkUrl` is the
+  RELATIVE path `/api/v1/app/android.apk` (v1.25 fix, hairpin-safe: the app resolves it against the BASE_URL it uses and
+  downloads only when the resolved host is in ALLOWED_HOSTS; absolute URLs are still accepted); `apkSize` in bytes. 404 "অ্যাপ এখনো প্রকাশ হয়নি" (`APP_NOT_PUBLISHED`) when the version code
   is unset or `bbs-meeting.apk` is missing (also an empty file, a folder or a symbolic link). The APK is always the fixed
   file `APP_DOWNLOADS_DIR/bbs-meeting.apk` — no part of the request becomes a path. Headers: `application/vnd.android.package-archive`,
   `attachment; filename="bbs-meeting.apk"`, Content-Length, nosniff.

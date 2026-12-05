@@ -12,8 +12,6 @@ export interface AppReleaseOptions {
   notes: string;
   /** Folder holding the one APK file. */
   downloadsDir: string;
-  /** Public base URL of the API, e.g. https://meeting.bbs.gov.bd (no trailing slash needed). */
-  appUrl: string;
 }
 
 export function appReleaseOptionsFrom(
@@ -25,6 +23,5 @@ export function appReleaseOptionsFrom(
     minVersionCode: config.get('ANDROID_APP_MIN_VERSION_CODE', { infer: true }),
     notes: config.get('ANDROID_APP_NOTES', { infer: true }),
     downloadsDir: config.get('APP_DOWNLOADS_DIR', { infer: true }),
-    appUrl: config.get('APP_URL', { infer: true }),
   };
 }

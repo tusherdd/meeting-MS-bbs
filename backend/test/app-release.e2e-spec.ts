@@ -31,7 +31,6 @@ describe('Android app release (e2e, v1.25)', () => {
     minVersionCode: 5,
     notes: 'নতুন সুবিধা',
     downloadsDir: '',
-    appUrl: 'https://203.112.218.75:8443',
   };
   const http = () => request(app.getHttpServer());
 
@@ -60,12 +59,13 @@ describe('Android app release (e2e, v1.25)', () => {
   });
 
   describe('GET /api/v1/app/android-version', () => {
-    it('200 without login, with the env values and the fixed apkUrl', async () => {
+    it('200 without login, with the env values and the relative apkUrl', async () => {
       const res = await http().get('/api/v1/app/android-version').expect(200);
       expect(res.body).toEqual({
         versionCode: 7,
         versionName: '1.1.0',
-        apkUrl: 'https://203.112.218.75:8443/api/v1/app/android.apk',
+        // Relative: the app resolves it against its own BASE_URL (hairpin-safe, v1.25 fix).
+        apkUrl: '/api/v1/app/android.apk',
         minSupportedVersionCode: 5,
         notes: 'নতুন সুবিধা',
         apkSize: APK.length,

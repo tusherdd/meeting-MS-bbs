@@ -12,8 +12,9 @@ export class AndroidVersionResponseDto {
   versionName!: string;
 
   @ApiProperty({
-    example: 'https://meeting.bbs.gov.bd/api/v1/app/android.apk',
-    description: '{APP_URL}/api/v1/app/android.apk',
+    example: '/api/v1/app/android.apk',
+    description:
+      'Relative path of the APK; clients resolve it against the address they use (no hairpin NAT)',
   })
   apkUrl!: string;
 

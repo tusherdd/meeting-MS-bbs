@@ -3705,8 +3705,8 @@ export interface components {
              */
             versionName: string;
             /**
-             * @description {APP_URL}/api/v1/app/android.apk
-             * @example https://meeting.bbs.gov.bd/api/v1/app/android.apk
+             * @description Relative path of the APK; clients resolve it against the address they use (no hairpin NAT)
+             * @example /api/v1/app/android.apk
              */
             apkUrl: string;
             /**
