@@ -22,14 +22,14 @@
   Build first (DEPLOY.md Part B): npm ci -> npm run build -> migration:run:prod -> seed -> npm prune --omit=dev.
 
 .EXAMPLE
-  .\install-services.ps1 -NssmPath C:\tools\nssm\win64\nssm.exe
+  .\install-services.ps1 -NssmPath C:\bbs\tools\nssm.exe
 #>
 [CmdletBinding()]
 param(
-  [string] $AppRoot = 'C:\bbs-meeting\app',
-  [string] $DataRoot = 'C:\bbs-meeting',
+  [string] $AppRoot = 'C:\bbs\app',
+  [string] $DataRoot = 'F:\bbs',
   [string] $ServiceUser = 'bbsmeeting',
-  [string] $NssmPath = 'C:\tools\nssm\win64\nssm.exe',
+  [string] $NssmPath = 'C:\bbs\tools\nssm.exe',
   [string] $PostgresService = 'postgresql-x64-17',
   [int]    $WebPort = 3000,
   [string] $BackendUrl = 'http://127.0.0.1:4000'

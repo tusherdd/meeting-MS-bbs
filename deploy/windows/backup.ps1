@@ -33,12 +33,12 @@
 
 .EXAMPLE
   # by hand (elevated PowerShell)
-  C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1
+  C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\bbs\app\deploy\windows\backup.ps1
 
 .EXAMPLE
   # schedule daily at 02:30 as SYSTEM (elevated PowerShell, once). Full path of powershell.exe: the SYSTEM
   # account's PATH may not contain it.
-  $action  = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1'
+  $action  = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\bbs\app\deploy\windows\backup.ps1'
   $trigger = New-ScheduledTaskTrigger -Daily -At 2:30am
   $setting = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
   Register-ScheduledTask -TaskName 'BBS Meeting backup' -Action $action -Trigger $trigger -Settings $setting -User 'SYSTEM' -RunLevel Highest
@@ -46,8 +46,8 @@
 #>
 [CmdletBinding()]
 param(
-  [string] $BackupDir = 'C:\bbs-meeting\backups',
-  [string] $DataRoot = 'C:\bbs-meeting',
+  [string] $BackupDir = 'F:\bbs\backups',
+  [string] $DataRoot = 'F:\bbs',
   [string] $DbName = 'bbs_meeting',
   [string] $DbUser = 'bbs_meeting',
   [string] $DbHost = '127.0.0.1',

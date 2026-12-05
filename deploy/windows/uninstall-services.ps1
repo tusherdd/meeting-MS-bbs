@@ -9,11 +9,11 @@
   deleted too (after the services are gone).
 
 .EXAMPLE
-  .\uninstall-services.ps1 -NssmPath C:\tools\nssm\win64\nssm.exe
+  .\uninstall-services.ps1 -NssmPath C:\bbs\tools\nssm.exe
 #>
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
-  [string] $NssmPath = 'C:\tools\nssm\win64\nssm.exe',
+  [string] $NssmPath = 'C:\bbs\tools\nssm.exe',
   [string] $ServiceUser = 'bbsmeeting',
   [switch] $RemoveServiceUser
 )

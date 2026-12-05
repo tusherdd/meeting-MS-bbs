@@ -23,9 +23,9 @@ Backup দুই ভাগে থাকে:
 
 ```powershell
 $pg   = 'C:\Program Files\PostgreSQL\17\bin'
-$bk   = 'C:\bbs-meeting\backups'
+$bk   = 'F:\bbs\backups'
 $day  = '2026-11-28'                          # যে দিনের dump
-$data = 'C:\bbs-meeting'
+$data = 'F:\bbs'
 
 # 1. App বন্ধ
 Stop-Service bbs-meeting-web, bbs-meeting-api

@@ -163,7 +163,9 @@ Then A8. Restore the database from the A9 dump only if a migration damaged data 
 # Part B: Windows Server (2016 / 2019 / 2022)
 
 সব command **Administrator PowerShell** এ চালাবেন (Start → PowerShell → Run as administrator)।
-উদাহরণের folder: code `C:\bbs-meeting\app`, data `C:\bbs-meeting\{uploads,decisions,logs,backups,secrets}`।
+Server এর folder (v1.25, আসল deploy এর মতো): code `C:\bbs\app`, tools `C:\bbs\tools` (`nssm.exe`), deploy key `C:\bbs\keys`,
+IIS site folder `C:\bbs\iis-site`; data `F:\bbs\{uploads,decisions,logs,backups,secrets}` (`uploads` আর `decisions` পাশাপাশি)।
+Service `bbs-meeting-api` / `bbs-meeting-web`, account `bbsmeeting`, IIS site `bbs-meeting`।
 Domain উদাহরণ `meeting.bbs.gov.bd` — আসল নাম দিন।
 
 > **WSL2 বিকল্প:** IT অনুমতি দিলে Windows Server **2022** এ WSL2 Ubuntu তে Part A অনুযায়ী চালানো যায়
@@ -194,9 +196,11 @@ window এ `Invoke-WebRequest` / `Invoke-RestMethod` দিয়ে HTTPS এ �
 ## B1. Folder
 
 ```powershell
-'uploads','decisions','logs','backups','secrets' | ForEach-Object { New-Item -ItemType Directory -Force "C:\bbs-meeting\$_" }
-# secrets: শুধু SYSTEM আর Administrators
-icacls C:\bbs-meeting\secrets /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
+'uploads','decisions','logs','backups','secrets' | ForEach-Object { New-Item -ItemType Directory -Force "F:\bbs\$_" }
+'app','tools','keys','iis-site' | ForEach-Object { New-Item -ItemType Directory -Force "C:\bbs\$_" }
+# secrets আর keys: শুধু SYSTEM আর Administrators
+icacls F:\bbs\secrets /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
+icacls C:\bbs\keys /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
 ```
 
 ## B2. Node.js (development এর মতো একই version: 24.11.1)
@@ -234,17 +238,17 @@ Restart-Service postgresql-x64-17
 
 ```powershell
 # Git for Windows install করুন (git-scm.com), তারপর নতুন PowerShell:
-ssh-keygen -t ed25519 -C "bbs-meeting-server" -f C:\bbs-meeting\secrets\deploy_key
+ssh-keygen -t ed25519 -C "bbs-meeting-server" -f C:\bbs\keys\deploy_key
 # passphrase: খালি রাখতে পারেন (ফাইলটা শুধু Administrators পড়তে পারে)
-Get-Content C:\bbs-meeting\secrets\deploy_key.pub
+Get-Content C:\bbs\keys\deploy_key.pub
 ```
 
 GitHub → repository → Settings → Deploy keys → Add key → ওপরের `.pub` লেখা দিন, **Allow write access বন্ধ**।
 
 ```powershell
-git -c core.sshCommand="ssh -i C:/bbs-meeting/secrets/deploy_key" clone git@github.com:tusherdd/meeting-MS-bbs.git C:\bbs-meeting\app
-cd C:\bbs-meeting\app
-git config core.sshCommand "ssh -i C:/bbs-meeting/secrets/deploy_key"
+git -c core.sshCommand="ssh -i C:/bbs/keys/deploy_key" clone git@github.com:tusherdd/meeting-MS-bbs.git C:\bbs\app
+cd C:\bbs\app
+git config core.sshCommand "ssh -i C:/bbs/keys/deploy_key"
 git checkout <release tag>
 ```
 
@@ -253,7 +257,7 @@ git checkout <release tag>
 `deploy\backend.env.production.example` এ প্রতিটা variable এর নাম আর এক লাইনের ব্যাখ্যা আছে, কোনো আসল মান নেই।
 
 ```powershell
-cd C:\bbs-meeting\app\backend
+cd C:\bbs\app\backend
 Copy-Item ..\deploy\backend.env.production.example .env
 # প্রতিটা secret এর জন্য আলাদা করে চালান, ফলাফল .env এ বসান (কোথাও save / mail করবেন না):
 $b = New-Object byte[] 48; (New-Object Security.Cryptography.RNGCryptoServiceProvider).GetBytes($b); [Convert]::ToBase64String($b)
@@ -269,8 +273,8 @@ notepad .env
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_NAME` | `127.0.0.1` / `5432` / `bbs_meeting` / `bbs_meeting` |
 | `DB_PASSWORD` | B3 এর নতুন password — ওপরের secret command দিয়ে বানানো (B3 তে `\password` এ এটাই দিন) |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | ওপরের command এর দুটো **আলাদা** নতুন মান |
-| `UPLOAD_DIR` | `C:/bbs-meeting/uploads` |
-| `DECISION_UPLOAD_DIR` | `C:/bbs-meeting/decisions` |
+| `UPLOAD_DIR` | `F:/bbs/uploads` |
+| `DECISION_UPLOAD_DIR` | `F:/bbs/decisions` |
 | `TRUST_PROXY` | `1` (IIS বা Caddy পেছনে) |
 | `MAIL_DRY_RUN` / `SCHEDULER_ENABLED` / `SWAGGER_ENABLED` | `false` / `true` / `false` |
 | `SWAGGER_PASSWORD` | শুধু Swagger চালু করলে — secret command দিয়ে বানানো |
@@ -294,7 +298,7 @@ Gmail দিনে মোটামুটি 500 টা mail পাঠাতে �
 variable এর নাম থাকে, মান নয়)। Frontend:
 
 ```powershell
-Copy-Item C:\bbs-meeting\app\deploy\frontend.env.production.example C:\bbs-meeting\app\frontend\.env.local
+Copy-Item C:\bbs\app\deploy\frontend.env.production.example C:\bbs\app\frontend\.env.local
 ```
 
 ## B6. Build → migration → seed → prune
@@ -304,7 +308,7 @@ Copy-Item C:\bbs-meeting\app\deploy\frontend.env.production.example C:\bbs-meeti
 `ts-node` লাগে, তাই migration এর পরে, prune এর আগে → `npm prune --omit=dev` সবশেষে dev tool সরিয়ে দেয়।
 
 ```powershell
-cd C:\bbs-meeting\app\backend
+cd C:\bbs\app\backend
 npm ci
 npx puppeteer browsers install chrome   # PDF এর Chrome → backend\.cache\puppeteer (.puppeteerrc.cjs); নিচের নোট দেখুন
 npm run build
@@ -329,16 +333,16 @@ OCR এর ভাষা ফাইল code এর সাথেই আছে (`bac
 
 ## B7. Windows Service (NSSM)
 
-NSSM 2.24 (nssm.cc) নামিয়ে `C:\tools\nssm\` এ রাখুন। তারপর:
+NSSM 2.24 (nssm.cc) নামিয়ে তার `win64\nssm.exe` টা `C:\bbs\tools\nssm.exe` এ রাখুন। তারপর:
 
 ```powershell
-cd C:\bbs-meeting\app\deploy\windows
-.\install-services.ps1 -NssmPath C:\tools\nssm\win64\nssm.exe
+cd C:\bbs\app\deploy\windows
+.\install-services.ps1 -NssmPath C:\bbs\tools\nssm.exe
 ```
 
 Script যা করে: `bbsmeeting` নামে local account (Administrator নয়) বানায় — **নতুন শক্ত password** চাইবে;
 `bbs-meeting-api` আর `bbs-meeting-web` service বানায় (automatic start, crash হলে ৫ সেকেন্ড পরে আবার চালু,
-log `C:\bbs-meeting\logs` এ, 10 MB এ নতুন ফাইল); account কে শুধু দরকারি folder এর অনুমতি দেয়;
+log `F:\bbs\logs` এ, 10 MB এ নতুন ফাইল); account কে শুধু দরকারি folder এর অনুমতি দেয়;
 `backend\.env` শুধু SYSTEM, Administrators আর `bbsmeeting` পড়তে পারে। সরাতে: `.\uninstall-services.ps1`।
 
 v1.23 থেকে script আরও তিনটা কাজ করে:
@@ -355,12 +359,12 @@ v1.23 থেকে script আরও তিনটা কাজ করে:
 ```powershell
 Install-WindowsFeature Web-Server, Web-Mgmt-Console
 # Microsoft থেকে "URL Rewrite 2.1" আর "Application Request Routing 3.0" install করুন
-New-Item -ItemType Directory -Force C:\inetpub\bbs-meeting
-Copy-Item C:\bbs-meeting\app\deploy\windows\web.config.example C:\inetpub\bbs-meeting\web.config
+New-Item -ItemType Directory -Force C:\bbs\iis-site
+Copy-Item C:\bbs\app\deploy\windows\web.config.example C:\bbs\iis-site\web.config
 ```
 
 তারপর `web.config.example` এর ওপরের দুটো `appcmd` লাইন একবার চালান (proxy চালু, Host header, 180 সেকেন্ড
-timeout, X-Forwarded-Proto)। IIS Manager এ site `C:\inetpub\bbs-meeting`, binding http 80 আর https 443
+timeout, X-Forwarded-Proto)। IIS Manager এ site `C:\bbs\iis-site`, binding http 80 আর https 443
 (office এর certificate)। Default Web Site বন্ধ করুন। Upload সীমা 6 MB ফাইলেই দেওয়া আছে।
 
 **বিকল্প ২: Caddy (automatic HTTPS)**
@@ -368,14 +372,14 @@ timeout, X-Forwarded-Proto)। IIS Manager এ site `C:\inetpub\bbs-meeting`, bi
 ```powershell
 New-Item -ItemType Directory -Force C:\caddy
 # caddyserver.com থেকে Windows amd64 এর caddy.exe → C:\caddy\caddy.exe
-Copy-Item C:\bbs-meeting\app\deploy\windows\Caddyfile.example C:\caddy\Caddyfile
+Copy-Item C:\bbs\app\deploy\windows\Caddyfile.example C:\caddy\Caddyfile
 C:\caddy\caddy.exe validate --config C:\caddy\Caddyfile
-$nssm = 'C:\tools\nssm\win64\nssm.exe'
+$nssm = 'C:\bbs\tools\nssm.exe'
 & $nssm install caddy C:\caddy\caddy.exe run --config C:\caddy\Caddyfile
 & $nssm set caddy AppDirectory C:\caddy
 & $nssm set caddy ObjectName "NT AUTHORITY\LocalService"
-& $nssm set caddy AppStdout C:\bbs-meeting\logs\caddy.out.log
-& $nssm set caddy AppStderr C:\bbs-meeting\logs\caddy.err.log
+& $nssm set caddy AppStdout F:\bbs\logs\caddy.out.log
+& $nssm set caddy AppStderr F:\bbs\logs\caddy.err.log
 icacls C:\caddy /grant "LocalService:(OI)(CI)RX"
 & $nssm start caddy
 ```
@@ -384,7 +388,8 @@ Automatic HTTPS এর জন্য domain এর public DNS আর internet থ
 Caddyfile এর মন্তব্য অনুযায়ী office certificate দিন। Upload সীমা (6 MB) আর notice-extract এর 180 সেকেন্ড Caddyfile এ আছে।
 
 **Test phase, domain ছাড়া (IIS, `https://<IP>:8443`, v1.23):** domain আর certificate আসার আগে server এর IP
-দিয়েই HTTPS এ test করা যায়। নিচে `<IP>` এর জায়গায় server এর আসল IP দিন।
+দিয়েই HTTPS এ test করা যায়। নিচে `<IP>` এর জায়গায় server এর আসল IP দিন (এখনকার server: site `bbs-meeting`,
+`192.168.218.197:8443`)।
 
 ```powershell
 # 1. IIS + "URL Rewrite 2.1" + "Application Request Routing 3.0" (বিকল্প ১ এর মতো), web.config.example কপি করুন
@@ -396,25 +401,25 @@ $cert = New-SelfSignedCertificate -Subject "CN=$ip" -TextExtension @("2.5.29.17=
           -CertStoreLocation Cert:\LocalMachine\My -KeyExportPolicy Exportable -NotAfter (Get-Date).AddYears(1)
 # 3. Site + https binding 8443
 Import-Module WebAdministration
-New-Website -Name bbs-meeting-test -PhysicalPath C:\inetpub\bbs-meeting -IPAddress * -Port 8443 -Ssl
-(Get-WebBinding -Name bbs-meeting-test -Protocol https -Port 8443).AddSslCertificate($cert.Thumbprint, 'my')
+New-Website -Name bbs-meeting -PhysicalPath C:\bbs\iis-site -IPAddress $ip -Port 8443 -Ssl
+(Get-WebBinding -Name bbs-meeting -Protocol https -Port 8443).AddSslCertificate($cert.Thumbprint, 'my')
 # 4. Firewall: 8443 শুধু office network থেকে
 New-NetFirewallRule -DisplayName 'BBS Meeting test 8443' -Direction Inbound -Protocol TCP -LocalPort 8443 `
   -RemoteAddress 10.10.0.0/16 -Action Allow
 # 5. Test PC গুলো যাতে certificate বিশ্বাস করে: শুধু public অংশ (.cer) export করে প্রতিটা test PC তে
 #    "Trusted Root Certification Authorities" এ import করুন (private key কখনো export নয়)।
-Export-Certificate -Cert $cert -FilePath C:\bbs-meeting\secrets\test-ip.cer
+Export-Certificate -Cert $cert -FilePath F:\bbs\secrets\test-ip.cer
 ```
 
 Test phase এ `backend\.env` এর `APP_URL`, `FRONTEND_URL`, `CORS_ORIGINS` হবে `https://<IP>:8443`। তারপর
 `Restart-Service bbs-meeting-api`। PowerShell 5.1 থেকে পরীক্ষা: আগে B0 এর TLS লাইন, তারপর
 `Invoke-RestMethod https://<IP>:8443/api/v1/health` (certificate trust করা থাকলে)। Domain আসার পরে site এর binding
-443 + office certificate করুন, `.env` এর URL গুলো domain এ বদলান, test site / 8443 firewall rule মুছে দিন।
+443 + office certificate করুন, `.env` এর URL গুলো domain এ বদলান, 8443 binding আর firewall rule মুছে দিন।
 
 ## B9. Firewall
 
 ```powershell
-cd C:\bbs-meeting\app\deploy\windows
+cd C:\bbs\app\deploy\windows
 .\firewall.ps1 -OfficeNetwork 10.10.0.0/16      # office network এর আসল range দিন
 ```
 
@@ -427,7 +432,7 @@ PostgreSQL কখনো public নয় (B3: শুধু localhost)।
 Get-Service bbs-meeting-api, bbs-meeting-web           # দুটোই Running
 $h = Invoke-RestMethod http://127.0.0.1:4000/api/v1/health
 $h.status; $h.database.status                          # ok, up  (DB বন্ধ থাকলে 503)
-Get-Content C:\bbs-meeting\logs\bbs-meeting-api.err.log -Tail 20
+Get-Content F:\bbs\logs\bbs-meeting-api.err.log -Tail 20
 ```
 
 অন্য একটা office কম্পিউটারের browser থেকে `https://meeting.bbs.gov.bd`: Login → একটা সভা খুলুন → নোটিশ upload
@@ -442,11 +447,11 @@ tag checkout → npm ci → build → `migration:run:prod` → prune → service
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'     # B0: PowerShell 5.1 এ HTTPS download এর জন্য
 # 0. আগে backup (B13 এর script একবার হাতে)
-C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1
+C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\bbs\app\deploy\windows\backup.ps1
 # 1. Service বন্ধ
 Stop-Service bbs-meeting-web, bbs-meeting-api
 # 2. Code
-cd C:\bbs-meeting\app
+cd C:\bbs\app
 git fetch --tags
 git checkout <new tag>
 # 3. Backend
@@ -472,13 +477,13 @@ Get-Service bbs-meeting-api, bbs-meeting-web               # দুটোই Run
 আর `;` ভুলের পরেও চালিয়ে যায়)। Release note এ নতুন `.env` variable থাকলে `backend\.env` এ যোগ করুন।
 `npm run build` এর পরে `frontend\.next\standalone\.next\cache` নতুন করে তৈরি হয়। তাই
 `deploy\windows\install-services.ps1` আবার চালান (একই password দিন) অথবা হাতে অনুমতি দিন:
-`icacls C:\bbs-meeting\app\frontend\.next\standalone\.next\cache /grant "bbsmeeting:(OI)(CI)M"`।
+`icacls C:\bbs\app\frontend\.next\standalone\.next\cache /grant "bbsmeeting:(OI)(CI)M"`।
 তারপর B10 এর browser check।
 
 ## B12. Rollback (নতুন version এ সমস্যা হলে)
 
 ```powershell
-cd C:\bbs-meeting\app
+cd C:\bbs\app
 git checkout <previous tag>
 Stop-Service bbs-meeting-web, bbs-meeting-api
 cd backend
@@ -501,7 +506,7 @@ restore (`deploy/restore.md`)।
 Database এর password script এ থাকে না; থাকে একটা সুরক্ষিত ফাইলে:
 
 ```powershell
-notepad C:\bbs-meeting\secrets\pgpass.conf
+notepad F:\bbs\secrets\pgpass.conf
 # একটা লাইন:  127.0.0.1:5432:bbs_meeting:bbs_meeting:<B3 এর DB password>
 ```
 
@@ -509,17 +514,17 @@ notepad C:\bbs-meeting\secrets\pgpass.conf
 
 ```powershell
 # powershell.exe এর পুরো path দিন: SYSTEM account এর PATH এ এটা নাও থাকতে পারে
-$action  = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\bbs-meeting\app\deploy\windows\backup.ps1'
+$action  = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\bbs\app\deploy\windows\backup.ps1'
 $trigger = New-ScheduledTaskTrigger -Daily -At 2:30am
 $setting = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 Register-ScheduledTask -TaskName 'BBS Meeting backup' -Action $action -Trigger $trigger -Settings $setting -User 'SYSTEM' -RunLevel Highest
 Start-ScheduledTask -TaskName 'BBS Meeting backup'
-Get-Content C:\bbs-meeting\backups\backup.log -Tail 3      # "OK  dump … files copied …" দেখা উচিত
+Get-Content F:\bbs\backups\backup.log -Tail 3      # "OK  dump … files copied …" দেখা উচিত
 ```
 
 ফল (v1.23):
-- `C:\bbs-meeting\backups\bbs_meeting-YYYY-MM-DD.dump` (pg_dump custom format), 14 দিন রাখা হয় (`-KeepDays`)।
-- **একটাই** ফাইলের mirror `C:\bbs-meeting\backups\files\uploads` আর `files\decisions`: প্রতি রাতে robocopy শুধু নতুন বা
+- `F:\bbs\backups\bbs_meeting-YYYY-MM-DD.dump` (pg_dump custom format), 14 দিন রাখা হয় (`-KeepDays`)।
+- **একটাই** ফাইলের mirror `F:\bbs\backups\files\uploads` আর `files\decisions`: প্রতি রাতে robocopy শুধু নতুন বা
   বদলানো ফাইল কপি করে (আর রোজ পুরো zip হয় না)।
 - Server থেকে যে ফাইল চলে গেছে (যেমন storage limit এ মুছে ফেলা, SPEC.md §6.14) সেটা mirror থেকে
   `files\_deleted\<যেদিন গেছে>\` এ সরানো হয় আর 30 দিন (`-KeepDeletedDays`) পরে মুছে যায়। নিয়মটা script এর শুরুতে লেখা।
