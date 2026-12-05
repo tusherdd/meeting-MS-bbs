@@ -46,3 +46,8 @@ backend/tmp/
 # v1.11: private meeting decision files (DECISION_UPLOAD_DIR default)
 backend/storage/
 !backend/.env.test.example
+
+# v1.25: Android app signing (never commit the keystore or its passwords, mobile/README.md)
+mobile/android/key.properties
+*.jks
+*.keystore

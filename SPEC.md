@@ -29,7 +29,8 @@ bbs-meeting/
 ├── CLAUDE.md          ← working rules for the AI assistant
 ├── docs/              ← API.md + openapi.json (generated), ERD.md, SECURITY.md
 ├── backend/           ← NestJS API + database (entities, migrations, seeds live here)
-└── frontend/          ← Next.js app (see §13)
+├── frontend/          ← Next.js app (see §13)
+└── mobile/            ← Android app: Flutter WebView shell around the website (v1.25, see §15)
 ```
 
 There is no separate database project: TypeORM entities, migrations and seeds are inside `backend/`.
@@ -1254,6 +1255,10 @@ designation is never found inside a longer title (প্রকল্প পর�
 no designation is looked up in the additional-charge notes before the guest directory (§6.12). Backend only; no migration,
 no API change, no new message code.
 
+Release **v1.25** part 1 (2026-12-05, no tag; progress in `docs/progress/v1.25.md`): the Android app in `mobile/` — a
+Flutter WebView shell around the live website (§15). No backend or frontend change, no migration. Part 2: the server side of
+the update check.
+
 ## 13. Frontend (`frontend/`)
 
 ### 13.1 Stack
@@ -2103,3 +2108,24 @@ Ubuntu** (systemd, nginx + certbot, ufw, cron backups; files in `deploy/linux/`)
   `migration:run:prod` → prune → start → health check. `install-services.ps1` sets the password of an existing service
   account, gives the web service `BACKEND_URL=http://127.0.0.1:4000` and makes `.next/standalone/.next/cache` writable
   for the service account.
+
+## 15. Android app (`mobile/`, v1.25)
+
+A Flutter (3.50, Android only, minSdk 24) **WebView shell** around the live website: the website stays the single source of
+truth and website features are never re-built in Flutter. Details and commands: `mobile/README.md`.
+- Config by `--dart-define`: `BASE_URL`, `ALLOWED_HOSTS`, `PINNED_CERT_SHA256` (`mobile/lib/config.dart`).
+- Only `https` on `ALLOWED_HOSTS` opens in the app; every other link (mailto:, tel:, whatsapp:, other hosts) opens outside.
+- Certificate pinning: a certificate Android does not trust is accepted only when the host is allowed AND the SHA-256 of
+  the leaf certificate matches a pin (`isTrustedCert`, `lib/security/cert_pin.dart`); the WebView and every Dart request
+  (one shared `HttpClient`) use the same check. Certificates Android trusts work as usual. Never "accept all".
+- Downloads: the website's `saveBlob()` (blob: link) and the file viewer's `window.open(blob:)` are caught by an injected
+  script and saved to the public Downloads folder (MediaStore on Android 10+); plain https downloads use the WebView's
+  cookies and the pinned client. JS handlers live in `lib/bridge/` and run only for pages on an allowed host.
+- Update check: `GET {BASE_URL}/api/app/android-version` on start and on resume (at most every 6 h); failures are ignored.
+  The APK URL must be https on an allowed host.
+- Permissions: INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES, storage only on Android 7–9 (maxSdkVersion 28).
+  No location, no CAMERA (the file chooser uses the camera app). No backup of app data (login cookies).
+- Release signing from `mobile/android/key.properties` (git-ignored, like `*.jks` / `*.keystore`); without it the
+  release build is signed with the debug key and warns.
+- The app's own screens are text-only (no icons). The BBS logo is used for the launcher icon and the splash screen
+  (v1.25 request).

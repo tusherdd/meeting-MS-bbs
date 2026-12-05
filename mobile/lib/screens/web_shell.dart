@@ -1,0 +1,347 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../bridge/file_save_handler.dart';
+import '../bridge/js_bridge.dart';
+import '../config.dart';
+import '../downloads/download_service.dart';
+import '../navigation/url_policy.dart';
+import '../security/cert_pin.dart';
+import '../strings.dart';
+import '../theme.dart';
+import '../update/update_service.dart';
+import 'status_screen.dart';
+
+enum _Overlay { none, offline, certificate }
+
+/// The whole app: the live website in a WebView plus the native pieces
+/// (pinning, downloads, back button, offline screen, update check).
+class WebShell extends StatefulWidget {
+  const WebShell({super.key, required this.userAgent, required this.buildNumber});
+
+  final String userAgent;
+  final int buildNumber;
+
+  @override
+  State<WebShell> createState() => _WebShellState();
+}
+
+class _WebShellState extends State<WebShell> {
+  final GlobalKey<ScaffoldMessengerState> _messenger = GlobalKey();
+  late final UpdateService _updates = UpdateService(ownBuildNumber: widget.buildNumber);
+  late final JsBridge _bridge = JsBridge([
+    FileSaveHandler(onSaved: _showSaved, onFailed: _showDownloadFailed),
+  ]);
+  late final PullToRefreshController _pullToRefresh = PullToRefreshController(
+    settings: PullToRefreshSettings(color: AppTheme.primary),
+    onRefresh: () => _web?.reload(),
+  );
+
+  InAppWebViewController? _web;
+  StreamSubscription<List<ConnectivityResult>>? _connectivity;
+  AppLifecycleListener? _lifecycle;
+
+  _Overlay _overlay = _Overlay.none;
+  double _progress = 0;
+  bool _online = true;
+  bool _mainFrameFailed = false;
+  WebUri _lastUrl = WebUri(AppConfig.baseUrl);
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivity = Connectivity().onConnectivityChanged.listen(_onConnectivity);
+    unawaited(Connectivity().checkConnectivity().then(_onConnectivity));
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdates(force: true));
+  }
+
+  @override
+  void dispose() {
+    _connectivity?.cancel();
+    _lifecycle?.dispose();
+    _pullToRefresh.dispose();
+    super.dispose();
+  }
+
+  // ---------------------------------------------------------------- state
+
+  void _setOverlay(_Overlay value) {
+    if (_overlay != value && mounted) setState(() => _overlay = value);
+  }
+
+  void _onConnectivity(List<ConnectivityResult> results) {
+    final online = results.any((r) => r != ConnectivityResult.none);
+    final wasOnline = _online;
+    _online = online;
+    if (!online) {
+      if (_overlay == _Overlay.none) _setOverlay(_Overlay.offline);
+    } else if (!wasOnline && _overlay == _Overlay.offline) {
+      _retry(); // The connection is back: reload by itself.
+    }
+  }
+
+  void _onResume() {
+    unawaited(_checkUpdates());
+    if (_online && _overlay == _Overlay.offline) _retry();
+  }
+
+  Future<void> _checkUpdates({bool force = false}) async {
+    final context = _messenger.currentContext;
+    if (context == null || !_online) return;
+    await _updates.checkIfDue(context, force: force);
+  }
+
+  void _retry() {
+    _mainFrameFailed = false;
+    _setOverlay(_Overlay.none);
+    _web?.loadUrl(urlRequest: URLRequest(url: _lastUrl));
+  }
+
+  // ---------------------------------------------------------------- snackbars
+
+  void _snack(String text, {SnackBarAction? action}) {
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), action: action));
+  }
+
+  void _showSaved(SavedFile file) {
+    _snack(
+      S.downloadDone,
+      action: SnackBarAction(
+        label: S.open,
+        onPressed: () async {
+          final opened = await DownloadService.instance.open(file).catchError((_) => false);
+          if (!opened) _snack(S.noAppToOpen);
+        },
+      ),
+    );
+  }
+
+  void _showDownloadFailed() => _snack(S.downloadFailed);
+
+  // ---------------------------------------------------------------- navigation
+
+  Future<void> _openExternally(Uri uri) async {
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // No app for this link: nothing to do.
+    }
+  }
+
+  /// Hands a blob:/data: URL to the page script, which sends the bytes back.
+  void _savePageFile(Uri uri, String? name) {
+    _web?.evaluateJavascript(source: FileSaveHandler.sendUrlScript(uri.toString(), name));
+  }
+
+  Future<void> _downloadUrl(Uri uri, {String? name, String? mime}) async {
+    _snack(S.downloading);
+    try {
+      final saved = await DownloadService.instance.downloadUrl(
+        uri,
+        suggestedName: name,
+        mime: mime,
+      );
+      _showSaved(saved);
+    } catch (_) {
+      _showDownloadFailed();
+    }
+  }
+
+  Future<NavigationActionPolicy> _shouldOverride(NavigationAction action) async {
+    final uri = action.request.url;
+    // Sub-frames (the PDF viewer iframe) are left to the page.
+    if (uri == null || action.isForMainFrame == false) return NavigationActionPolicy.ALLOW;
+    switch (decideUrl(uri)) {
+      case UrlAction.inApp:
+        return NavigationActionPolicy.ALLOW;
+      case UrlAction.pageFile:
+        _savePageFile(uri, null);
+        return NavigationActionPolicy.CANCEL;
+      case UrlAction.external:
+        unawaited(_openExternally(uri));
+        return NavigationActionPolicy.CANCEL;
+      case UrlAction.block:
+        return NavigationActionPolicy.CANCEL;
+    }
+  }
+
+  /// target="_blank" and window.open: never a second WebView.
+  Future<bool> _onCreateWindow(CreateWindowAction action) async {
+    final uri = action.request.url;
+    if (uri == null) return false;
+    switch (decideUrl(uri)) {
+      case UrlAction.inApp:
+        await _web?.loadUrl(urlRequest: URLRequest(url: uri));
+      case UrlAction.pageFile:
+        _savePageFile(uri, null);
+      case UrlAction.external:
+        await _openExternally(uri);
+      case UrlAction.block:
+        break;
+    }
+    return false;
+  }
+
+  void _onDownloadStart(DownloadStartRequest request) {
+    final uri = request.url;
+    switch (decideUrl(uri)) {
+      case UrlAction.inApp:
+        unawaited(_downloadUrl(uri, name: request.suggestedFilename, mime: request.mimeType));
+      case UrlAction.pageFile:
+        _savePageFile(uri, request.suggestedFilename);
+      case UrlAction.external:
+        unawaited(_openExternally(uri));
+      case UrlAction.block:
+        break;
+    }
+  }
+
+  // ---------------------------------------------------------------- security
+
+  Future<ServerTrustAuthResponse> _onServerTrust(URLAuthenticationChallenge challenge) async {
+    // Only called when Android itself does not trust the certificate.
+    final host = challenge.protectionSpace.host;
+    final der = challenge.protectionSpace.sslCertificate?.x509Certificate?.encoded;
+    if (der != null && isTrustedCert(host, der)) {
+      return ServerTrustAuthResponse(action: ServerTrustAuthResponseAction.PROCEED);
+    }
+    if (AppConfig.allowedHosts.contains(host.toLowerCase())) {
+      _setOverlay(_Overlay.certificate);
+    }
+    return ServerTrustAuthResponse(action: ServerTrustAuthResponseAction.CANCEL);
+  }
+
+  // ---------------------------------------------------------------- back button
+
+  Future<void> _onBack() async {
+    final web = _web;
+    if (_overlay == _Overlay.none && web != null && await web.canGoBack()) {
+      await web.goBack();
+      return;
+    }
+    final context = _messenger.currentContext;
+    if (context == null || !context.mounted) return;
+    final exit = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(S.exitTitle),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(S.no)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(S.yes)),
+        ],
+      ),
+    );
+    if (exit == true) await SystemNavigator.pop();
+  }
+
+  // ---------------------------------------------------------------- build
+
+  InAppWebViewSettings get _settings => InAppWebViewSettings(
+    userAgent: widget.userAgent,
+    javaScriptEnabled: true,
+    domStorageEnabled: true,
+    databaseEnabled: true,
+    thirdPartyCookiesEnabled: false,
+    useShouldOverrideUrlLoading: true,
+    useOnDownloadStart: true,
+    supportMultipleWindows: true,
+    javaScriptCanOpenWindowsAutomatically: true,
+    mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+    allowFileAccess: false,
+    allowFileAccessFromFileURLs: false,
+    allowUniversalAccessFromFileURLs: false,
+    geolocationEnabled: false,
+    mediaPlaybackRequiresUserGesture: true,
+    isInspectable: kDebugMode,
+    supportZoom: false,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaffoldMessenger(
+      key: _messenger,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_onBack());
+        },
+        child: Scaffold(
+          body: SafeArea(
+            child: Stack(
+              children: [
+                InAppWebView(
+                  initialUrlRequest: URLRequest(url: WebUri(AppConfig.baseUrl)),
+                  initialSettings: _settings,
+                  initialUserScripts: _bridge.userScripts,
+                  pullToRefreshController: _pullToRefresh,
+                  onWebViewCreated: (controller) {
+                    _web = controller;
+                    _bridge.register(controller);
+                  },
+                  onLoadStart: (_, url) {
+                    _mainFrameFailed = false;
+                    if (url != null && isAppUrl(url)) _lastUrl = url;
+                  },
+                  onLoadStop: (_, _) {
+                    _pullToRefresh.endRefreshing();
+                    if (!_mainFrameFailed && _overlay == _Overlay.offline && _online) {
+                      _setOverlay(_Overlay.none);
+                    }
+                  },
+                  onProgressChanged: (_, progress) {
+                    if (progress == 100) _pullToRefresh.endRefreshing();
+                    if (mounted) setState(() => _progress = progress / 100);
+                  },
+                  onReceivedError: (_, request, error) {
+                    if (request.isForMainFrame == false) return;
+                    if (error.type == WebResourceErrorType.CANCELLED) return;
+                    _mainFrameFailed = true;
+                    _pullToRefresh.endRefreshing();
+                    // Never show the WebView's own error page.
+                    if (_overlay != _Overlay.certificate) _setOverlay(_Overlay.offline);
+                  },
+                  shouldOverrideUrlLoading: (_, action) => _shouldOverride(action),
+                  onCreateWindow: (_, action) => _onCreateWindow(action),
+                  onDownloadStartRequest: (_, request) => _onDownloadStart(request),
+                  onReceivedServerTrustAuthRequest: (_, challenge) => _onServerTrust(challenge),
+                  // No location, camera or microphone for web pages (file upload
+                  // with the camera goes through the file chooser, not this).
+                  onGeolocationPermissionsShowPrompt: (_, origin) async =>
+                      GeolocationPermissionShowPromptResponse(
+                        origin: origin,
+                        allow: false,
+                        retain: false,
+                      ),
+                  onPermissionRequest: (_, request) async => PermissionResponse(
+                    resources: request.resources,
+                    action: PermissionResponseAction.DENY,
+                  ),
+                ),
+                if (_progress < 1 && _overlay == _Overlay.none)
+                  LinearProgressIndicator(
+                    value: _progress == 0 ? null : _progress,
+                    minHeight: 3,
+                    color: AppTheme.primary,
+                    backgroundColor: Colors.transparent,
+                  ),
+                if (_overlay == _Overlay.offline)
+                  Positioned.fill(child: StatusScreen.offline(onRetry: _retry)),
+                if (_overlay == _Overlay.certificate)
+                  Positioned.fill(child: StatusScreen.certificate(onRetry: _retry)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

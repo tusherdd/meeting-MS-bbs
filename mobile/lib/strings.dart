@@ -1,0 +1,35 @@
+/// User-facing Bangla texts of the app shell (the website has its own texts).
+/// The letter YYA is written as U+09AF U+09BC (SPEC.md §13.13), never U+09DF.
+library;
+
+class S {
+  S._();
+
+  static const String appName = 'BBS সভা';
+
+  static const String offlineTitle = 'ইন্টারনেট সংযোগ নেই';
+  static const String offlineBody =
+      'সংযোগ ফিরে এলে পাতাটি নিজে থেকেই আবার খুলবে।';
+  static const String retry = 'আবার চেষ্টা করুন';
+
+  static const String certTitle = 'নিরাপদ সংযোগ যাচাই করা যায়নি';
+  static const String certBody =
+      'সার্ভারের সনদ মেলেনি। নিরাপত্তার জন্য সংযোগ বন্ধ রাখা হয়েছে।';
+
+  static const String exitTitle = 'অ্যাপ বন্ধ করবেন?';
+  static const String yes = 'হ্যাঁ';
+  static const String no = 'না';
+
+  static const String downloading = 'ডাউনলোড হচ্ছে…';
+  static const String downloadDone = 'ডাউনলোড সম্পন্ন';
+  static const String downloadFailed = 'ডাউনলোড করা যায়নি';
+  static const String open = 'খুলুন';
+  static const String noAppToOpen = 'ফাইলটি খোলার মতো কোনো অ্যাপ নেই';
+
+  static String updateTitle(String versionName) =>
+      'নতুন সংস্করণ এসেছে ($versionName)';
+  static const String updateNow = 'আপডেট করুন';
+  static const String later = 'পরে';
+  static const String updateDownloading = 'নতুন সংস্করণ ডাউনলোড হচ্ছে…';
+  static const String updateFailed = 'নতুন সংস্করণ ডাউনলোড করা যায়নি';
+}
