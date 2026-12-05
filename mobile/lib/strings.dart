@@ -24,7 +24,14 @@ class S {
   static const String downloadDone = 'ডাউনলোড সম্পন্ন';
   static const String downloadFailed = 'ডাউনলোড করা যায়নি';
   static const String open = 'খুলুন';
-  static const String noAppToOpen = 'ফাইলটি খোলার মতো কোনো অ্যাপ নেই';
+  static const String noAppToOpen = 'ফাইলটি খোলার মতো অ্যাপ ফোনে নেই';
+
+  // In-app file viewer (PDF / image).
+  static const String download = 'ডাউনলোড';
+  static const String share = 'শেয়ার';
+  static const String shareFailed = 'শেয়ার করা যায়নি';
+  static const String viewFailed = 'ফাইলটি দেখানো যায়নি';
+  static const String loadingFile = 'ফাইল খোলা হচ্ছে…';
 
   static String updateTitle(String versionName) =>
       'নতুন সংস্করণ এসেছে ($versionName)';

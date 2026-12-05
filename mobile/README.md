@@ -22,7 +22,7 @@ No location permission.
 | `lib/bridge/` | JavaScript ↔ Dart handlers; later parts plug in here |
 | `lib/downloads/` | save to Downloads, open a downloaded file |
 | `lib/update/` | update check and APK install |
-| `lib/screens/` | the WebView shell and the Bangla status screens |
+| `lib/screens/` | the WebView shell, the in-app PDF / image viewer and the Bangla status screens |
 | `android/app/src/main/kotlin/.../MainActivity.kt` | saving to Downloads (MediaStore) |
 | `tool/brand/` | logo used to generate the icon and splash |
 
@@ -128,13 +128,30 @@ flutter build apk --release \
   pin (or both pins) **before** you replace the certificate on the server. Otherwise the app shows
   "নিরাপদ সংযোগ যাচাই করা যায়নি".
 
-## How downloads work
+## How downloads and file viewing work
 
 The website saves every file the same way (`saveBlob()` in `frontend/lib/api.ts`): it fetches the file with the
-login session and clicks a `blob:` link. The file viewer also calls `window.open(blob:…)` because Android WebView
-cannot show PDFs inline. A small script (`lib/bridge/file_save_handler.dart`) catches both, reads the file inside
-the page and sends it to Dart. Dart saves it to **Downloads** and shows "ডাউনলোড সম্পন্ন" with "খুলুন".
+login session and clicks a `blob:` link. The file viewer panel calls `window.open(blob:…)` ("নতুন ট্যাবে খুলুন")
+because Android WebView cannot show PDFs inline. A small script (`lib/bridge/file_save_handler.dart`) catches both.
+
+- The website's CSP (`connect-src 'self'`) forbids `fetch(blob:)`. The script therefore keeps every Blob the page
+  creates (`URL.createObjectURL`) and reads it with `FileReader`, which the CSP does not cover. A revoked URL keeps
+  its Blob for one more minute.
+- `<a download>` click (also `a.click()` on a link that is not in the page) → **save**: Downloads (MediaStore) and
+  "ডাউনলোড সম্পন্ন" with "খুলুন". If no app can open it: "ফাইলটি খোলার মতো অ্যাপ ফোনে নেই".
+- `window.open(blob:)` → **view**: PDFs open in the in-app viewer (`lib/screens/file_viewer_screen.dart`, pdfrx:
+  page scroll and pinch zoom), JPEG/PNG in an image viewer. The app bar has the file name, the back arrow (back to the
+  same website page), "ডাউনলোড" and "শেয়ার". Other types are saved instead.
+- Every failure ends in "ডাউনলোড করা যায়নি" (download) or "ফাইলটি দেখানো যায়নি" with "আবার চেষ্টা করুন" (viewer).
+- The script is injected at document start and checked again after every page load (`onLoadStop`).
+
 Plain `https` download links (none today) are downloaded in Dart with the WebView's cookies and the pinned client.
+
+### Debugging (debug builds only)
+
+- Every step logs a line with `[BBS]` (hook installed, click / `window.open`, bytes received, saved URI, viewer
+  opened, errors): `adb logcat -s flutter | grep BBS`. The page's console lines (`[bbs-hook] …`) appear there too.
+- WebView remote debugging is on: open `chrome://inspect` in Chrome on the computer.
 
 ## Update check
 

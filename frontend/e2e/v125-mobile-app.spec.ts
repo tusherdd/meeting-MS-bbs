@@ -86,3 +86,25 @@ test.describe("v1.25 mobile app link", () => {
     await page.context().close();
   });
 });
+
+/**
+ * v1.25 app fix: a wide table scrolls inside its own box, never the whole page. The `sr-only`
+ * column labels (position: absolute) used to escape the box and widen the page on phones, so the
+ * file viewer panel opened scrolled to its empty right half (white panel in the Android app).
+ */
+test.describe("v1.25 phone width: no page-wide horizontal scroll", () => {
+  for (const path of ["/reports", "/meetings", "/dashboard"]) {
+    test(`${path} fits a 411 px screen`, async ({ browser }) => {
+      const page = await pageAs(browser, "officer");
+      await page.setViewportSize({ width: 411, height: 840 });
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const width = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        inner: window.innerWidth,
+      }));
+      expect(width.scroll).toBeLessThanOrEqual(width.inner);
+      await page.context().close();
+    });
+  }
+});

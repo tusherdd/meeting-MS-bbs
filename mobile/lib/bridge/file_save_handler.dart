@@ -2,25 +2,32 @@ import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../debug_log.dart';
 import '../downloads/download_service.dart';
 import 'js_bridge.dart';
+import 'page_file.dart';
 
-/// Saves files the website builds in the browser (blob: and data: URLs).
+/// Receives files the website builds in the browser (blob: and data: URLs).
 ///
 /// The website downloads every file the same way (`saveBlob()` in
 /// frontend/lib/api.ts): fetch with the session → Blob → `<a download>`
-/// click. The file viewer also calls `window.open(blobUrl)` when the browser
-/// cannot show PDFs inline (Android WebView). The script below catches both,
-/// reads the Blob in the page and sends it here as base64.
+/// click. The file viewer calls `window.open(blobUrl)` ("open in a new tab")
+/// because Android WebView cannot show PDFs inline.
+///
+/// The website's CSP (`connect-src 'self'`) forbids `fetch(blob:)`, so the
+/// script below keeps every Blob the page creates (`URL.createObjectURL`) and
+/// reads it with FileReader, which the CSP does not cover. Revoking the URL
+/// does not lose the Blob before it was read.
 class FileSaveHandler extends BridgeHandler {
-  FileSaveHandler({required this.onSaved, required this.onFailed});
+  FileSaveHandler({required this.onFile, required this.onFailed});
 
   static const String handlerName = 'bbsSaveFile';
 
-  /// Called after the file is in Downloads.
-  final void Function(SavedFile file) onSaved;
+  /// Called with the bytes; [PageFile.action] says save or view.
+  final Future<void> Function(PageFile file) onFile;
 
-  /// Called when the page could not read the file or saving failed.
+  /// Called when the page could not read the file or it is not acceptable
+  /// (the user sees "ডাউনলোড করা যায়নি").
   final void Function() onFailed;
 
   @override
@@ -31,31 +38,32 @@ class FileSaveHandler extends BridgeHandler {
 
   /// JS to send a blob:/data: URL to Dart (used by the WebView callbacks for
   /// downloads or windows the hook did not catch).
-  static String sendUrlScript(String url, String? fileName) =>
-      'window.__bbsSendFile && window.__bbsSendFile(${jsonEncode(url)}, ${jsonEncode(fileName ?? '')});';
+  static String sendUrlScript(String url, String? fileName, {bool view = false}) =>
+      'window.__bbsSendFile && window.__bbsSendFile(${jsonEncode(url)}, '
+      '${jsonEncode(fileName ?? '')}, ${jsonEncode(view ? 'view' : 'save')});';
+
+  /// Checks that the hook is present (re-injected after onLoadStop if not).
+  /// A non-https document (the blank page between a certificate check and the
+  /// real page) never gets it.
+  static const String hookPresentScript =
+      "window.__bbsFileHook === true || location.protocol !== 'https:'";
 
   @override
   Future<Object?> handle(InAppWebViewController controller, List<dynamic> args) async {
     final data = args.isNotEmpty ? args.first : null;
-    if (data is! Map || data['ok'] != true) {
+    final file = PageFile.tryParse(data, maxBytes: DownloadService.maxBytes);
+    if (file == null) {
+      bbsLog('bbsSaveFile: refused: ${data is Map ? (data['error'] ?? 'bad payload') : 'no payload'}');
       onFailed();
       return {'ok': false};
     }
-    final base64Data = data['base64'];
-    if (base64Data is! String ||
-        base64Data.length > DownloadService.maxBytes * 4 ~/ 3 + 4) {
-      onFailed();
-      return {'ok': false};
-    }
+    bbsLog('bbsSaveFile: ${file.action.name} ${file.bytes.length} bytes, '
+        'name=${file.name} mime=${file.mime}');
     try {
-      final saved = await DownloadService.instance.saveBytes(
-        base64Decode(base64Data),
-        data['name'] as String?,
-        data['mime'] as String?,
-      );
-      onSaved(saved);
+      await onFile(file);
       return {'ok': true};
-    } catch (_) {
+    } catch (error) {
+      bbsLog('bbsSaveFile: failed: $error');
       onFailed();
       return {'ok': false};
     }
@@ -65,30 +73,67 @@ class FileSaveHandler extends BridgeHandler {
 (function () {
   if (window.__bbsFileHook) return;
   window.__bbsFileHook = true;
+  function log(m) { try { console.log('[bbs-hook] ' + m); } catch (e) {} }
 
   function callDart(payload) {
     if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
       window.flutter_inappwebview.callHandler('bbsSaveFile', payload);
+    } else {
+      log('bridge not ready');
     }
   }
 
-  // Read a blob:/data: URL in the page and hand it to the app as base64.
-  window.__bbsSendFile = function (url, name) {
-    fetch(url)
-      .then(function (res) { return res.blob(); })
-      .then(function (blob) {
-        return new Promise(function (resolve, reject) {
-          var reader = new FileReader();
-          reader.onload = function () { resolve({ dataUrl: String(reader.result), type: blob.type }); };
-          reader.onerror = function () { reject(reader.error); };
-          reader.readAsDataURL(blob);
-        });
-      })
+  // Keep the Blob behind every blob: URL the page creates (at most 30, oldest
+  // dropped). A revoked URL keeps its Blob for one more minute so a click that
+  // revokes right after (saveBlob() waits 10 s) can still be read.
+  var blobs = new Map();
+  var originalCreate = URL.createObjectURL;
+  var originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = function (obj) {
+    var url = originalCreate.apply(URL, arguments);
+    if (obj instanceof Blob) {
+      blobs.set(url, obj);
+      if (blobs.size > 30) blobs.delete(blobs.keys().next().value);
+    }
+    return url;
+  };
+  URL.revokeObjectURL = function (url) {
+    if (blobs.has(url)) setTimeout(function () { blobs.delete(url); }, 60000);
+    return originalRevoke.apply(URL, arguments);
+  };
+
+  function readBlob(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result)); };
+      reader.onerror = function () { reject(reader.error || new Error('FileReader failed')); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // Read a blob:/data: URL and hand it to the app. No fetch(): the CSP forbids it.
+  window.__bbsSendFile = function (url, name, action) {
+    url = String(url || '');
+    action = action === 'view' ? 'view' : 'save';
+    log(action + ' ' + url.slice(0, 5) + ' name=' + (name || ''));
+    var read;
+    if (/^data:/i.test(url)) {
+      read = Promise.resolve({ dataUrl: url, type: '' });
+    } else if (blobs.has(url)) {
+      var blob = blobs.get(url);
+      read = readBlob(blob).then(function (d) { return { dataUrl: d, type: blob.type }; });
+    } else {
+      read = Promise.reject(new Error('unknown blob URL (created before the hook?)'));
+    }
+    read
       .then(function (r) {
-        var comma = r.dataUrl.indexOf(',');
-        callDart({ ok: true, name: name || '', mime: r.type || '', base64: r.dataUrl.slice(comma + 1) });
+        log('read ' + r.dataUrl.length + ' chars, type=' + r.type);
+        callDart({ ok: true, action: action, name: name || '', mime: r.type || '', dataUrl: r.dataUrl });
       })
-      .catch(function () { callDart({ ok: false }); });
+      .catch(function (e) {
+        log('read failed: ' + e);
+        callDart({ ok: false, error: String(e) });
+      });
   };
 
   function isPageFile(url) { return /^(blob:|data:)/i.test(String(url || '')); }
@@ -98,19 +143,39 @@ class FileSaveHandler extends BridgeHandler {
     var el = event.target;
     while (el && el.nodeName !== 'A') el = el.parentElement;
     if (!el || !isPageFile(el.getAttribute('href'))) return;
+    log('click on <a>');
     event.preventDefault();
-    window.__bbsSendFile(el.href, el.getAttribute('download') || '');
+    window.__bbsSendFile(el.href, el.getAttribute('download') || '', el.hasAttribute('download') ? 'save' : 'view');
   }, true);
+
+  // a.click() on an anchor that is not in the page never reaches the listener above.
+  var originalClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (!this.isConnected && isPageFile(this.getAttribute('href'))) {
+      log('click() on a detached <a>');
+      window.__bbsSendFile(this.href, this.getAttribute('download') || '', this.hasAttribute('download') ? 'save' : 'view');
+      return;
+    }
+    return originalClick.apply(this, arguments);
+  };
+
+  // The file name the website's viewer panel shows (from Content-Disposition).
+  function viewerTitle() {
+    var h = document.querySelector('dialog[open] h2');
+    return h ? String(h.getAttribute('title') || h.textContent || '').trim() : '';
+  }
 
   // window.open(blobUrl) from the file viewer ("open in a new tab").
   var originalOpen = window.open;
   window.open = function (url) {
     if (isPageFile(url)) {
-      window.__bbsSendFile(String(url), '');
+      log('window.open ' + String(url).slice(0, 5));
+      window.__bbsSendFile(String(url), viewerTitle(), 'view');
       return null;
     }
     return originalOpen.apply(window, arguments);
   };
+  log('installed on ' + location.pathname);
 })();
 ''';
 }

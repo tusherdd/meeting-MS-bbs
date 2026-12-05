@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../debug_log.dart';
 import '../navigation/url_policy.dart';
 
 /// One feature that talks to the website through JavaScript.
@@ -50,7 +51,11 @@ class JsBridge {
         handlerName: handler.name,
         callback: (args) async {
           final page = await controller.getUrl();
-          if (!isAppUrl(page)) return null;
+          bbsLog('handler ${handler.name} called on ${describeUrl(page)}');
+          if (!isAppUrl(page)) {
+            bbsLog('handler ${handler.name} refused: page is not an app URL');
+            return null;
+          }
           try {
             return await handler.handle(controller, args);
           } catch (error) {

@@ -5,6 +5,9 @@ import type { ComponentProps } from "react";
  * Plain, readable table. It scrolls horizontally inside its own box (never the whole page).
  * v1.8: wide tables keep a readable minimum width on phones instead of squeezing every column;
  * `narrow` for small two- or three-column tables that fit a phone.
+ * v1.25: the box is `relative` so absolutely positioned children (the `sr-only` column labels) are
+ * clipped by it too; without it they widened the whole page on phones (layout viewport 853 px on a
+ * 411 px screen), and the file viewer panel opened scrolled to its empty right half.
  */
 export function Table({
   className,
@@ -12,7 +15,7 @@ export function Table({
   ...rest
 }: ComponentProps<"table"> & { narrow?: boolean }) {
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div className="relative max-w-full overflow-x-auto">
       <table
         className={clsx(
           "w-full border-collapse text-left text-sm",

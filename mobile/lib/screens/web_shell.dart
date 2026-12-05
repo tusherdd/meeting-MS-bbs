@@ -9,13 +9,18 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../bridge/file_save_handler.dart';
 import '../bridge/js_bridge.dart';
+import '../bridge/page_file.dart';
 import '../config.dart';
+import '../debug_log.dart';
 import '../downloads/download_service.dart';
+import '../downloads/download_snacks.dart';
+import '../downloads/file_names.dart';
 import '../navigation/url_policy.dart';
 import '../security/cert_pin.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../update/update_service.dart';
+import 'file_viewer_screen.dart';
 import 'status_screen.dart';
 
 enum _Overlay { none, offline, certificate }
@@ -36,7 +41,7 @@ class _WebShellState extends State<WebShell> {
   final GlobalKey<ScaffoldMessengerState> _messenger = GlobalKey();
   late final UpdateService _updates = UpdateService(ownBuildNumber: widget.buildNumber);
   late final JsBridge _bridge = JsBridge([
-    FileSaveHandler(onSaved: _showSaved, onFailed: _showDownloadFailed),
+    FileSaveHandler(onFile: _onPageFile, onFailed: _showDownloadFailed),
   ]);
   late final PullToRefreshController _pullToRefresh = PullToRefreshController(
     settings: PullToRefreshSettings(color: AppTheme.primary),
@@ -106,26 +111,63 @@ class _WebShellState extends State<WebShell> {
 
   // ---------------------------------------------------------------- snackbars
 
-  void _snack(String text, {SnackBarAction? action}) {
-    _messenger.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), action: action));
+  void _snack(String text) => DownloadSnacks.show(_messenger.currentState, text);
+
+  void _showSaved(SavedFile file) => DownloadSnacks.saved(_messenger.currentState, file);
+
+  void _showDownloadFailed() => DownloadSnacks.failed(_messenger.currentState);
+
+  /// A file from the page: "view" opens PDFs and images in the app viewer,
+  /// everything else is saved to Downloads ("খুলুন" opens it).
+  Future<void> _onPageFile(PageFile file) async {
+    final type = file.mime.isNotEmpty ? file.mime : mimeFromName(file.name);
+    final name = safeFileName(file.name, mime: type);
+    if (file.action == PageFileAction.view && viewKindFor(type, name) != ViewKind.other) {
+      _openViewer(ViewerFile(bytes: file.bytes, name: name, mime: type));
+      return;
+    }
+    final saved = await DownloadService.instance.saveBytes(file.bytes, name, type);
+    _showSaved(saved);
   }
 
-  void _showSaved(SavedFile file) {
-    _snack(
-      S.downloadDone,
-      action: SnackBarAction(
-        label: S.open,
-        onPressed: () async {
-          final opened = await DownloadService.instance.open(file).catchError((_) => false);
-          if (!opened) _snack(S.noAppToOpen);
-        },
+  void _openViewer(ViewerFile file) {
+    final context = _messenger.currentContext;
+    if (context == null) return;
+    bbsLog('viewer opened: ${file.name} (${file.mime}, ${file.bytes.length} bytes)');
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => FileViewerScreen(title: file.name, load: () async => file),
+        ),
       ),
     );
   }
 
-  void _showDownloadFailed() => _snack(S.downloadFailed);
+  /// The hook is injected at document start; if a page lost it, inject it again.
+  Future<void> _ensureHook(InAppWebViewController controller, WebUri? url) async {
+    if (!isAppUrl(url)) return;
+    try {
+      final present = await controller.evaluateJavascript(source: FileSaveHandler.hookPresentScript);
+      if (present == true) return;
+      bbsLog('hook missing on ${describeUrl(url)}: injecting again');
+      await controller.evaluateJavascript(source: FileSaveHandler.hookScript);
+    } catch (error) {
+      bbsLog('hook re-check failed: $error');
+    }
+  }
+
+  /// Debug only: is the file hook present on this page?
+  Future<void> _logHookState(InAppWebViewController controller, WebUri? url) async {
+    try {
+      final state = await controller.evaluateJavascript(
+        source: "typeof window.__bbsFileHook + '/' + typeof (window.flutter_inappwebview && "
+            "window.flutter_inappwebview.callHandler)",
+      );
+      bbsLog('onLoadStop ${describeUrl(url)} hook/bridge=$state');
+    } catch (error) {
+      bbsLog('onLoadStop hook check failed: $error');
+    }
+  }
 
   // ---------------------------------------------------------------- navigation
 
@@ -138,8 +180,10 @@ class _WebShellState extends State<WebShell> {
   }
 
   /// Hands a blob:/data: URL to the page script, which sends the bytes back.
-  void _savePageFile(Uri uri, String? name) {
-    _web?.evaluateJavascript(source: FileSaveHandler.sendUrlScript(uri.toString(), name));
+  void _savePageFile(Uri uri, String? name, {bool view = false}) {
+    _web?.evaluateJavascript(
+      source: FileSaveHandler.sendUrlScript(uri.toString(), name, view: view),
+    );
   }
 
   Future<void> _downloadUrl(Uri uri, {String? name, String? mime}) async {
@@ -151,20 +195,24 @@ class _WebShellState extends State<WebShell> {
         mime: mime,
       );
       _showSaved(saved);
-    } catch (_) {
+    } catch (error) {
+      bbsLog('downloadUrl failed: $error');
       _showDownloadFailed();
     }
   }
 
   Future<NavigationActionPolicy> _shouldOverride(NavigationAction action) async {
     final uri = action.request.url;
+    if (uri != null && decideUrl(uri) == UrlAction.pageFile) {
+      bbsLog('shouldOverrideUrlLoading ${describeUrl(uri)} mainFrame=${action.isForMainFrame}');
+    }
     // Sub-frames (the PDF viewer iframe) are left to the page.
     if (uri == null || action.isForMainFrame == false) return NavigationActionPolicy.ALLOW;
     switch (decideUrl(uri)) {
       case UrlAction.inApp:
         return NavigationActionPolicy.ALLOW;
       case UrlAction.pageFile:
-        _savePageFile(uri, null);
+        _savePageFile(uri, null, view: true);
         return NavigationActionPolicy.CANCEL;
       case UrlAction.external:
         unawaited(_openExternally(uri));
@@ -177,12 +225,13 @@ class _WebShellState extends State<WebShell> {
   /// target="_blank" and window.open: never a second WebView.
   Future<bool> _onCreateWindow(CreateWindowAction action) async {
     final uri = action.request.url;
+    bbsLog('onCreateWindow ${describeUrl(uri)}');
     if (uri == null) return false;
     switch (decideUrl(uri)) {
       case UrlAction.inApp:
         await _web?.loadUrl(urlRequest: URLRequest(url: uri));
       case UrlAction.pageFile:
-        _savePageFile(uri, null);
+        _savePageFile(uri, null, view: true);
       case UrlAction.external:
         await _openExternally(uri);
       case UrlAction.block:
@@ -193,6 +242,8 @@ class _WebShellState extends State<WebShell> {
 
   void _onDownloadStart(DownloadStartRequest request) {
     final uri = request.url;
+    bbsLog('onDownloadStartRequest ${describeUrl(uri)} mime=${request.mimeType} '
+        'name=${request.suggestedFilename}');
     switch (decideUrl(uri)) {
       case UrlAction.inApp:
         unawaited(_downloadUrl(uri, name: request.suggestedFilename, mime: request.mimeType));
@@ -291,11 +342,17 @@ class _WebShellState extends State<WebShell> {
                     _mainFrameFailed = false;
                     if (url != null && isAppUrl(url)) _lastUrl = url;
                   },
-                  onLoadStop: (_, _) {
+                  onLoadStop: (controller, url) {
+                    unawaited(_ensureHook(controller, url));
+                    if (kDebugMode) unawaited(_logHookState(controller, url));
                     _pullToRefresh.endRefreshing();
                     if (!_mainFrameFailed && _overlay == _Overlay.offline && _online) {
                       _setOverlay(_Overlay.none);
                     }
+                  },
+                  onConsoleMessage: (_, message) {
+                    // Debug builds only: the page's console (incl. the "[bbs-hook]" lines).
+                    bbsLog('console ${message.messageLevel}: ${message.message}');
                   },
                   onProgressChanged: (_, progress) {
                     if (progress == 100) _pullToRefresh.endRefreshing();
