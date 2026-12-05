@@ -307,3 +307,74 @@ describe('validateEnv', () => {
     );
   });
 });
+
+describe('Android app variables (v1.25 part 2, all optional)', () => {
+  const fail = (extra: Record<string, string>): string => {
+    try {
+      validateEnv({ ...validEnv(), ...extra });
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+    return '';
+  };
+
+  it('missing or empty → not published, no minimum, default folder', () => {
+    for (const env of [
+      validEnv(),
+      {
+        ...validEnv(),
+        ANDROID_APP_VERSION_CODE: '',
+        ANDROID_APP_VERSION_NAME: '',
+        ANDROID_APP_MIN_VERSION_CODE: '',
+        ANDROID_APP_NOTES: '',
+        APP_DOWNLOADS_DIR: '',
+      },
+    ]) {
+      const parsed = validateEnv(env);
+      expect(parsed.ANDROID_APP_VERSION_CODE).toBeUndefined();
+      expect(parsed.ANDROID_APP_VERSION_NAME).toBeUndefined();
+      expect(parsed.ANDROID_APP_MIN_VERSION_CODE).toBe(0);
+      expect(parsed.ANDROID_APP_NOTES).toBe('');
+      expect(parsed.APP_DOWNLOADS_DIR).toBe(
+        process.platform === 'win32'
+          ? 'F:\\bbs\\app-downloads'
+          : './storage/app-downloads',
+      );
+    }
+  });
+
+  it('accepts a full set and converts the numbers', () => {
+    const parsed = validateEnv({
+      ...validEnv(),
+      ANDROID_APP_VERSION_CODE: '3',
+      ANDROID_APP_VERSION_NAME: '1.0.2',
+      ANDROID_APP_MIN_VERSION_CODE: '2',
+      ANDROID_APP_NOTES: 'নতুন সংস্করণ',
+      APP_DOWNLOADS_DIR: 'F:\\bbs\\app-downloads',
+    });
+    expect(parsed.ANDROID_APP_VERSION_CODE).toBe(3);
+    expect(parsed.ANDROID_APP_MIN_VERSION_CODE).toBe(2);
+    expect(parsed.APP_DOWNLOADS_DIR).toBe('F:\\bbs\\app-downloads');
+  });
+
+  it('refuses a minimum above the version code, and bad numbers / names', () => {
+    expect(
+      fail({
+        ANDROID_APP_VERSION_CODE: '3',
+        ANDROID_APP_MIN_VERSION_CODE: '4',
+      }),
+    ).toMatch(/ANDROID_APP_MIN_VERSION_CODE/);
+    expect(fail({ ANDROID_APP_VERSION_CODE: '0' })).toMatch(
+      /ANDROID_APP_VERSION_CODE/,
+    );
+    expect(fail({ ANDROID_APP_VERSION_CODE: '1.5' })).toMatch(
+      /ANDROID_APP_VERSION_CODE/,
+    );
+    expect(fail({ ANDROID_APP_VERSION_NAME: '1.0 beta' })).toMatch(
+      /ANDROID_APP_VERSION_NAME/,
+    );
+    expect(fail({ ANDROID_APP_NOTES: 'x'.repeat(1001) })).toMatch(
+      /ANDROID_APP_NOTES/,
+    );
+  });
+});

@@ -4,6 +4,7 @@ import { getMetadataStorage } from 'class-validator';
 import { checkPasswordStrength } from '../utils/password';
 import { validationMessages } from '../pipes/validation.pipe';
 import { GENERIC_SERVER_ERROR_MESSAGE } from '../filters/all-exceptions.filter';
+import { APP_RELEASE_MESSAGES } from '../../modules/app-release/app-release.messages';
 import { AUTH_MESSAGES } from '../../modules/auth/auth.messages';
 import { CHANGE_REQUEST_MESSAGES } from '../../modules/change-requests/change-requests.messages';
 import { DESIGNATION_MESSAGES } from '../../modules/designations/designations.messages';
@@ -94,6 +95,7 @@ describe('API message catalog (v1.6)', () => {
 
   it('finds every Bangla text of the message files', () => {
     const groups = {
+      APP_RELEASE_MESSAGES,
       AUTH_MESSAGES,
       CHANGE_REQUEST_MESSAGES,
       DESIGNATION_MESSAGES,

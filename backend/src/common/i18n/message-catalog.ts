@@ -1070,6 +1070,11 @@ export const MESSAGE_CATALOG = {
     bn: 'সময়কাল সর্বোচ্চ ২ বছর হতে পারে।',
     en: 'The range can be at most 2 years.',
   },
+  // v1.25 part 2 (SPEC.md §15): the Android app.
+  APP_NOT_PUBLISHED: {
+    bn: 'অ্যাপ এখনো প্রকাশ হয়নি।',
+    en: 'The app has not been published yet.',
+  },
   NAME_EN_LATIN: {
     bn: 'ইংরেজি নাম ইংরেজি (Latin) অক্ষরে লিখুন; বাংলা অক্ষর দেওয়া যাবে না।',
     en: 'Write the English name in Latin letters; Bangla letters are not allowed.',

@@ -11,7 +11,7 @@ import '../security/pinned_http.dart';
 import '../strings.dart';
 import 'version_check.dart';
 
-/// Checks {BASE_URL}/api/app/android-version on start and (at most every 6
+/// Checks {BASE_URL}/api/v1/app/android-version on start and (at most every 6
 /// hours) on resume. Any failure (404, network, bad JSON) is ignored silently.
 class UpdateService {
   UpdateService({required this.ownBuildNumber});

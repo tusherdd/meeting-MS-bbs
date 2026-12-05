@@ -135,10 +135,17 @@ const PUBLIC_PATHS = [
   "/reset-password",
   "/verify-email",
   "/set-password",
+  "/app",
 ];
 
 test("no icons on the public pages", async ({ page }) => {
-  for (const path of ["/login", "/forgot-password", "/reset-password?token=x", "/verify-email"]) {
+  for (const path of [
+    "/login",
+    "/forgot-password",
+    "/reset-password?token=x",
+    "/verify-email",
+    "/app",
+  ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoIcons(page, path);

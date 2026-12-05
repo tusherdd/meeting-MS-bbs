@@ -970,6 +970,12 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | GET | `/reports/office?period=&date=` or `from=&to=`, `wingId`, `officerId`, `status`, `organizerWingId`, `chair`, `role`, page | 👤 scope (§6.10) | Office report "অফিস রিপোর্ট" (v1.15) |
 | GET | `/reports/office/pdf?...` (same query incl. page) | 👤 scope (§6.10) | Office report PDF, exactly the on-screen rows; audited |
 
+### Android app (v1.25 part 2, §15)
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/app/android-version` | 🔓 | `{ versionCode, versionName, apkUrl, minSupportedVersionCode, notes, apkSize }` from `ANDROID_APP_*`; 404 when not published |
+| GET | `/app/android.apk` | 🔓 | Streams `APP_DOWNLOADS_DIR/bbs-meeting.apk` (fixed name); 404 when not published |
+
 ### Admin
 | Method | Path | Access | Purpose |
 |---|---|---|---|
@@ -1105,6 +1111,12 @@ DEFAULT_OFFICER_PASSWORD=        # required: the one default officer password (l
 ANTHROPIC_API_KEY=               # v1.21 part 2, optional: AI notice reading; empty = AI unavailable; secret, never commit it
 NOTICE_AI_MODEL=claude-haiku-5-5 # model of the AI notice extractor
 NOTICE_AI_TIMEOUT_MS=30000       # one AI request at most this long (5000–120000), then the local OCR
+
+APP_DOWNLOADS_DIR=               # v1.25, optional: folder with bbs-meeting.apk (default F:\bbs\app-downloads on Windows, ./storage/app-downloads elsewhere)
+ANDROID_APP_VERSION_CODE=        # v1.25, optional: versionCode of that APK (empty = not published → 404); must always increase
+ANDROID_APP_VERSION_NAME=        # e.g. 1.0.1 (default: the version code)
+ANDROID_APP_MIN_VERSION_CODE=    # builds below must update (0 / empty = none; ≤ ANDROID_APP_VERSION_CODE)
+ANDROID_APP_NOTES=               # release notes for the update dialog (≤ 1000 characters)
 ```
 
 Production values: `deploy/backend.env.production.example` (v1.22.1, same names as `backend/.env.example`, no real
@@ -1258,6 +1270,11 @@ no API change, no new message code.
 Release **v1.25** part 1 (2026-12-05, no tag; progress in `docs/progress/v1.25.md`): the Android app in `mobile/` — a
 Flutter WebView shell around the live website (§15). No backend or frontend change, no migration. Part 2: the server side of
 the update check.
+Part 2 (2026-12-05, no tag): the server side — public `GET /api/v1/app/android-version` and `GET /api/v1/app/android.apk`
+(`backend/src/modules/app-release/`, env `APP_DOWNLOADS_DIR` + `ANDROID_APP_*`, all optional), the public page `/app`
+"মোবাইল অ্যাপ" with the link on the login page and in the user menu (Android browsers only, never inside the app), the
+app's update path moved to `/api/v1/app/android-version`, and DEPLOY.md B14 + `deploy/windows/publish-apk.ps1`. No migration.
+New message code: `APP_NOT_PUBLISHED`.
 
 ## 13. Frontend (`frontend/`)
 
@@ -2121,8 +2138,18 @@ truth and website features are never re-built in Flutter. Details and commands: 
 - Downloads: the website's `saveBlob()` (blob: link) and the file viewer's `window.open(blob:)` are caught by an injected
   script and saved to the public Downloads folder (MediaStore on Android 10+); plain https downloads use the WebView's
   cookies and the pinned client. JS handlers live in `lib/bridge/` and run only for pages on an allowed host.
-- Update check: `GET {BASE_URL}/api/app/android-version` on start and on resume (at most every 6 h); failures are ignored.
+- Update check: `GET {BASE_URL}/api/v1/app/android-version` on start and on resume (at most every 6 h); failures are ignored.
   The APK URL must be https on an allowed host.
+- Server side (part 2, `backend/src/modules/app-release/`): both routes public with the normal per-IP rate limit. The
+  version comes from `ANDROID_APP_VERSION_CODE` / `_VERSION_NAME` / `_MIN_VERSION_CODE` / `_NOTES`; `apkUrl` =
+  `{APP_URL}/api/v1/app/android.apk`; `apkSize` in bytes. 404 "অ্যাপ এখনো প্রকাশ হয়নি" (`APP_NOT_PUBLISHED`) when the version code
+  is unset or `bbs-meeting.apk` is missing (also an empty file, a folder or a symbolic link). The APK is always the fixed
+  file `APP_DOWNLOADS_DIR/bbs-meeting.apk` — no part of the request becomes a path. Headers: `application/vnd.android.package-archive`,
+  `attachment; filename="bbs-meeting.apk"`, Content-Length, nosniff.
+- Frontend: public page `/app` "মোবাইল অ্যাপ" (name, version, size, "অ্যাপ ডাউনলোড করুন" as a same-origin link, install
+  steps incl. "Install unknown apps"; 404 → "অ্যাপ এখনো প্রকাশ হয়নি"). The "মোবাইল অ্যাপ" link on the login page and in the user
+  menu appears only when the user agent says Android and does not contain `BBSMeetingApp` (`lib/mobile-app.ts`).
+- Publishing an APK: DEPLOY.md B14 (`deploy/windows/publish-apk.ps1`); versionCode must always increase.
 - Permissions: INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES, storage only on Android 7–9 (maxSdkVersion 28).
   No location, no CAMERA (the file chooser uses the camera app). No backup of app data (login cookies).
 - Release signing from `mobile/android/key.properties` (git-ignored, like `*.jks` / `*.keystore`); without it the

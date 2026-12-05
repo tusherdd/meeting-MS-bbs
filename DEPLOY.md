@@ -531,3 +531,48 @@ Get-Content C:\bbs-meeting\backups\backup.log -Tail 3      # "OK  dump … files
 
 `backups` folder নিয়মিত অন্য disk / অন্য কম্পিউটারে কপি করুন।
 Restore আর তিন মাসে একবার restore test: `deploy/restore.md`।
+
+## B14. নতুন APK প্রকাশ (Publishing a new APK, v1.25)
+
+Android অ্যাপ (`mobile/`) সার্ভার থেকেই নামানো যায়: `https://<server>/app` পাতা ("মোবাইল অ্যাপ") আর
+`GET /api/v1/app/android.apk`। অ্যাপ নিজেও `GET /api/v1/app/android-version` দেখে নতুন সংস্করণের কথা জানায়।
+`ANDROID_APP_VERSION_CODE` খালি থাকলে বা APK ফাইল না থাকলে দুটোই 404 দেয় ("অ্যাপ এখনো প্রকাশ হয়নি")।
+IIS / Caddy তে কিছু বদলাতে হয় না (`/api` আগে থেকেই backend এ যায়)।
+
+**১. Mac এ (প্রতিবার):** `mobile/pubspec.yaml` এ `version: <versionName>+<versionCode>` বাড়ান — versionCode
+**সবসময় আগের চেয়ে বড়** হতে হবে। তারপর `mobile/README.md` অনুযায়ী আসল key দিয়ে build:
+
+```sh
+cd mobile && flutter build apk --release
+# ফাইল: mobile/build/app/outputs/flutter-apk/app-release.apk
+```
+
+Build এ "signed with the DEBUG key" WARNING এলে সেই APK প্রকাশ করবেন না। প্রতিটা প্রকাশিত APK Mac এ আলাদা
+folder এ রেখে দিন (সার্ভারের backup এ APK নেই; আবার build করা যায়, কিন্তু একই key লাগবে)।
+
+**২. সার্ভারে:** `app-release.apk` RDP drive দিয়ে সার্ভারে আনুন, তারপর Administrator PowerShell এ একটা script:
+
+```powershell
+cd C:\bbs-meeting\app\deploy\windows
+.\publish-apk.ps1 -ApkPath C:\Users\<admin>\Desktop\app-release.apk -VersionCode 2 -VersionName 1.0.1 `
+                  -Notes "Short release notes"
+# পুরোনো সব অ্যাপকে update বাধ্য করতে (build 2 এর নিচে "পরে" বোতাম থাকবে না):  -MinVersionCode 2
+```
+
+Script যা করে (কোনো check ব্যর্থ হলে কিছুই বদলায় না):
+1. APK আর version যাচাই: ফাইলটা সত্যিই APK, `VersionCode` এখন প্রকাশিত সংখ্যার চেয়ে বড়, `MinVersionCode` ≤ `VersionCode`।
+2. `F:\bbs\app-downloads` না থাকলে তৈরি করে, `bbsmeeting` service account কে শুধু **পড়ার** অনুমতি দেয়।
+3. APK টা সেখানে `bbs-meeting.apk` নামে রাখে (আগেরটা `bbs-meeting.previous.apk` হয়ে থাকে) আর SHA-256 দেখায়।
+4. `backend\.env` এ `APP_DOWNLOADS_DIR`, `ANDROID_APP_VERSION_CODE`, `ANDROID_APP_VERSION_NAME`,
+   `ANDROID_APP_MIN_VERSION_CODE`, `ANDROID_APP_NOTES` বসায় (বাকি লাইন যেমন ছিল তেমন, UTF-8 BOM ছাড়া)।
+5. `bbs-meeting-api` restart করে `http://127.0.0.1:4000/api/v1/app/android-version` এ নতুন versionCode দেখে।
+
+অন্য folder / service নাম হলে: `-DownloadsDir`, `-EnvFile`, `-ServiceUser`, `-ServiceName`।
+
+**৩. যাচাই:** Android ফোনের browser এ `https://<server>/app` খুলুন: সংস্করণ আর ফাইলের আকার দেখা যাবে, "অ্যাপ ডাউনলোড
+করুন" চাপলে APK নামবে। আগের অ্যাপ খোলা থাকলে পরের বার খোলার সময় (বা ৬ ঘণ্টা পর) "নতুন সংস্করণ এসেছে" দেখাবে।
+
+- **Rollback:** Android কম versionCode এর APK পুরোনোর ওপর install করে না। সমস্যা হলে আগের code থেকে **নতুন বড়
+  versionCode** দিয়ে build করে আবার প্রকাশ করুন।
+- **Self-signed certificate বদলালে** তার আগে নতুন pin দিয়ে নতুন APK প্রকাশ করুন (`mobile/README.md`), নইলে অ্যাপ
+  সংযোগ করবে না।

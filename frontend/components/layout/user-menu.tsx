@@ -6,6 +6,7 @@ import { profileApi, queryKeys } from "@/lib/endpoints";
 import { useCallback, useRef, useState } from "react";
 import { useNames, useT } from "@/providers/locale-provider";
 import { useAuth } from "@/providers/auth-provider";
+import { MobileAppLink, useOfferAndroidApp } from "@/components/mobile-app/mobile-app-link";
 import { PersonIcon } from "./header-icons";
 import { useDismiss } from "./use-dismiss";
 
@@ -18,6 +19,8 @@ export function UserMenu({ minimal = false }: { minimal?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  // v1.25: the app link only in Android browsers, never inside the app.
+  const offerApp = useOfferAndroidApp();
   useDismiss(boxRef, open, close, buttonRef);
   // The photo comes from GET /profile (shared cache with the profile page; /auth/me has no photo).
   const profile = useQuery({
@@ -87,6 +90,14 @@ export function UserMenu({ minimal = false }: { minimal?: boolean }) {
                 >
                   {t.auth.changeTitle}
                 </Link>
+              </li>
+            )}
+            {offerApp && (
+              <li>
+                <MobileAppLink
+                  onClick={close}
+                  className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                />
               </li>
             )}
             <li>

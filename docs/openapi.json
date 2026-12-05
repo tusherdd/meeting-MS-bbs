@@ -5913,6 +5913,89 @@
         "x-access": "ADMIN"
       }
     },
+    "/api/v1/app/android-version": {
+      "get": {
+        "description": "Read by the app (update check) and the /app page. From ANDROID_APP_* in .env; 404 when ANDROID_APP_VERSION_CODE is unset or bbs-meeting.apk is missing in APP_DOWNLOADS_DIR.",
+        "operationId": "AppReleaseController_androidVersion",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndroidVersionResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The app is not published"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Published Android app version (public)",
+        "tags": [
+          "App"
+        ],
+        "x-access": "public"
+      }
+    },
+    "/api/v1/app/android.apk": {
+      "get": {
+        "description": "Streams APP_DOWNLOADS_DIR/bbs-meeting.apk (fixed name, no path from the request). 404 when the app is not published.",
+        "operationId": "AppReleaseController_androidApk",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The APK file"
+          },
+          "404": {
+            "description": "The app is not published"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Download the Android app (public)",
+        "tags": [
+          "App"
+        ],
+        "x-access": "public"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_check",
@@ -11499,6 +11582,49 @@
           "bytes",
           "usedAfterBytes",
           "stillOverLimit"
+        ]
+      },
+      "AndroidVersionResponseDto": {
+        "type": "object",
+        "properties": {
+          "versionCode": {
+            "type": "number",
+            "example": 2,
+            "description": "versionCode of the published APK (grows with every release)"
+          },
+          "versionName": {
+            "type": "string",
+            "example": "1.0.1",
+            "description": "versionName shown to users"
+          },
+          "apkUrl": {
+            "type": "string",
+            "example": "https://meeting.bbs.gov.bd/api/v1/app/android.apk",
+            "description": "{APP_URL}/api/v1/app/android.apk"
+          },
+          "minSupportedVersionCode": {
+            "type": "number",
+            "example": 1,
+            "description": "Installed builds below this number must update (0 = no forced update)"
+          },
+          "notes": {
+            "type": "string",
+            "example": "নতুন: নোটিশ থেকে পূরণ আরও দ্রুত।",
+            "description": "Short release notes (may be empty)"
+          },
+          "apkSize": {
+            "type": "number",
+            "example": 18874368,
+            "description": "Size of the APK file in bytes (for the download page)"
+          }
+        },
+        "required": [
+          "versionCode",
+          "versionName",
+          "apkUrl",
+          "minSupportedVersionCode",
+          "notes",
+          "apkSize"
         ]
       },
       "DatabaseHealthDto": {

@@ -17,6 +17,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { EnvVars, validateEnv } from './config/env.validation';
 import { buildDataSourceOptions } from './database/typeorm-options';
 import { AdminModule } from './modules/admin/admin.module';
+import { AppReleaseModule } from './modules/app-release/app-release.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChangeRequestsModule } from './modules/change-requests/change-requests.module';
@@ -122,6 +123,7 @@ import { testHooksEnabled } from './modules/test-hooks/test-hooks.guard';
     AdminModule,
     SettingsModule,
     StorageModule,
+    AppReleaseModule,
     HealthModule,
   ],
   providers: [

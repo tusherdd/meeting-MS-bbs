@@ -5,8 +5,9 @@
  * Key prefixes matter: lib/invalidate.ts refreshes whole groups ("meetings", "conflicts", …).
  */
 import { type ReportWhen, whenFileKey, whenKey, whenQuery } from "./report-range";
-import { api, apiDownload, apiUpload } from "./api";
+import { api, apiDownload, apiUpload, apiUrl } from "./api";
 import type {
+  AndroidVersion,
   AdminStats,
   AppSettings,
   UpdateAppSettingsInput,
@@ -91,6 +92,8 @@ interface DirectoryQuery {
 
 export const queryKeys = {
   me: ["auth", "me"] as const,
+  /** v1.25: the published Android app (public). */
+  androidVersion: ["app", "android-version"] as const,
   meetingsToday: ["meetings", "today"] as const,
   /** v1.22: paged ("আরও দেখুন"), so the cached data is react-query's InfiniteData. */
   meetingsRange: (from: string, to: string, status?: MeetingStatus) =>
@@ -163,6 +166,13 @@ export interface AuditLogQuery {
 }
 
 // Auth -------------------------------------------------------------------------------------------
+/** v1.25 part 2: the published Android app (public, no login). */
+export const appApi = {
+  androidVersion: () => api<AndroidVersion>("/app/android-version", { noRefresh: true }),
+  /** Same-origin download link (not the backend's absolute apkUrl, which may name another host). */
+  apkUrl: apiUrl("/app/android.apk"),
+};
+
 export const authApi = {
   me: () => api<Me>("/auth/me"),
   login: (input: LoginInput) =>

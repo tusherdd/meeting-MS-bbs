@@ -16,6 +16,7 @@ import { useSchemas } from "@/lib/hooks/use-schemas";
 import { requiredFields } from "@/lib/required-fields";
 import { useT } from "@/providers/locale-provider";
 import { useAuth } from "@/providers/auth-provider";
+import { MobileAppLink } from "@/components/mobile-app/mobile-app-link";
 import { AuthCard } from "./auth-card";
 import { PasswordInput } from "./password-input";
 
@@ -103,6 +104,8 @@ export function LoginForm() {
           </p>
         )}
       </form>
+      {/* v1.25: only in Android browsers, never inside the app. */}
+      <MobileAppLink className="mt-6 block text-center text-sm font-medium text-brand-700 underline-offset-2 hover:underline" />
     </AuthCard>
   );
 }

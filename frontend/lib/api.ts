@@ -15,6 +15,11 @@ import { normalizeBanglaDeep } from "@/lib/bangla";
 
 const API_BASE = "/api/v1";
 
+/** Same-origin URL of a backend path, for plain links (e.g. the APK download, v1.25). */
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly requestId?: string;

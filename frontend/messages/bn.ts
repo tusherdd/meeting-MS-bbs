@@ -1182,6 +1182,27 @@ const bnMessages = {
     },
   },
   /** Browser-tab titles that have no other text key. */
+  /** v1.25 part 2 (SPEC.md §15): the Android app page /app and its link. */
+  mobileApp: {
+    link: "মোবাইল অ্যাপ",
+    title: "মোবাইল অ্যাপ",
+    subtitle: "Android ফোনের জন্য বিবিএস সভা সূচি অ্যাপ।",
+    name: "অ্যাপের নাম",
+    appName: "BBS সভা",
+    version: "সংস্করণ",
+    size: "ফাইলের আকার",
+    download: "অ্যাপ ডাউনলোড করুন",
+    notPublished: "অ্যাপ এখনো প্রকাশ হয়নি",
+    stepsTitle: "কীভাবে ইনস্টল করবেন",
+    steps: [
+      "“অ্যাপ ডাউনলোড করুন” বোতামে চাপুন; bbs-meeting.apk ফাইলটি ডাউনলোড হবে।",
+      "ডাউনলোড শেষ হলে ফাইলটি খুলুন (নোটিফিকেশন বা Downloads ফোল্ডার থেকে)।",
+      "ফোন অনুমতি চাইলে Settings-এ এই ব্রাউজারের জন্য “Install unknown apps” চালু করুন, তারপর ফিরে আসুন।",
+      "“Install” চাপুন। তারপর অ্যাপ খুলে আগের মতো Email ও Password দিয়ে লগইন করুন।",
+    ],
+    androidOnly:
+      "অ্যাপটি শুধু Android ফোনের জন্য (Android ৭ বা নতুন)। নতুন সংস্করণ এলে অ্যাপ নিজেই জানাবে।",
+  },
   placeholders: {
     meetingDetail: "সভার বিস্তারিত",
   },

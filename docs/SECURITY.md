@@ -44,6 +44,11 @@ Paths are relative to `backend/`. Unit tests: `npm run test`. End-to-end tests: 
   - Results are cached **in memory only** for 1 hour by the file's sha256 (at most 100 entries, gone on restart) so the same file is never sent twice. 20 extractions per user per day stay in force.
   - On any AI problem (no key, timeout `NOTICE_AI_TIMEOUT_MS`, network, rate or spend limit, refusal, invalid JSON) the local OCR is used automatically; the reply is validated with zod and never trusted as instructions.
 
+- **Android app download (v1.25 part 2, SPEC.md §15):**
+  - `GET /api/v1/app/android-version` and `GET /api/v1/app/android.apk` are public (no login) with the normal per-IP rate limit; they reveal only the published version and the APK.
+  - The APK is always the fixed file `APP_DOWNLOADS_DIR/bbs-meeting.apk`: no part of the URL or query becomes a path. An empty file, a folder or a symbolic link with that name is never served (`lstat` + `O_NOFOLLOW` where available). Tests: `app-release.service.spec.ts`, `test/app-release.e2e-spec.ts` (encoded `../` paths, query parameters).
+  - The service account only needs read permission on the folder (`deploy/windows/publish-apk.ps1`). Integrity: Android installs an update only when it is signed with the same key; the app downloads it over the pinned connection.
+
 ## Known open items
 
 - **Shared default password (owner decision 2026-11-09):** all officer accounts start with, and after an admin reset return to, one

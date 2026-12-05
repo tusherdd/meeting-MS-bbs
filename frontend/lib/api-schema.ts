@@ -1244,6 +1244,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app/android-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published Android app version (public)
+         * @description Read by the app (update check) and the /app page. From ANDROID_APP_* in .env; 404 when ANDROID_APP_VERSION_CODE is unset or bbs-meeting.apk is missing in APP_DOWNLOADS_DIR.
+         */
+        get: operations["AppReleaseController_androidVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/android.apk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the Android app (public)
+         * @description Streams APP_DOWNLOADS_DIR/bbs-meeting.apk (fixed name, no path from the request). 404 when the app is not published.
+         */
+        get: operations["AppReleaseController_androidApk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -3652,6 +3692,38 @@ export interface components {
              * @example false
              */
             stillOverLimit: boolean;
+        };
+        AndroidVersionResponseDto: {
+            /**
+             * @description versionCode of the published APK (grows with every release)
+             * @example 2
+             */
+            versionCode: number;
+            /**
+             * @description versionName shown to users
+             * @example 1.0.1
+             */
+            versionName: string;
+            /**
+             * @description {APP_URL}/api/v1/app/android.apk
+             * @example https://meeting.bbs.gov.bd/api/v1/app/android.apk
+             */
+            apkUrl: string;
+            /**
+             * @description Installed builds below this number must update (0 = no forced update)
+             * @example 1
+             */
+            minSupportedVersionCode: number;
+            /**
+             * @description Short release notes (may be empty)
+             * @example নতুন: নোটিশ থেকে পূরণ আরও দ্রুত।
+             */
+            notes: string;
+            /**
+             * @description Size of the APK file in bytes (for the download page)
+             * @example 18874368
+             */
+            apkSize: number;
         };
         DatabaseHealthDto: {
             /**
@@ -6989,6 +7061,77 @@ export interface operations {
             };
             /** @description Not an admin */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppReleaseController_androidVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AndroidVersionResponseDto"];
+                };
+            };
+            /** @description The app is not published */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppReleaseController_androidApk: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The APK file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The app is not published */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit exceeded */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3,7 +3,7 @@ library;
 
 import '../navigation/url_policy.dart';
 
-/// Body of GET /api/app/android-version.
+/// Body of GET /api/v1/app/android-version.
 class AndroidVersionInfo {
   const AndroidVersionInfo({
     required this.versionCode,

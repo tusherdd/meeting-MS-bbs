@@ -33,8 +33,8 @@ class AppConfig {
 
   static final Uri baseUri = Uri.parse(baseUrl);
 
-  /// Update information endpoint (server side is v1.25 part 2).
-  static const String updatePath = '/api/app/android-version';
+  /// Update information endpoint (backend AppReleaseController, v1.25 part 2).
+  static const String updatePath = '/api/v1/app/android-version';
 
   /// On resume the update check runs at most once in this interval.
   static const Duration updateCheckInterval = Duration(hours: 6);

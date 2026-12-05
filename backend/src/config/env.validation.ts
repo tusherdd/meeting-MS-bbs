@@ -82,9 +82,30 @@ export interface EnvVars {
   NOTICE_AI_MODEL: string;
   /** One AI request may take at most this long (ms); then the local OCR is used. */
   NOTICE_AI_TIMEOUT_MS: number;
+
+  /**
+   * v1.25 part 2 (SPEC.md §15): the published Android app. All optional; without
+   * ANDROID_APP_VERSION_CODE (or without the APK file) the app endpoints answer 404.
+   */
+  ANDROID_APP_VERSION_CODE?: number;
+  /** Shown to users, e.g. 1.0.1 (default: the version code). */
+  ANDROID_APP_VERSION_NAME?: string;
+  /** Builds below this must update (default 0 = no forced update). */
+  ANDROID_APP_MIN_VERSION_CODE: number;
+  /** Short release notes shown in the update dialog. */
+  ANDROID_APP_NOTES: string;
+  /** Folder holding bbs-meeting.apk (Windows default F:\bbs\app-downloads). */
+  APP_DOWNLOADS_DIR: string;
 }
 
 const MIN_SECRET_LENGTH = 32;
+/** v1.25: Android versionName, e.g. 1.0.1 or 1.2.0-beta (no spaces, no quotes). */
+const VERSION_NAME_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/;
+/** v1.25: default APK folder: the first deployment is on Windows (F:\bbs\app-downloads). */
+const DEFAULT_APP_DOWNLOADS_DIR =
+  process.platform === 'win32'
+    ? 'F:\\bbs\\app-downloads'
+    : './storage/app-downloads';
 /** Durations such as 15m, 7d, 3600s, 12h. */
 const TTL_PATTERN = /^\d+[smhd]$/;
 
@@ -239,6 +260,41 @@ const envSchema = Joi.object<EnvVars>({
     .min(5_000)
     .max(120_000)
     .default(30_000),
+
+  // v1.25 part 2: the published Android app (all optional; empty values count as unset).
+  ANDROID_APP_VERSION_CODE: Joi.number()
+    .integer()
+    .min(1)
+    .max(2_100_000_000)
+    .empty('')
+    .optional(),
+  ANDROID_APP_VERSION_NAME: Joi.string()
+    .trim()
+    .pattern(VERSION_NAME_PATTERN)
+    .empty('')
+    .optional()
+    .messages({
+      'string.pattern.base':
+        '"ANDROID_APP_VERSION_NAME" must look like 1.0.1 (letters, digits, . + -; at most 40 characters)',
+    }),
+  ANDROID_APP_MIN_VERSION_CODE: Joi.number()
+    .integer()
+    .min(0)
+    .empty('')
+    .default(0)
+    .when('ANDROID_APP_VERSION_CODE', {
+      is: Joi.exist(),
+      then: Joi.number().max(Joi.ref('ANDROID_APP_VERSION_CODE')),
+    })
+    .messages({
+      'number.max':
+        '"ANDROID_APP_MIN_VERSION_CODE" must not be greater than ANDROID_APP_VERSION_CODE',
+    }),
+  ANDROID_APP_NOTES: Joi.string().trim().max(1000).allow('').default(''),
+  APP_DOWNLOADS_DIR: Joi.string()
+    .trim()
+    .empty('')
+    .default(DEFAULT_APP_DOWNLOADS_DIR),
 });
 
 /**

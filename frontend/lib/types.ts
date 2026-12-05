@@ -19,6 +19,9 @@ export interface ApiErrorBody {
   [extra: string]: unknown;
 }
 
+// Android app (v1.25 part 2) -------------------------------------------------------------------
+export type AndroidVersion = S["AndroidVersionResponseDto"];
+
 // Auth -------------------------------------------------------------------------------------------
 export type Me = S["MeResponseDto"];
 export type Role = Me["role"];

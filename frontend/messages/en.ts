@@ -1190,6 +1190,27 @@ export const en: Messages = {
       GUEST_CONTACT_DELETE: "Guest list entry deleted",
     },
   },
+  /** v1.25 part 2 (SPEC.md §15): the Android app page /app and its link. */
+  mobileApp: {
+    link: "Mobile app",
+    title: "Mobile app",
+    subtitle: "The BBS Meeting Schedule app for Android phones.",
+    name: "App name",
+    appName: "BBS Meeting",
+    version: "Version",
+    size: "File size",
+    download: "Download the app",
+    notPublished: "The app has not been published yet",
+    stepsTitle: "How to install",
+    steps: [
+      "Tap “Download the app”; the file bbs-meeting.apk is downloaded.",
+      "When the download is finished, open the file (from the notification or the Downloads folder).",
+      "If the phone asks, turn on “Install unknown apps” for this browser in Settings, then come back.",
+      "Tap “Install”. Then open the app and log in with your Email and Password as before.",
+    ],
+    androidOnly:
+      "The app is for Android phones only (Android 7 or newer). It tells you itself when a new version is out.",
+  },
   placeholders: {
     meetingDetail: "Meeting details",
   },
