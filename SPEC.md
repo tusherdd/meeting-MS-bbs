@@ -1275,6 +1275,12 @@ Part 2 (2026-12-05, no tag): the server side — public `GET /api/v1/app/android
 "মোবাইল অ্যাপ" with the link on the login page and in the user menu (Android browsers only, never inside the app), the
 app's update path moved to `/api/v1/app/android-version`, and DEPLOY.md B14 + `deploy/windows/publish-apk.ps1`. No migration.
 New message code: `APP_NOT_PUBLISHED`.
+Fixes (2026-12-05/06): downloads and file viewing inside the app (the page hook reads Blobs with `FileReader`, because
+the CSP `connect-src 'self'` blocks `fetch(blob:)`; in-app PDF / image viewer with "ডাউনলোড" and "শেয়ার"); one-tap
+"দেখুন" inside the app (`frontend/lib/in-app-viewer.ts`, §13.22); the shared table's scroll box is `relative` (the
+`sr-only` column labels widened the page on phones); the panel's close button "বন্ধ করুন" in Bangla; publish the arm64
+release APK (about 27 MB; universal about 72 MB). No migration, no new message code.
+Tagged **v1.25.0** after testing (`docs/progress/v1.25.md`, "Test stage").
 
 ## 13. Frontend (`frontend/`)
 
