@@ -133,7 +133,7 @@ describe("v1.13 wording (SPEC.md §6.8, §6.9, §13.19)", () => {
     expect([bn.fileViewer.view, bn.fileViewer.download, bn.fileViewer.close]).toEqual([
       "দেখুন",
       "ডাউনলোড",
-      "Close",
+      "বন্ধ করুন",
     ]);
     expect([en.fileViewer.view, en.fileViewer.download, en.fileViewer.close]).toEqual([
       "View",

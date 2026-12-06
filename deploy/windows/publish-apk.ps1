@@ -13,6 +13,10 @@
   5. Restarts bbs-meeting-api and checks GET /api/v1/app/android-version.
   Never prints .env values other than the ANDROID_APP_* / APP_DOWNLOADS_DIR lines it writes.
   Server layout (v1.25): app C:\bbs\app, data F:\bbs\{uploads,decisions,logs,backups,secrets,app-downloads}.
+  Which APK (mobile/README.md): build with
+    flutter build apk --release --target-platform android-arm64   (about 27 MB, 64-bit ARM phones)
+  Use the universal build (flutter build apk --release, about 72 MB) only if 32-bit phones must install it.
+  Never publish a debug build (about 250 MB) or an APK signed with the debug key.
 
 .EXAMPLE
   .\publish-apk.ps1 -ApkPath C:\Users\admin\Desktop\app-release.apk -VersionCode 2 -VersionName 1.0.1 `

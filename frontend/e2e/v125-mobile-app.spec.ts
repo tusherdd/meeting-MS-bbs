@@ -108,3 +108,61 @@ test.describe("v1.25 phone width: no page-wide horizontal scroll", () => {
     });
   }
 });
+
+/**
+ * v1.25 app fix (owner decision 2026-12-05): inside the app "PDF দেখুন" hands the PDF to the app's
+ * viewer through the JS bridge in one tap; the website panel stays hidden. The bridge is faked here.
+ */
+test.describe("v1.25 in-app viewer", () => {
+  async function fakeBridge(page: Page, answer: { ok: boolean }) {
+    await page.addInitScript((reply) => {
+      const calls: unknown[] = [];
+      (window as unknown as { __bridgeCalls: unknown[] }).__bridgeCalls = calls;
+      (window as unknown as { flutter_inappwebview: unknown }).flutter_inappwebview = {
+        callHandler: (name: string, payload: { action: string; mime: string; dataUrl: string }) => {
+          calls.push({
+            name,
+            action: payload.action,
+            mime: payload.mime,
+            pdf: payload.dataUrl.startsWith("data:application/pdf;base64,JVBERi"),
+          });
+          return Promise.resolve(reply);
+        },
+      };
+    }, answer);
+  }
+  const calls = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __bridgeCalls: unknown[] }).__bridgeCalls);
+
+  test("in the app: one tap opens the app's viewer, no panel", async ({ browser }) => {
+    const page = await pageAs(browser, "officer", "bn", APP_UA);
+    await fakeBridge(page, { ok: true });
+    await page.goto("/reports");
+    await page.getByRole("button", { name: "PDF দেখুন" }).click();
+    await expect
+      .poll(() => calls(page))
+      .toEqual([{ name: "bbsSaveFile", action: "view", mime: "application/pdf", pdf: true }]);
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.context().close();
+  });
+
+  test("in the app, bridge refuses: the panel opens as before", async ({ browser }) => {
+    const page = await pageAs(browser, "officer", "bn", APP_UA);
+    await fakeBridge(page, { ok: false });
+    await page.goto("/reports");
+    await page.getByRole("button", { name: "PDF দেখুন" }).click();
+    const viewer = page.getByRole("dialog");
+    await expect(viewer.getByRole("button", { name: "বন্ধ করুন" })).toBeVisible();
+    await page.context().close();
+  });
+
+  test("normal browser: the panel, the bridge is never called", async ({ browser }) => {
+    const page = await pageAs(browser, "officer");
+    await fakeBridge(page, { ok: true });
+    await page.goto("/reports");
+    await page.getByRole("button", { name: "PDF দেখুন" }).click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "বন্ধ করুন" })).toBeVisible();
+    expect(await calls(page)).toEqual([]);
+    await page.context().close();
+  });
+});

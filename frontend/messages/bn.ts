@@ -395,7 +395,8 @@ const bnMessages = {
     removedForStorage: "জায়গা খালি করতে ফাইলটি মুছে ফেলা হয়েছে।",
     view: "দেখুন",
     download: "ডাউনলোড",
-    close: "Close",
+    /** v1.25 (owner decision 2026-12-05): Bangla like every other close button (v1.17–v1.24: "Close"). */
+    close: "বন্ধ করুন",
     files: "ফাইল",
     cantShow: "এই ফোনে এখানে দেখা যাচ্ছে না।",
     openNewTab: "নতুন ট্যাবে খুলুন",

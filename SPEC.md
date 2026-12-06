@@ -1668,7 +1668,8 @@ English (Latin script); everything else stays Bangla.
   `components/reports/report-parts.tsx` `PdfViewButton` has no own label; test `tests/unit/pdf-label.test.ts`.
 - **File viewer words (v1.17, §13.22):** "দেখুন" / "View", "ডাউনলোড" / "Download" (Bangla in the Bangla UI, unlike the
   v1.2 word list), "নোটিশ দেখুন" / "View notice", "নোটিশ ডাউনলোড" / "Download notice", "কার্যবিবরণী দেখুন" / "View minutes";
-  the panel's close button says "Close" in both languages (exception to "বন্ধ করুন"). Keys `fileViewer.*`,
+  the panel's close button says "বন্ধ করুন" / "Close" (owner decision 2026-12-05, v1.25; v1.17–v1.24 it said "Close"
+  in both languages). Keys `fileViewer.*`,
   `rowMenu.viewNotice`, `rowMenu.downloadNotice`, `rowMenu.viewMinutes` (`rowMenu.notice`, `decisions.view` and
   `decisions.download` are gone).
 - **Exception, three-dot row menu (owner decision 2026-11-20, §13.18), Bangla mode only:** "বিস্তারিত দেখুন"
@@ -2042,10 +2043,16 @@ the minutes page file list.
 - **Layout:** a native modal `<dialog>` (`role=dialog`, named by the file name) that slides in from the right: half the
   width from 768 px up, full screen below. The page behind stays mounted and keeps its state (filters, scroll, forms).
   The slide (200 ms, `@starting-style`, off with reduced motion) is the one exception to "no animation" (§13.16).
-- **Header:** the file name (the server's `Content-Disposition` name once loaded), "ডাউনলোড" / "Download" and "Close"
-  (both languages). With several files (minutes) the header lists them: "দেখুন" / "View" switches, DOCX entries only
+- **Header:** the file name (the server's `Content-Disposition` name once loaded), "ডাউনলোড" / "Download" and
+  "বন্ধ করুন" / "Close" (v1.25; "Close" in both languages before). With several files (minutes) the header lists them: "দেখুন" / "View" switches, DOCX entries only
   offer "ডাউনলোড" / "Download".
-- **Closing:** Escape, a click on the dim background or "Close"; focus is trapped inside while open (native modal) and
+- **Inside the Android app (v1.25, owner decision 2026-12-05):** when the user agent contains `BBSMeetingApp`, a single
+  PDF / JPG / PNG ("PDF দেখুন", "নোটিশ দেখুন", "কার্যবিবরণী দেখুন", attachment "দেখুন") is fetched as usual and handed
+  to the app's own viewer through the JS bridge (`lib/in-app-viewer.ts` `openInAppViewer`, handler `bbsSaveFile`,
+  `action: "view"`); the panel is not shown (only a small loading status). With several files the panel opens as a
+  list and each "দেখুন" opens the app's viewer. If the bridge is missing or refuses, the panel is shown as before.
+  Normal browsers never take this path.
+- **Closing:** Escape, a click on the dim background or "বন্ধ করুন" / "Close"; focus is trapped inside while open (native modal) and
   returns to the opener (the row menu's "⋮" button for the row menu).
 - **Showing:** the file is fetched with the session (`apiDownload`) and shown through a Blob URL — PDF in an `iframe`,
   JPG / PNG in an `img` fit to the width. Only these types become a viewable Blob (`viewKind`); the URL is revoked when

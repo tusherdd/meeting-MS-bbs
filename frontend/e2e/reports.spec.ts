@@ -88,7 +88,7 @@ test("reports: period buttons, date range picker, summary, chart and PDF downloa
     expect(download.suggestedFilename()).toBe("meeting-report-2026-11-01_2026-12-15.pdf");
     const file = await download.path();
     expect(readFileSync(file).subarray(0, 5).toString()).toBe("%PDF-");
-    await viewer.getByRole("button", { name: "Close" }).click();
+    await viewer.getByRole("button", { name: "বন্ধ করুন" }).click();
     await expect(viewer).toBeHidden();
     await expect(page.getByRole("button", { name: "PDF দেখুন" })).toBeFocused();
 

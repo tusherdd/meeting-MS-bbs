@@ -20,7 +20,7 @@ test("report PDF opens in the file viewer panel and closes again", async ({ brow
       viewer.getByRole("heading", { name: "meeting-report-2026-11-01_2026-11-15.pdf" }),
     ).toBeVisible();
     await expect(viewer.getByRole("button", { name: "ডাউনলোড" })).toBeVisible();
-    await expect(viewer.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(viewer.getByRole("button", { name: "বন্ধ করুন" })).toBeVisible();
     await expect(viewer.locator("iframe")).toHaveAttribute("src", /^blob:/);
     const box = await viewer.boundingBox();
     expect(box && Math.round(box.width)).toBe(640);
@@ -43,7 +43,7 @@ test("report PDF opens in the file viewer panel and closes again", async ({ brow
     await open.click();
     const phone = await viewer.boundingBox();
     expect(phone && Math.round(phone.width)).toBe(390);
-    await viewer.getByRole("button", { name: "Close" }).click();
+    await viewer.getByRole("button", { name: "বন্ধ করুন" }).click();
     await expect(viewer).toBeHidden();
   } finally {
     await page.context().close();

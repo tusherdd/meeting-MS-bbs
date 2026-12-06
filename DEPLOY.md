@@ -548,8 +548,9 @@ IIS / Caddy তে কিছু বদলাতে হয় না (`/api` আ�
 **সবসময় আগের চেয়ে বড়** হতে হবে। তারপর `mobile/README.md` অনুযায়ী আসল key দিয়ে build:
 
 ```sh
-cd mobile && flutter build apk --release
-# ফাইল: mobile/build/app/outputs/flutter-apk/app-release.apk
+cd mobile && flutter build apk --release --target-platform android-arm64
+# ফাইল: mobile/build/app/outputs/flutter-apk/app-release.apk (প্রায় ২৭ MB, ৬৪-বিট ARM ফোন — প্রায় সব ফোন)
+# পুরোনো ৩২-বিট ফোনও লাগলে: flutter build apk --release (universal, প্রায় ৭২ MB)
 ```
 
 Build এ "signed with the DEBUG key" WARNING এলে সেই APK প্রকাশ করবেন না। প্রতিটা প্রকাশিত APK Mac এ আলাদা

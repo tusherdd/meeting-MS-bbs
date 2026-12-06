@@ -44,6 +44,8 @@ export async function pageAs(
   browser: Browser,
   key: OfficerKey,
   lang: UiLang | null = "bn",
+  /** v1.25: e.g. the Android app's user agent ("… BBSMeetingApp/1.0.0"). */
+  userAgent?: string,
 ): Promise<Page> {
   const state = JSON.parse(readFileSync(storageStateOf(key), "utf8")) as {
     cookies: ReturnType<typeof langCookie>[];
@@ -53,6 +55,7 @@ export async function pageAs(
   if (lang) cookies.push(langCookie(lang));
   const context = await browser.newContext({
     storageState: { ...state, cookies } as never, // same shape as the saved file
+    ...(userAgent ? { userAgent } : {}),
   });
   return context.newPage();
 }

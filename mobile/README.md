@@ -53,9 +53,11 @@ flutter test                    # unit tests (test/cert_pin_test.dart, test/vers
 
 ## Build a release APK
 
+Publish the **arm64** APK (almost every office phone of the last years is 64-bit ARM):
+
 ```sh
 cd mobile
-flutter build apk --release
+flutter build apk --release --target-platform android-arm64
 ```
 
 The APK file is created at:
@@ -63,6 +65,19 @@ The APK file is created at:
 ```
 mobile/build/app/outputs/flutter-apk/app-release.apk
 ```
+
+Sizes measured on 2026-12-06 (pdfrx's PDFium included):
+
+| Build | Size | Installs on |
+|---|---|---|
+| `--target-platform android-arm64` (**publish this**) | about 27 MB | 64-bit ARM phones (nearly all) |
+| universal (`flutter build apk --release`) | about 72 MB | also old 32-bit ARM phones and x86_64 emulators |
+| debug | about 250 MB | testing only, never publish |
+
+The server offers one APK for everyone, and the in-app update installs that same file. If an office still has a
+32-bit-only phone (the installer says "App not installed" / "package appears to be invalid"), publish the universal
+APK instead. The debug and release builds leave several GB in `build/`: run `flutter clean` afterwards when disk space
+is short.
 
 Without `android/key.properties` the build prints a WARNING and signs with the debug key. That APK is only
 for testing. Never give it to users: an update signed with the real key cannot install over it.
@@ -86,7 +101,7 @@ for testing. Never give it to users: an update signed with the real key cannot i
    keyPassword=<the key password>
    ```
 
-3. Build: `flutter build apk --release`. The warning is gone when the key is used.
+3. Build: `flutter build apk --release --target-platform android-arm64`. The warning is gone when the key is used.
 
 > **BACK UP THE KEYSTORE AND ITS PASSWORDS NOW** (for example an encrypted USB drive kept in the office safe,
 > plus a second copy elsewhere). Android installs an update only if it is signed with the **same key**.
