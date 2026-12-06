@@ -2,8 +2,9 @@
  * v1.25 app fix (owner decision 2026-12-05): inside the Android app (user agent contains
  * "BBSMeetingApp", mobile/lib/config.dart) a PDF or image opens in the app's own viewer in one tap,
  * not in the website panel. The app's JavaScript bridge handler `bbsSaveFile`
- * (mobile/lib/bridge/file_save_handler.dart) takes `{ ok, action: "view", name, mime, dataUrl }`.
- * In a normal browser nothing here runs; when the bridge is missing or fails, the panel is used.
+ * (mobile/lib/bridge/file_save_handler.dart) takes `{ ok, action: "view", fallback: true, name,
+ * mime, dataUrl }`. In a normal browser nothing here runs; when the bridge is missing or refuses,
+ * the panel is used (`fallback: true`: the app then shows no "ডাউনলোড করা যায়নি" message).
  */
 import type { DownloadedFile } from "@/lib/api";
 import { bareMime, viewKind } from "@/lib/file-viewer";
@@ -51,6 +52,8 @@ export async function openInAppViewer(
     const result = await callHandler.call(env.win.flutter_inappwebview, APP_FILE_HANDLER, {
       ok: true,
       action: "view",
+      // The panel opens when the app refuses: the app shows no "download failed" message then.
+      fallback: true,
       name: file.filename,
       mime: type,
       dataUrl,

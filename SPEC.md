@@ -2049,7 +2049,7 @@ the minutes page file list.
 - **Inside the Android app (v1.25, owner decision 2026-12-05):** when the user agent contains `BBSMeetingApp`, a single
   PDF / JPG / PNG ("PDF দেখুন", "নোটিশ দেখুন", "কার্যবিবরণী দেখুন", attachment "দেখুন") is fetched as usual and handed
   to the app's own viewer through the JS bridge (`lib/in-app-viewer.ts` `openInAppViewer`, handler `bbsSaveFile`,
-  `action: "view"`); the panel is not shown (only a small loading status). With several files the panel opens as a
+  `action: "view"`, `fallback: true`: a refusal shows no app error message); the panel is not shown (only a small loading status). With several files the panel opens as a
   list and each "দেখুন" opens the app's viewer. If the bridge is missing or refuses, the panel is shown as before.
   Normal browsers never take this path.
 - **Closing:** Escape, a click on the dim background or "বন্ধ করুন" / "Close"; focus is trapped inside while open (native modal) and

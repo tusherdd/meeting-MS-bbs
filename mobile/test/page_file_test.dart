@@ -68,6 +68,28 @@ void main() {
     });
   });
 
+  group('callerHandlesFailure (website falls back → no error snackbar)', () {
+    test('only with fallback: true from the website helper', () {
+      expect(callerHandlesFailure({'ok': true, 'action': 'view', 'fallback': true}), isTrue);
+      // A refused payload (no file) still counts: the website opens its panel.
+      expect(callerHandlesFailure({'ok': true, 'fallback': true, 'dataUrl': 'data:,'}), isTrue);
+      expect(callerHandlesFailure({'ok': true, 'action': 'view'}), isFalse); // hook: window.open
+      expect(callerHandlesFailure({'ok': false}), isFalse); // hook: read failed
+      expect(callerHandlesFailure({'fallback': 'true'}), isFalse);
+      expect(callerHandlesFailure(null), isFalse);
+    });
+
+    test('PageFile keeps the flag', () {
+      final data = 'data:application/pdf;base64,${base64Encode([1])}';
+      expect(
+        PageFile.tryParse({'ok': true, 'action': 'view', 'fallback': true, 'dataUrl': data}, maxBytes: max)!
+            .fallback,
+        isTrue,
+      );
+      expect(PageFile.tryParse({'ok': true, 'dataUrl': data}, maxBytes: max)!.fallback, isFalse);
+    });
+  });
+
   group('viewKindFor', () {
     test('PDF and images are shown, the rest is saved', () {
       expect(viewKindFor('application/pdf', 'a'), ViewKind.pdf);

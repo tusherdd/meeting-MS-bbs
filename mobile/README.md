@@ -158,6 +158,8 @@ because Android WebView cannot show PDFs inline. A small script (`lib/bridge/fil
   page scroll and pinch zoom), JPEG/PNG in an image viewer. The app bar has the file name, the back arrow (back to the
   same website page), "ডাউনলোড" and "শেয়ার". Other types are saved instead.
 - Every failure ends in "ডাউনলোড করা যায়নি" (download) or "ফাইলটি দেখানো যায়নি" with "আবার চেষ্টা করুন" (viewer).
+  Exception: a view request from the website's `openInAppViewer` (`fallback: true`) that the app refuses shows no
+  message, because the website then opens its own panel.
 - The script is injected at document start and checked again after every page load (`onLoadStop`).
 
 Plain `https` download links (none today) are downloaded in Dart with the WebView's cookies and the pinned client.

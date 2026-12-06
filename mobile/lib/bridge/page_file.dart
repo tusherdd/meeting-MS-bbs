@@ -28,6 +28,11 @@ ViewKind viewKindFor(String mime, String name) {
   return ViewKind.other;
 }
 
+/// True when the page itself shows something else if the app refuses the file
+/// (`fallback: true`, sent by the website's `openInAppViewer`, which then opens
+/// its own panel). The app shows no error snackbar for such a request.
+bool callerHandlesFailure(Object? payload) => payload is Map && payload['fallback'] == true;
+
 /// A file the page read from a blob:/data: URL.
 class PageFile {
   const PageFile({
@@ -35,6 +40,7 @@ class PageFile {
     required this.name,
     required this.mime,
     required this.action,
+    this.fallback = false,
   });
 
   final Uint8List bytes;
@@ -45,6 +51,9 @@ class PageFile {
   /// Bare mime type ('' when unknown).
   final String mime;
   final PageFileAction action;
+
+  /// See [callerHandlesFailure].
+  final bool fallback;
 
   /// Payload `{ok: true, action, name, mime, dataUrl}` from the page script.
   /// Null when it is not that shape, the data URL is broken, empty or larger
@@ -79,6 +88,7 @@ class PageFile {
           ? declared
           : (dataMime == 'text/plain' ? '' : bareMime(dataMime)),
       action: payload['action'] == 'view' ? PageFileAction.view : PageFileAction.save,
+      fallback: callerHandlesFailure(payload),
     );
   }
 }

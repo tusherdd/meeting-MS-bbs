@@ -41,6 +41,7 @@ describe("openInAppViewer", () => {
     expect(b.callHandler).toHaveBeenCalledWith(APP_FILE_HANDLER, {
       ok: true,
       action: "view",
+      fallback: true,
       name: "রিপোর্ট.pdf",
       mime: "application/pdf",
       dataUrl: "data:application/pdf;base64,JVBERi0xLjQ=",

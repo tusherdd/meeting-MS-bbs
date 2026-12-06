@@ -52,9 +52,17 @@ class FileSaveHandler extends BridgeHandler {
   Future<Object?> handle(InAppWebViewController controller, List<dynamic> args) async {
     final data = args.isNotEmpty ? args.first : null;
     final file = PageFile.tryParse(data, maxBytes: DownloadService.maxBytes);
+    // The website's openInAppViewer opens its own panel when the app refuses:
+    // no "ডাউনলোড করা যায়নি" then (it is not a failed download).
+    final quiet = callerHandlesFailure(data);
     if (file == null) {
-      bbsLog('bbsSaveFile: refused: ${data is Map ? (data['error'] ?? 'bad payload') : 'no payload'}');
-      onFailed();
+      bbsLog('bbsSaveFile: refused: ${data is Map ? (data['error'] ?? 'bad payload') : 'no payload'}'
+          '${quiet ? ' (website falls back, no snackbar)' : ''}');
+      if (!quiet) onFailed();
+      return {'ok': false};
+    }
+    if (quiet && file.action == PageFileAction.view && viewKindFor(file.mime, file.name) == ViewKind.other) {
+      bbsLog('bbsSaveFile: not viewable in the app (${file.mime}); website falls back');
       return {'ok': false};
     }
     bbsLog('bbsSaveFile: ${file.action.name} ${file.bytes.length} bytes, '
@@ -64,7 +72,7 @@ class FileSaveHandler extends BridgeHandler {
       return {'ok': true};
     } catch (error) {
       bbsLog('bbsSaveFile: failed: $error');
-      onFailed();
+      if (!quiet) onFailed();
       return {'ok': false};
     }
   }
