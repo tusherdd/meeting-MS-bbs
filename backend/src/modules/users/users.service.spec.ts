@@ -210,8 +210,12 @@ describe('UsersService.update', () => {
     const { service, users, txUsers, audit } = setup();
     await service.update('u1', { loginEmail: 'changed@example.test' }, ctx);
     expect(users.exists).toHaveBeenCalled();
+    // v1.26 part C: a pending self-service change is dropped (its link stops working).
     expect(txUsers.update).toHaveBeenCalledWith('u1', {
       loginEmail: 'changed@example.test',
+      pendingLoginEmail: null,
+      loginEmailTokenHash: null,
+      loginEmailTokenExpiresAt: null,
     });
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({

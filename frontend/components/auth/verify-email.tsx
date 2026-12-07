@@ -10,15 +10,18 @@ import { useT } from "@/providers/locale-provider";
 import { AuthCard } from "./auth-card";
 
 /**
- * Calls GET /profile/notification-email/verify?token= once. The link is single-use, so the
- * result is cached for good and never refetched (no retry, no refetch on focus).
+ * Calls GET /profile/notification-email/verify?token= (or, v1.26 part C, /profile/login-email/verify
+ * for `kind="login"`) once. The link is single-use, so the result is cached for good and never
+ * refetched (no retry, no refetch on focus).
  */
-export function VerifyEmail() {
+export function VerifyEmail({ kind = "notification" }: { kind?: "notification" | "login" }) {
   const t = useT();
   const token = useSearchParams().get("token")?.trim() ?? "";
+  const login = kind === "login";
   const verify = useQuery({
-    queryKey: queryKeys.verifyEmail(token),
-    queryFn: () => authApi.verifyNotificationEmail(token),
+    queryKey: login ? queryKeys.verifyLoginEmail(token) : queryKeys.verifyEmail(token),
+    queryFn: () =>
+      login ? authApi.verifyLoginEmail(token) : authApi.verifyNotificationEmail(token),
     enabled: token.length > 0,
     retry: false,
     staleTime: Infinity,
@@ -28,7 +31,7 @@ export function VerifyEmail() {
   });
 
   return (
-    <AuthCard title={t.auth.verifyTitle}>
+    <AuthCard title={login ? t.auth.verifyLoginTitle : t.auth.verifyTitle}>
       <div className="space-y-4">
         {!token ? (
           <Alert tone="error">{t.auth.missingToken}</Alert>

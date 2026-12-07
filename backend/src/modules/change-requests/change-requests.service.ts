@@ -17,13 +17,11 @@ import { isUniqueViolation } from '../../common/utils/db-errors';
 import { EnvVars } from '../../config/env.validation';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/enums/audit-action.enum';
-import { TokenService } from '../auth/token.service';
 import { Designation } from '../designations/entities/designation.entity';
 import { MailService } from '../mail/mail.service';
 import {
   changeRequestDecisionMail,
   changeRequestSubmittedMail,
-  loginEmailChangedMail,
 } from '../mail/templates/mail-templates';
 import { NotificationType } from '../notifications/enums/notification-type.enum';
 import {
@@ -46,7 +44,6 @@ import { ChangeRequestStatus } from './enums/change-request-status.enum';
 import { ChangeRequestType } from './enums/change-request-type.enum';
 
 const ONE_PENDING_INDEX = 'UQ_change_requests_one_pending';
-const LOGIN_EMAIL_INDEX = 'UQ_users_loginEmail';
 const OFFICER_LINK = '/profile/change-requests';
 const ADMIN_LINK = (id: string) => `/admin/change-requests/${id}`;
 
@@ -54,9 +51,11 @@ const ADMIN_LINK = (id: string) => `/admin/change-requests/${id}`;
 type RequestedValue = { loginEmail: string } | { designationId: string };
 
 /**
- * Login-email and designation change requests (SPEC.md §6.2): officer submits → admins are
- * notified → an admin (not the requester) approves, which applies the change in the same
- * transaction, or rejects with a note → the officer is notified.
+ * Designation change requests (SPEC.md §6.2): officer submits → admins are notified → an admin
+ * (not the requester) approves, which applies the change in the same transaction, or rejects
+ * with a note → the officer is notified. Since v1.26 part C the login email is changed by the
+ * officer on the profile (verification link, LoginEmailService); LOGIN_EMAIL requests are
+ * refused and old ones stay readable as history.
  */
 @Injectable()
 export class ChangeRequestsService {
@@ -65,7 +64,6 @@ export class ChangeRequestsService {
   constructor(
     @InjectRepository(ChangeRequest)
     private readonly requests: Repository<ChangeRequest>,
-    private readonly tokens: TokenService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly mail: MailService,
@@ -92,27 +90,20 @@ export class ChangeRequestsService {
     if (user.role === UserRole.SUPER_ADMIN)
       throw new BadRequestException(MSG.superAdmin);
 
-    let newValue: RequestedValue;
+    // v1.26 part C: no admin approval for the login email any more.
     if (dto.type === ChangeRequestType.LOGIN_EMAIL) {
-      const loginEmail = dto.loginEmail!;
-      if (loginEmail === user.loginEmail)
-        throw new BadRequestException(MSG.sameLoginEmail);
-      if (await users.exists({ where: { loginEmail } })) {
-        throw new ConflictException(MSG.loginEmailTaken);
-      }
-      newValue = { loginEmail };
-    } else {
-      const designationId = dto.designationId!;
-      if (designationId === user.designationId) {
-        throw new BadRequestException(MSG.sameDesignation);
-      }
-      const designation = await this.dataSource
-        .getRepository(Designation)
-        .findOneBy({ id: designationId });
-      if (!designation?.isActive)
-        throw new BadRequestException(MSG.designationInvalid);
-      newValue = { designationId };
+      throw new BadRequestException(MSG.loginEmailSelfService);
     }
+    const designationId = dto.designationId!;
+    if (designationId === user.designationId) {
+      throw new BadRequestException(MSG.sameDesignation);
+    }
+    const designation = await this.dataSource
+      .getRepository(Designation)
+      .findOneBy({ id: designationId });
+    if (!designation?.isActive)
+      throw new BadRequestException(MSG.designationInvalid);
+    const newValue: RequestedValue = { designationId };
 
     const pending = await this.requests.exists({
       where: {
@@ -218,8 +209,8 @@ export class ChangeRequestsService {
   }
 
   /**
-   * Re-validates and applies the change in ONE transaction. If anything fails (e.g. the email
-   * was taken meanwhile), nothing changes and the request stays PENDING.
+   * Re-validates and applies the change in ONE transaction. If anything fails (e.g. the
+   * designation became inactive meanwhile), nothing changes and the request stays PENDING.
    */
   async approve(
     actor: AuthUser,
@@ -227,95 +218,65 @@ export class ChangeRequestsService {
     dto: ApproveChangeRequestDto,
     ip: string | null,
   ): Promise<ChangeRequestResponseDto> {
-    await this.dataSource
-      .transaction(async (manager) => {
-        const request = await this.lockPending(manager, id);
-        if (request.userId === actor.id)
-          throw new ForbiddenException(MSG.ownRequest);
+    await this.dataSource.transaction(async (manager) => {
+      const request = await this.lockPending(manager, id);
+      if (request.userId === actor.id)
+        throw new ForbiddenException(MSG.ownRequest);
 
-        const users = manager.getRepository(User);
-        const user = await users.findOneOrFail({
-          where: { id: request.userId },
-          relations: { designation: true },
-        });
-        const value = request.newValue as RequestedValue;
-        const note = dto.note ?? null;
-        let before: Record<string, unknown>;
-        let summary: { current: string; requested: string };
-
-        if ('loginEmail' in value) {
-          const taken = await users.exists({
-            where: { loginEmail: value.loginEmail, id: Not(user.id) },
-          });
-          if (taken) throw new ConflictException(MSG.loginEmailTaken);
-          before = { loginEmail: user.loginEmail };
-          summary = { current: user.loginEmail, requested: value.loginEmail };
-          await users.update(user.id, { loginEmail: value.loginEmail });
-          // The login identity changed: every session must log in again.
-          await this.tokens.revokeAllForUser(user.id, manager);
-          const changedMail = loginEmailChangedMail({
-            nameBn: user.nameBn,
-            oldEmail: user.loginEmail,
-            newEmail: value.loginEmail,
-            loginUrl: `${this.frontendUrl}/login`,
-          });
-          await this.mail.enqueue(
-            { to: user.loginEmail, ...changedMail },
-            manager,
-          );
-          await this.mail.enqueue(
-            { to: value.loginEmail, ...changedMail },
-            manager,
-          );
-        } else {
-          const designation = await manager
-            .getRepository(Designation)
-            .findOneBy({ id: value.designationId });
-          if (!designation?.isActive)
-            throw new ConflictException(MSG.designationGone);
-          before = { designationId: user.designationId };
-          summary = {
-            current: user.designation?.nameBn ?? '—',
-            requested: designation.nameBn,
-          };
-          // Only future meetings use the new priority; stored meeting priorities are snapshots.
-          await users.update(user.id, { designationId: designation.id });
-        }
-
-        await this.decide(
-          manager,
-          request,
-          actor,
-          ChangeRequestStatus.APPROVED,
-          note,
-        );
-        await this.notifyRequester(
-          manager,
-          user,
-          request.type,
-          true,
-          note,
-          summary,
-        );
-        await this.audit.log(
-          {
-            actorId: actor.id,
-            action: AuditAction.CHANGE_REQUEST_APPROVE,
-            entityType: 'change_request',
-            entityId: id,
-            before,
-            after: { ...value, userId: user.id },
-            ip,
-          },
-          manager,
-        );
-      })
-      .catch((err: unknown) => {
-        if (isUniqueViolation(err, LOGIN_EMAIL_INDEX)) {
-          throw new ConflictException(MSG.loginEmailTaken);
-        }
-        throw err;
+      const users = manager.getRepository(User);
+      const user = await users.findOneOrFail({
+        where: { id: request.userId },
+        relations: { designation: true },
       });
+      const value = request.newValue as RequestedValue;
+      const note = dto.note ?? null;
+
+      // v1.26 part C: login email requests are no longer approved (the migration cancelled the
+      // pending ones); the officer changes it on the profile with a verification link.
+      if ('loginEmail' in value) {
+        throw new ConflictException(MSG.loginEmailNotApprovable);
+      }
+      const designation = await manager
+        .getRepository(Designation)
+        .findOneBy({ id: value.designationId });
+      if (!designation?.isActive)
+        throw new ConflictException(MSG.designationGone);
+      const before = { designationId: user.designationId };
+      const summary = {
+        current: user.designation?.nameBn ?? '—',
+        requested: designation.nameBn,
+      };
+      // Only future meetings use the new priority; stored meeting priorities are snapshots.
+      await users.update(user.id, { designationId: designation.id });
+
+      await this.decide(
+        manager,
+        request,
+        actor,
+        ChangeRequestStatus.APPROVED,
+        note,
+      );
+      await this.notifyRequester(
+        manager,
+        user,
+        request.type,
+        true,
+        note,
+        summary,
+      );
+      await this.audit.log(
+        {
+          actorId: actor.id,
+          action: AuditAction.CHANGE_REQUEST_APPROVE,
+          entityType: 'change_request',
+          entityId: id,
+          before,
+          after: { ...value, userId: user.id },
+          ip,
+        },
+        manager,
+      );
+    });
     return this.findOne(id);
   }
 

@@ -41,12 +41,14 @@ import {
   CreateChangeRequestDto,
 } from '../change-requests/dto/change-request.dto';
 import {
+  ChangeLoginEmailDto,
   ChangeNotificationEmailDto,
   PhotoUploadDto,
   ProfileResponseDto,
   UpdateProfileDto,
   VerifyNotificationEmailQueryDto,
 } from './dto/profile.dto';
+import { LoginEmailService } from './login-email.service';
 import { PROFILE_THROTTLE } from './profile.constants';
 import { PROFILE_MESSAGES } from './profile.messages';
 import { ProfileService } from './profile.service';
@@ -58,6 +60,7 @@ export class ProfileController {
   constructor(
     private readonly profile: ProfileService,
     private readonly changeRequests: ChangeRequestsService,
+    private readonly loginEmail: LoginEmailService,
   ) {}
 
   @Get()
@@ -167,14 +170,99 @@ export class ProfileController {
     return { message: PROFILE_MESSAGES.notificationEmailVerified };
   }
 
+  // ---------------------------------------------------------------- login email (v1.26 part C)
+
+  @Throttle(PROFILE_THROTTLE.loginEmail)
+  @Post('login-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Change my login email (no admin approval)',
+    description:
+      'Needs the current password. The new address (case-insensitive) must not be used by any account. ' +
+      'A verification link (single use, valid 24 h) goes to the NEW address; the login email changes only ' +
+      'when it is clicked. Until then `pendingLoginEmail` shows it. A new request replaces a pending one.',
+  })
+  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Invalid email, the same as now, or wrong current password',
+  })
+  @ApiConflictResponse({ description: 'Email already used by another account' })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests' })
+  async requestLoginEmail(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangeLoginEmailDto,
+    @Req() req: AppRequest,
+  ): Promise<MessageResponseDto> {
+    await this.loginEmail.request(user, dto, req.ip ?? null);
+    return { message: PROFILE_MESSAGES.loginEmailRequested };
+  }
+
+  @Throttle(PROFILE_THROTTLE.loginEmail)
+  @Post('login-email/resend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send the verification link for my pending login email again',
+    description: 'A fresh link (valid 24 h); the earlier link stops working.',
+  })
+  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiBadRequestResponse({ description: 'No pending login email' })
+  @ApiConflictResponse({
+    description: 'Email taken by another account meanwhile',
+  })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests' })
+  async resendLoginEmail(
+    @CurrentUser() user: AuthUser,
+    @Req() req: AppRequest,
+  ): Promise<MessageResponseDto> {
+    await this.loginEmail.resend(user, req.ip ?? null);
+    return { message: PROFILE_MESSAGES.loginEmailResent };
+  }
+
+  @Delete('login-email')
+  @ApiOperation({
+    summary: 'Cancel my pending login email change (the link stops working)',
+  })
+  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiBadRequestResponse({ description: 'No pending login email' })
+  async cancelLoginEmail(
+    @CurrentUser() user: AuthUser,
+    @Req() req: AppRequest,
+  ): Promise<MessageResponseDto> {
+    await this.loginEmail.cancel(user, req.ip ?? null);
+    return { message: PROFILE_MESSAGES.loginEmailCancelled };
+  }
+
+  @Public()
+  @Get('login-email/verify')
+  @ApiOperation({
+    summary: 'Confirm the new login email (link from the mail, public)',
+    description:
+      'Works once; expires 24 h after the (last) request. No login needed. The old address gets a ' +
+      'notice; existing sessions stay valid.',
+    security: [], // public route inside a Bearer-protected controller
+  })
+  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid, used or expired token' })
+  @ApiConflictResponse({
+    description: 'Email taken by another account meanwhile',
+  })
+  async verifyLoginEmail(
+    @Query() query: VerifyNotificationEmailQueryDto,
+    @Req() req: AppRequest,
+  ): Promise<MessageResponseDto> {
+    await this.loginEmail.verify(query.token, req.ip ?? null);
+    return { message: PROFILE_MESSAGES.loginEmailChanged };
+  }
+
+  // ---------------------------------------------------------------- change requests
+
   @Throttle(PROFILE_THROTTLE.changeRequest)
   @Post('change-requests')
   @ApiOperation({
-    summary:
-      'Request a login-email or designation change (needs admin approval)',
+    summary: 'Request a designation change (needs admin approval)',
     description:
-      'LOGIN_EMAIL: send `loginEmail` (valid, not used by anyone). DESIGNATION: send `designationId` ' +
-      '(active, different from yours). Only one PENDING request per type.',
+      'DESIGNATION: send `designationId` (active, different from yours). Only one PENDING request per type. ' +
+      'LOGIN_EMAIL is refused (400) since v1.26: use POST /profile/login-email.',
   })
   @ApiCreatedResponse({ type: ChangeRequestResponseDto })
   @ApiBadRequestResponse({

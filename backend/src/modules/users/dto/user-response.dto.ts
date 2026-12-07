@@ -120,6 +120,14 @@ export class UserDetailDto extends UserSummaryDto {
   @ApiProperty({ type: String, nullable: true })
   pendingNotificationEmail!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'v1.26: new login email waiting for its verification link (the login email is unchanged until then)',
+  })
+  pendingLoginEmail!: string | null;
+
   @ApiProperty({ type: String, nullable: true, example: '01812345678' })
   mobileAlt!: string | null;
 

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { apiAsPage, pageAs } from "./support/helpers";
-import { OFFICERS } from "./support/officers";
+import { OFFICERS, defaultOfficerPassword } from "./support/officers";
 
 /** A real 64×64 PNG (the backend checks magic bytes and re-encodes it with sharp). */
 const PHOTO = readFileSync(join(__dirname, "fixtures", "photo.png"));
@@ -68,7 +68,7 @@ test("profile: edit with Bangla digits, charges read-only, photo upload and remo
   }
 });
 
-test("profile: notification email pending, change request created and cancelled", async ({
+test("profile: notification email pending, login email link (resend, cancel), designation request", async ({
   browser,
   browserName,
 }) => {
@@ -93,38 +93,54 @@ test("profile: notification email pending, change request created and cancelled"
     await expect(page.getByText(`যাচাইয়ের অপেক্ষায়: ${newAddress}`)).toBeVisible();
     await expect(page.getByTestId("notification-email")).toHaveText(OFFICERS[key].loginEmail);
 
-    // Login email change request → in the history as "Pending" → cancel it.
-    const requested = `e2e-${key}-new-${Date.now().toString(36)}@example.com`;
-    await page.getByLabel("নতুন Login Email").fill(requested);
+    // v1.26 part C: "লগইন ও নিরাপত্তা" card — login email with a verification link, no admin.
+    const card = page.getByTestId("login-security-card");
+    await expect(page.getByRole("heading", { name: "লগইন ও নিরাপত্তা" })).toBeVisible();
+    await expect(card.getByRole("heading", { name: "লগইন ইমেইল পরিবর্তন" })).toBeVisible();
+    await expect(card.getByTestId("login-email-current")).toHaveText(OFFICERS[key].loginEmail);
+    const wanted = `e2e-${key}-login-${Date.now().toString(36)}@example.com`;
+    await card.getByLabel("নতুন Login Email").fill(wanted);
+    await card
+      .getByTestId("login-email-form")
+      .getByLabel("বর্তমান Password")
+      .fill(defaultOfficerPassword());
+    await card.getByRole("button", { name: "যাচাই Link পাঠান" }).click();
+    await expect(card.getByText(`যাচাইয়ের জন্য অপেক্ষমাণ: ${wanted}`)).toBeVisible();
+    // Unchanged until the link is clicked; nothing goes to the change request history.
+    await expect(card.getByTestId("login-email-current")).toHaveText(OFFICERS[key].loginEmail);
+    await card.getByRole("button", { name: "আবার পাঠান" }).click();
+    await expect(page.getByText("যাচাই Link আবার পাঠানো হয়েছে।", { exact: false })).toBeVisible();
+    await card.getByRole("button", { name: "বাতিল", exact: true }).click();
+    await expect(card.getByText(`যাচাইয়ের জন্য অপেক্ষমাণ: ${wanted}`)).toHaveCount(0);
+
+    // Designation change request → in the history as "Pending" → cancel it.
+    const select = page.getByLabel("নতুন পদবি");
+    // v1.5: the designation select shows names only, never a priority number.
+    await expect(select.locator("option", { hasText: "অগ্রাধিকার" })).toHaveCount(0);
+    const option = select.locator("option").nth(1);
+    const designationName = (await option.textContent())?.trim() ?? "";
+    await select.selectOption({ index: 1 });
     await page
-      .getByTestId("request-login-email-form")
+      .getByTestId("request-designation-form")
       .getByRole("button", { name: "Send Request" })
       .click();
     const item = page
       .getByTestId("request-history")
       .getByRole("listitem")
-      .filter({ hasText: requested });
-    await expect(item).toContainText("Pending");
-    await expect(page.getByLabel("নতুন Login Email")).toBeDisabled();
+      .filter({ hasText: designationName });
+    await expect(item.first()).toContainText("Pending");
+    await expect(select).toBeDisabled();
 
-    // v1.5: the designation select shows names only, never a priority number.
-    await expect(
-      page.getByLabel("নতুন পদবি").locator("option", { hasText: /^মহাপরিচালক$/ }),
-    ).toHaveCount(1);
-    await expect(
-      page.getByLabel("নতুন পদবি").locator("option", { hasText: "অগ্রাধিকার" }),
-    ).toHaveCount(0);
-
-    await item.getByRole("button", { name: "Cancel Request" }).click();
+    await item.first().getByRole("button", { name: "Cancel Request" }).click();
     await page
       .getByRole("dialog", { name: "অনুরোধ বাতিল করবেন?" })
       .getByRole("button", { name: "Cancel Request" })
       .click();
-    await expect(item).toContainText("Cancelled");
-    await expect(page.getByLabel("নতুন Login Email")).toBeEnabled();
+    await expect(item.first()).toContainText("Cancelled");
+    await expect(select).toBeEnabled();
 
-    // Voluntary password section is on the page.
-    await expect(page.getByRole("heading", { name: "Password পরিবর্তন" })).toBeVisible();
+    // Voluntary password change is the second section of the same card.
+    await expect(card.getByRole("heading", { name: "পাসওয়ার্ড পরিবর্তন" })).toBeVisible();
   } finally {
     await page.context().close();
   }

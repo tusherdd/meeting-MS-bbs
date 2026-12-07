@@ -134,6 +134,7 @@ const PUBLIC_PATHS = [
   "/forgot-password",
   "/reset-password",
   "/verify-email",
+  "/verify-login-email",
   "/set-password",
   "/app",
 ];
@@ -144,6 +145,7 @@ test("no icons on the public pages", async ({ page }) => {
     "/forgot-password",
     "/reset-password?token=x",
     "/verify-email",
+    "/verify-login-email",
     "/app",
   ]) {
     await page.goto(path);

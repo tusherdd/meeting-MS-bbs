@@ -1100,6 +1100,35 @@ export const MESSAGE_CATALOG = {
     bn: 'পরীক্ষামূলক বিজ্ঞপ্তি পাঠানো যায়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
     en: 'The test notification could not be sent. Please try again a little later.',
   },
+  // v1.26 part C (SPEC.md §6.2): login email changed by the officer (verification link).
+  LOGIN_EMAIL_REQUESTED: {
+    bn: 'নতুন ঠিকানায় একটি যাচাই Link পাঠানো হয়েছে। Link-এ ক্লিক না করা পর্যন্ত আগের Login Email-ই চলবে।',
+    en: 'A verification link has been sent to the new address. Until you click it, your current login email stays in use.',
+  },
+  LOGIN_EMAIL_RESENT: {
+    bn: 'যাচাই Link আবার পাঠানো হয়েছে। আগের Link আর কাজ করবে না।',
+    en: 'The verification link has been sent again. The earlier link no longer works.',
+  },
+  LOGIN_EMAIL_CANCELLED: {
+    bn: 'Login Email পরিবর্তনের অনুরোধ বাতিল করা হয়েছে।',
+    en: 'The login email change has been cancelled.',
+  },
+  NO_PENDING_LOGIN_EMAIL: {
+    bn: 'যাচাইয়ের অপেক্ষায় কোনো নতুন Login Email নেই।',
+    en: 'There is no new login email waiting for verification.',
+  },
+  LOGIN_EMAIL_CHANGED: {
+    bn: 'Login Email পরিবর্তন করা হয়েছে। এখন থেকে নতুন Email দিয়ে Login করুন; Password আগেরটিই থাকবে।',
+    en: 'The login email has been changed. From now on, log in with the new email; your password stays the same.',
+  },
+  CHANGE_REQUEST_LOGIN_EMAIL_SELF_SERVICE: {
+    bn: 'Login Email বদলাতে এখন Change Request লাগে না। Profile-এর "লগইন ও নিরাপত্তা" অংশ থেকে নিজেই বদলান।',
+    en: 'Changing the login email no longer needs a change request. Change it yourself under "Login & Security" on your profile.',
+  },
+  CHANGE_REQUEST_LOGIN_EMAIL_NOT_APPROVABLE: {
+    bn: 'Login Email-এর Change Request আর অনুমোদন করা যায় না; কর্মকর্তা নিজেই Profile থেকে বদলাতে পারেন।',
+    en: 'Login email change requests can no longer be approved; the officer can change it on their profile.',
+  },
   NAME_EN_LATIN: {
     bn: 'ইংরেজি নাম ইংরেজি (Latin) অক্ষরে লিখুন; বাংলা অক্ষর দেওয়া যাবে না।',
     en: 'Write the English name in Latin letters; Bangla letters are not allowed.',

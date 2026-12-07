@@ -75,6 +75,13 @@ import { USER_MESSAGES } from './users.messages';
 
 const LOGIN_EMAIL_INDEX = 'UQ_users_loginEmail';
 
+/** Same as LoginEmailService CLEARED (kept here to avoid a users → profile import). */
+const CLEARED_LOGIN_EMAIL_CHANGE = {
+  pendingLoginEmail: null,
+  loginEmailTokenHash: null,
+  loginEmailTokenExpiresAt: null,
+} as const satisfies Partial<User>;
+
 /** Columns an admin may change through PATCH /users/:id (not role/status/password). */
 const EDITABLE_FIELDS = [
   'loginEmail',
@@ -445,7 +452,13 @@ export class UsersService {
     await this.dataSource
       .transaction(async (manager) => {
         if (changes) {
-          await manager.getRepository(User).update(id, changes.after);
+          // v1.26 part C: an admin's direct login email edit wins over a pending self-service
+          // change (its verification link stops working).
+          const clearPending =
+            'loginEmail' in changes.after ? CLEARED_LOGIN_EMAIL_CHANGE : {};
+          await manager
+            .getRepository(User)
+            .update(id, { ...changes.after, ...clearPending });
         }
         if (chargesChanged && newCharges)
           await replaceAdditionalCharges(manager, id, newCharges);

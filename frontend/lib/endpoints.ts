@@ -7,6 +7,7 @@
 import { type ReportWhen, whenFileKey, whenKey, whenQuery } from "./report-range";
 import { api, apiDownload, apiUpload, apiUrl } from "./api";
 import type {
+  ChangeLoginEmailInput,
   AndroidVersion,
   PushTestResult,
   AdminStats,
@@ -115,6 +116,7 @@ export const queryKeys = {
   officeReport: (when: ReportWhen, filter: OfficeFilter, page: number) =>
     ["reports", "office", ...whenKey(when), filter, page] as const,
   verifyEmail: (token: string) => ["profile", "verify-email", token] as const,
+  verifyLoginEmail: (token: string) => ["profile", "verify-login-email", token] as const,
   decisionSummary: ["decisions", "summary"] as const,
   decisionList: (as: "lead" | "member", status: DecisionStatus, page: number) =>
     ["decisions", "list", as, status, page] as const,
@@ -141,8 +143,10 @@ export const queryKeys = {
     ["admin", "email-outbox", status ?? "ALL", page] as const,
   auditLogs: (query: AuditLogQuery) => ["admin", "audit-logs", query] as const,
   /** v1.24: guest directory. */
-  guestSuggest: (field: GuestSuggestField, q: string) => ["guest-contacts", "suggest", field, q] as const,
-  guestContacts: (search: string, page: number) => ["guest-contacts", "list", search, page] as const,
+  guestSuggest: (field: GuestSuggestField, q: string) =>
+    ["guest-contacts", "suggest", field, q] as const,
+  guestContacts: (search: string, page: number) =>
+    ["guest-contacts", "list", search, page] as const,
 };
 
 export interface UserListQuery {
@@ -195,6 +199,12 @@ export const authApi = {
     }),
   verifyNotificationEmail: (token: string) =>
     api<MessageResponse>("/profile/notification-email/verify", {
+      query: { token },
+      noRefresh: true,
+    }),
+  /** v1.26 part C: public link from the mail to the new login email. */
+  verifyLoginEmail: (token: string) =>
+    api<MessageResponse>("/profile/login-email/verify", {
       query: { token },
       noRefresh: true,
     }),
@@ -388,6 +398,11 @@ export const profileApi = {
   deletePhoto: () => api<MessageResponse>("/profile/photo", { method: "DELETE" }),
   requestNotificationEmail: (email: string) =>
     api<MessageResponse>("/profile/notification-email", { method: "POST", body: { email } }),
+  /** v1.26 part C: self-service login email change (verification link to the new address). */
+  requestLoginEmail: (input: ChangeLoginEmailInput) =>
+    api<MessageResponse>("/profile/login-email", { method: "POST", body: input }),
+  resendLoginEmail: () => api<MessageResponse>("/profile/login-email/resend", { method: "POST" }),
+  cancelLoginEmail: () => api<MessageResponse>("/profile/login-email", { method: "DELETE" }),
   changeRequests: () => api<ChangeRequest[]>("/profile/change-requests"),
   createChangeRequest: (input: CreateChangeRequestInput) =>
     api<ChangeRequest>("/profile/change-requests", { method: "POST", body: input }),

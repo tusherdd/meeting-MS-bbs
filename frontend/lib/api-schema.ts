@@ -611,6 +611,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/login-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change my login email (no admin approval)
+         * @description Needs the current password. The new address (case-insensitive) must not be used by any account. A verification link (single use, valid 24 h) goes to the NEW address; the login email changes only when it is clicked. Until then `pendingLoginEmail` shows it. A new request replaces a pending one.
+         */
+        post: operations["ProfileController_requestLoginEmail"];
+        /** Cancel my pending login email change (the link stops working) */
+        delete: operations["ProfileController_cancelLoginEmail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/login-email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the verification link for my pending login email again
+         * @description A fresh link (valid 24 h); the earlier link stops working.
+         */
+        post: operations["ProfileController_resendLoginEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/login-email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirm the new login email (link from the mail, public)
+         * @description Works once; expires 24 h after the (last) request. No login needed. The old address gets a notice; existing sessions stay valid.
+         */
+        get: operations["ProfileController_verifyLoginEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile/change-requests": {
         parameters: {
             query?: never;
@@ -622,8 +683,8 @@ export interface paths {
         get: operations["ProfileController_myChangeRequests"];
         put?: never;
         /**
-         * Request a login-email or designation change (needs admin approval)
-         * @description LOGIN_EMAIL: send `loginEmail` (valid, not used by anyone). DESIGNATION: send `designationId` (active, different from yours). Only one PENDING request per type.
+         * Request a designation change (needs admin approval)
+         * @description DESIGNATION: send `designationId` (active, different from yours). Only one PENDING request per type. LOGIN_EMAIL is refused (400) since v1.26: use POST /profile/login-email.
          */
         post: operations["ProfileController_createChangeRequest"];
         delete?: never;
@@ -1377,7 +1438,7 @@ export interface components {
              * @example MEETING_CREATE
              * @enum {string}
              */
-            action: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "GUEST_CONTACT_CREATE" | "GUEST_CONTACT_UPDATE" | "GUEST_CONTACT_MERGE" | "GUEST_CONTACT_DELETE" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
+            action: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "LOGIN_EMAIL_CHANGE_REQUEST" | "LOGIN_EMAIL_CHANGE_RESEND" | "LOGIN_EMAIL_CHANGE_CANCEL" | "LOGIN_EMAIL_CHANGED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "GUEST_CONTACT_CREATE" | "GUEST_CONTACT_UPDATE" | "GUEST_CONTACT_MERGE" | "GUEST_CONTACT_DELETE" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
             /** @example meeting */
             entityType: string;
             entityId: string | null;
@@ -1806,6 +1867,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             pendingNotificationEmail: string | null;
+            /** @description v1.26: new login email waiting for its verification link (the login email is unchanged until then) */
+            pendingLoginEmail: string | null;
             /** @example 01812345678 */
             mobileAlt: string | null;
             /** @example +880 2 55007373 */
@@ -2137,6 +2200,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             pendingNotificationEmail: string | null;
+            /** @description v1.26: new login email waiting for its verification link (the login email is unchanged until then) */
+            pendingLoginEmail: string | null;
             /** @example 01812345678 */
             mobileAlt: string | null;
             /** @example +880 2 55007373 */
@@ -2193,6 +2258,18 @@ export interface components {
              */
             email: string;
         };
+        ChangeLoginEmailDto: {
+            /**
+             * @description New login email (case-insensitive, stored in lowercase). Must not be used by any account. Becomes the login email only after the link sent to it is clicked.
+             * @example rahim.new@bbs.gov.bd
+             */
+            newEmail: string;
+            /**
+             * Format: password
+             * @example OldSecret123
+             */
+            currentPassword: string;
+        };
         CreateChangeRequestDto: {
             /**
              * @example DESIGNATION
@@ -2200,7 +2277,8 @@ export interface components {
              */
             type: "LOGIN_EMAIL" | "DESIGNATION";
             /**
-             * @description Required when type = LOGIN_EMAIL. Must not be used by any account.
+             * @deprecated
+             * @description Not used since v1.26: type LOGIN_EMAIL is refused (400); use POST /profile/login-email.
              * @example rahim.new@bbs.gov.bd
              */
             loginEmail?: string;
@@ -3854,7 +3932,7 @@ export interface operations {
                 limit?: number;
                 /** @description Who did it */
                 actorId?: string;
-                action?: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "GUEST_CONTACT_CREATE" | "GUEST_CONTACT_UPDATE" | "GUEST_CONTACT_MERGE" | "GUEST_CONTACT_DELETE" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
+                action?: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "REFRESH_TOKEN_REUSE" | "PASSWORD_CHANGE" | "PASSWORD_RESET_REQUEST" | "PASSWORD_RESET" | "USER_CREATE" | "USER_UPDATE" | "USER_STATUS_CHANGE" | "USER_ROLE_CHANGE" | "USER_PASSWORD_RESET_BY_ADMIN" | "USERS_DEFAULT_PASSWORD_APPLIED" | "DESIGNATION_CREATE" | "DESIGNATION_UPDATE" | "DESIGNATION_PRIORITY_CHANGE" | "DESIGNATION_DELETE" | "WING_CREATE" | "WING_UPDATE" | "WING_DELETE" | "PROFILE_UPDATE" | "PROFILE_PHOTO_UPDATE" | "PROFILE_PHOTO_DELETE" | "NOTIFICATION_EMAIL_CHANGE_REQUEST" | "NOTIFICATION_EMAIL_VERIFIED" | "LOGIN_EMAIL_CHANGE_REQUEST" | "LOGIN_EMAIL_CHANGE_RESEND" | "LOGIN_EMAIL_CHANGE_CANCEL" | "LOGIN_EMAIL_CHANGED" | "CHANGE_REQUEST_CREATE" | "CHANGE_REQUEST_CANCEL" | "CHANGE_REQUEST_APPROVE" | "CHANGE_REQUEST_REJECT" | "EMAIL_RETRY" | "MEETING_CREATE" | "MEETING_UPDATE" | "MEETING_CANCEL" | "MEETING_COMPLETE" | "MEETING_DELETE" | "MEETING_CHAIR_PRIORITY_APPLIED" | "MEETING_NOTICE_EXPORTED" | "MEETING_NOTICE_UPLOADED" | "MEETING_NOTICE_REPLACED" | "MEETING_NOTICE_REMOVED" | "MEETING_ATTACHMENT_ADDED" | "MEETING_ATTACHMENT_REMOVED" | "NOTICE_EXTRACTED" | "SETTING_CHANGED" | "STORAGE_FILE_REMOVED" | "STORAGE_CLEANUP_RUN" | "MEETING_DECISION_UPLOADED" | "MEETING_DECISION_DELETED" | "OFFICE_REPORT_EXPORTED" | "GUEST_CONTACT_CREATE" | "GUEST_CONTACT_UPDATE" | "GUEST_CONTACT_MERGE" | "GUEST_CONTACT_DELETE" | "CONFLICT_CREATED" | "CONFLICT_RESOLVED";
                 /** @description user, meeting, designation, change_request, … */
                 entityType?: string;
                 /** @description Id of the changed record */
@@ -5374,6 +5452,164 @@ export interface operations {
             };
             /** @description Invalid, used or expired token */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProfileController_requestLoginEmail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeLoginEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Invalid email, the same as now, or wrong current password */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email already used by another account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProfileController_cancelLoginEmail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description No pending login email */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProfileController_resendLoginEmail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description No pending login email */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email taken by another account meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProfileController_verifyLoginEmail: {
+        parameters: {
+            query: {
+                /** @description Token from the verification link (?token=...) */
+                token: string;
+            };
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Invalid, used or expired token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email taken by another account meanwhile */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

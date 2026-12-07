@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Alert, ErrorAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { authApi } from "@/lib/endpoints";
 import { DEFAULT_AFTER_LOGIN } from "@/lib/safe-next";
@@ -21,7 +21,8 @@ import { PasswordRules } from "./password-rules";
 
 /**
  * /change-password: forced after first login (mustChangePassword, SUPER_ADMIN only) and voluntary.
- * `embedded`: the same form as a card on /profile (no page heading, no redirect afterwards).
+ * `embedded`: the same form as a section of the profile's "লগইন ও নিরাপত্তা" card (no page heading,
+ * no redirect afterwards; v1.26 part C).
  */
 export function ChangePasswordForm({ embedded = false }: { embedded?: boolean }) {
   const { changePasswordSchema } = useSchemas();
@@ -101,14 +102,15 @@ export function ChangePasswordForm({ embedded = false }: { embedded?: boolean })
   );
 
   if (embedded) {
+    // v1.26 part C: a section of the "লগইন ও নিরাপত্তা" card on /profile (LoginSecurityCard).
     return (
-      <Card>
-        <CardHeader title={t.profile.passwordTitle} />
-        <CardBody className="space-y-3">
-          <p className="text-sm text-slate-600">{t.profile.passwordHint}</p>
-          <div className="max-w-lg">{formNode}</div>
-        </CardBody>
-      </Card>
+      <section aria-labelledby="profile-password-title" className="space-y-3">
+        <h3 id="profile-password-title" className="font-semibold text-slate-900">
+          {t.profile.passwordTitle}
+        </h3>
+        <p className="text-sm text-slate-600">{t.profile.passwordHint}</p>
+        <div className="max-w-lg">{formNode}</div>
+      </section>
     );
   }
 

@@ -49,6 +49,8 @@ export type Profile = S["ProfileResponseDto"];
 export type UpdateProfileInput = S["UpdateProfileDto"];
 export type ChangeRequest = S["ChangeRequestResponseDto"];
 export type CreateChangeRequestInput = S["CreateChangeRequestDto"];
+/** v1.26 part C: POST /profile/login-email. */
+export type ChangeLoginEmailInput = S["ChangeLoginEmailDto"];
 export type ChangeRequestStatus = ChangeRequest["status"];
 export type ChangeRequestType = ChangeRequest["type"];
 /** `isActive` has a server default (true), so it is optional here (the generator marks it required). */

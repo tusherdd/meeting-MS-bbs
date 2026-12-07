@@ -48,6 +48,7 @@ export function toUserDetail(u: User): UserDetailDto {
   return {
     ...toUserSummary(u),
     pendingNotificationEmail: u.pendingNotificationEmail,
+    pendingLoginEmail: u.pendingLoginEmail ?? null,
     mobileAlt: u.mobileAlt,
     officePhone: u.officePhone,
     fax: u.fax,

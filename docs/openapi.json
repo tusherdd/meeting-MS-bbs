@@ -70,6 +70,10 @@
                 "PROFILE_PHOTO_DELETE",
                 "NOTIFICATION_EMAIL_CHANGE_REQUEST",
                 "NOTIFICATION_EMAIL_VERIFIED",
+                "LOGIN_EMAIL_CHANGE_REQUEST",
+                "LOGIN_EMAIL_CHANGE_RESEND",
+                "LOGIN_EMAIL_CHANGE_CANCEL",
+                "LOGIN_EMAIL_CHANGED",
                 "CHANGE_REQUEST_CREATE",
                 "CHANGE_REQUEST_CANCEL",
                 "CHANGE_REQUEST_APPROVE",
@@ -2653,9 +2657,221 @@
         "x-access": "public"
       }
     },
+    "/api/v1/profile/login-email": {
+      "post": {
+        "description": "Needs the current password. The new address (case-insensitive) must not be used by any account. A verification link (single use, valid 24 h) goes to the NEW address; the login email changes only when it is clicked. Until then `pendingLoginEmail` shows it. A new request replaces a pending one.",
+        "operationId": "ProfileController_requestLoginEmail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLoginEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid email, the same as now, or wrong current password"
+          },
+          "409": {
+            "description": "Email already used by another account"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change my login email (no admin approval)",
+        "tags": [
+          "Profile"
+        ]
+      },
+      "delete": {
+        "operationId": "ProfileController_cancelLoginEmail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No pending login email"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel my pending login email change (the link stops working)",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/api/v1/profile/login-email/resend": {
+      "post": {
+        "description": "A fresh link (valid 24 h); the earlier link stops working.",
+        "operationId": "ProfileController_resendLoginEmail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No pending login email"
+          },
+          "409": {
+            "description": "Email taken by another account meanwhile"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send the verification link for my pending login email again",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/api/v1/profile/login-email/verify": {
+      "get": {
+        "description": "Works once; expires 24 h after the (last) request. No login needed. The old address gets a notice; existing sessions stay valid.",
+        "operationId": "ProfileController_verifyLoginEmail",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "description": "Token from the verification link (?token=...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, used or expired token"
+          },
+          "409": {
+            "description": "Email taken by another account meanwhile"
+          }
+        },
+        "security": [],
+        "summary": "Confirm the new login email (link from the mail, public)",
+        "tags": [
+          "Profile"
+        ],
+        "x-access": "public"
+      }
+    },
     "/api/v1/profile/change-requests": {
       "post": {
-        "description": "LOGIN_EMAIL: send `loginEmail` (valid, not used by anyone). DESIGNATION: send `designationId` (active, different from yours). Only one PENDING request per type.",
+        "description": "DESIGNATION: send `designationId` (active, different from yours). Only one PENDING request per type. LOGIN_EMAIL is refused (400) since v1.26: use POST /profile/login-email.",
         "operationId": "ProfileController_createChangeRequest",
         "parameters": [
           {
@@ -2706,7 +2922,7 @@
             "bearer": []
           }
         ],
-        "summary": "Request a login-email or designation change (needs admin approval)",
+        "summary": "Request a designation change (needs admin approval)",
         "tags": [
           "Profile"
         ]
@@ -6300,6 +6516,10 @@
               "PROFILE_PHOTO_DELETE",
               "NOTIFICATION_EMAIL_CHANGE_REQUEST",
               "NOTIFICATION_EMAIL_VERIFIED",
+              "LOGIN_EMAIL_CHANGE_REQUEST",
+              "LOGIN_EMAIL_CHANGE_RESEND",
+              "LOGIN_EMAIL_CHANGE_CANCEL",
+              "LOGIN_EMAIL_CHANGED",
               "CHANGE_REQUEST_CREATE",
               "CHANGE_REQUEST_CANCEL",
               "CHANGE_REQUEST_APPROVE",
@@ -7340,6 +7560,11 @@
             "type": "string",
             "nullable": true
           },
+          "pendingLoginEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "v1.26: new login email waiting for its verification link (the login email is unchanged until then)"
+          },
           "mobileAlt": {
             "type": "string",
             "nullable": true,
@@ -7409,6 +7634,7 @@
           "lastLoginAt",
           "createdAt",
           "pendingNotificationEmail",
+          "pendingLoginEmail",
           "mobileAlt",
           "officePhone",
           "fax",
@@ -7997,6 +8223,11 @@
             "type": "string",
             "nullable": true
           },
+          "pendingLoginEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "v1.26: new login email waiting for its verification link (the login email is unchanged until then)"
+          },
           "mobileAlt": {
             "type": "string",
             "nullable": true,
@@ -8060,6 +8291,7 @@
           "lastLoginAt",
           "createdAt",
           "pendingNotificationEmail",
+          "pendingLoginEmail",
           "mobileAlt",
           "officePhone",
           "fax",
@@ -8142,6 +8374,25 @@
           "email"
         ]
       },
+      "ChangeLoginEmailDto": {
+        "type": "object",
+        "properties": {
+          "newEmail": {
+            "type": "string",
+            "example": "rahim.new@bbs.gov.bd",
+            "description": "New login email (case-insensitive, stored in lowercase). Must not be used by any account. Becomes the login email only after the link sent to it is clicked."
+          },
+          "currentPassword": {
+            "type": "string",
+            "example": "OldSecret123",
+            "format": "password"
+          }
+        },
+        "required": [
+          "newEmail",
+          "currentPassword"
+        ]
+      },
       "CreateChangeRequestDto": {
         "type": "object",
         "properties": {
@@ -8156,7 +8407,8 @@
           "loginEmail": {
             "type": "string",
             "example": "rahim.new@bbs.gov.bd",
-            "description": "Required when type = LOGIN_EMAIL. Must not be used by any account."
+            "deprecated": true,
+            "description": "Not used since v1.26: type LOGIN_EMAIL is refused (400); use POST /profile/login-email."
           },
           "designationId": {
             "type": "string",

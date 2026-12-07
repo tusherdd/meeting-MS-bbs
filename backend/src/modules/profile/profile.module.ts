@@ -7,6 +7,7 @@ import { EnvVars } from '../../config/env.validation';
 import { ChangeRequestsModule } from '../change-requests/change-requests.module';
 import { User } from '../users/entities/user.entity';
 import { AvatarStorageService } from './avatar-storage.service';
+import { LoginEmailService } from './login-email.service';
 import { ProfileController } from './profile.controller';
 import { ProfileService } from './profile.service';
 
@@ -28,6 +29,6 @@ import { ProfileService } from './profile.service';
     }),
   ],
   controllers: [ProfileController],
-  providers: [ProfileService, AvatarStorageService],
+  providers: [ProfileService, AvatarStorageService, LoginEmailService],
 })
 export class ProfileModule {}

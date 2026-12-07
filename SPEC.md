@@ -156,7 +156,20 @@ Initial seed (final list approved by the owner; admins can still change it later
 On re-run, the seed updates the priority of an existing designation to match this table.
 
 ### 6.2 Profiles
-- **Login email** = user id. Unique, never edited directly. Change only via a change request approved by an admin.
+- **Login email** = user id. Unique (case-insensitive: stored lowercase). **Since v1.26 part C (owner request
+  2026-12-07) the officer changes it on the profile without admin approval**: new address + current password
+  (`POST /profile/login-email`, 5 per user per hour) → checks: valid format, not the current one, not used by any other
+  account → a verification link (single use, 24 h, only its SHA-256 stored in `users.loginEmailTokenHash`) goes to the
+  NEW address; `users.pendingLoginEmail` holds it. The login email changes only when the link is clicked
+  (`GET /profile/login-email/verify`, public, `/verify-login-email` page); until then the profile shows
+  "যাচাইয়ের জন্য অপেক্ষমাণ: <new email>" with "আবার পাঠান" (fresh link, the old one stops working) and "বাতিল".
+  After the change: the OLD address gets "আপনার লগইন ইমেইল পরিবর্তন করা হয়েছে" (time in Asia/Dhaka, new address
+  masked), audit `LOGIN_EMAIL_CHANGED`; existing sessions stay valid; the password does not change. Admins still edit
+  any user's login email directly (`PATCH /users/:id`), which drops a pending self-service change.
+  Admins no longer receive login-email change requests; `LOGIN_EMAIL` requests are refused (400) and old ones cannot
+  be approved (409). Migration `LoginEmailSelfService1796000000000` cancelled every PENDING `LOGIN_EMAIL` request with
+  a Bangla note shown in the officer's history (+ one audit entry each, actor = system): they were never verified, so
+  they are not applied.
 - **Notification email** = where all mail goes. Officer can change it; the new address becomes active
   only after clicking a verification link sent to it (token hashed, expires in 24 h, single use).
   The current address gets a short "change requested" notice.
@@ -192,11 +205,10 @@ On re-run, the seed updates the priority of an existing designation to match thi
   Admins see `passwordIsDefault` in `GET /users` (filter `?passwordIsDefault=true`) and the user detail.
   Existing data: `npm run users:apply-default-password -- --dry-run | --yes` (OFFICER/ADMIN, not the SUPER_ADMIN,
   not test accounts ending in `@example.com`; revokes their sessions; one audit entry with the count).
-- Change request flow: officer submits → admins get bell notification + email → admin approves (optional
-  note) or rejects (**note required**, owner decision 2026-11-09) → on approve the change is re-validated and
-  applied automatically → officer is notified (for login email: both old and new addresses are notified,
-  and all sessions are ended). Only one PENDING request per type per officer; the officer can cancel a
-  PENDING request. An admin cannot approve their own request.
+- Change request flow (designation only since v1.26 part C): officer submits → admins get bell notification + email →
+  admin approves (optional note) or rejects (**note required**, owner decision 2026-11-09) → on approve the change is
+  re-validated and applied automatically → officer is notified. Only one PENDING request per type per officer; the
+  officer can cancel a PENDING request. An admin cannot approve their own request.
 
 ### 6.3 Meetings
 - Fields: title, agenda (text), start, end, venue (field `room`, shown as "স্থান" / "Venue"; free text typed
@@ -841,7 +853,8 @@ All tables have `id` (uuid), `createdAt`, `updatedAt`.
 - **wings**: nameBn, nameEn, isActive
 - **wing_aliases** (v1.24 part 4): wingId (→ wings, CASCADE, indexed), name, nameKey (normalized, unique) — §6.12
 - **users**: loginEmail (unique, citext/lowercased), notificationEmail, pendingNotificationEmail,
-  notificationEmailTokenHash, notificationEmailTokenExpiresAt, passwordHash, nameBn, nameEn,
+  notificationEmailTokenHash, notificationEmailTokenExpiresAt, pendingLoginEmail, loginEmailTokenHash,
+  loginEmailTokenExpiresAt (v1.26 part C, §6.2), passwordHash, nameBn, nameEn,
   mobile, mobileAlt, officePhone, fax, photoPath, designationId → designations (nullable only for the
   SUPER_ADMIN system account), designationRemark, wingId → wings (nullable),
   organizationBn, organizationEn (e.g. "বাংলাদেশ পরিসংখ্যান ব্যুরো" / "Bangladesh Bureau of Statistics"),
@@ -913,7 +926,11 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | DELETE | `/profile/photo` | 👤 | Remove photo |
 | POST | `/profile/notification-email` | 👤 | Request change → verification mail to the new address |
 | GET | `/profile/notification-email/verify?token=` | 🔓 | Confirm new notification email |
-| POST | `/profile/change-requests` | 👤 | Request login-email or designation change |
+| POST | `/profile/login-email` | 👤 | v1.26: new login email + current password → verification link to the new address |
+| POST | `/profile/login-email/resend` | 👤 | v1.26: send the link again (new token) |
+| DELETE | `/profile/login-email` | 👤 | v1.26: cancel the pending login email change |
+| GET | `/profile/login-email/verify?token=` | 🔓 | v1.26: confirm → the login email changes, the old address is notified |
+| POST | `/profile/change-requests` | 👤 | Request a designation change (`LOGIN_EMAIL` → 400 since v1.26) |
 | GET | `/profile/change-requests` | 👤 | My requests and their status |
 | DELETE | `/profile/change-requests/:id` | 👤 | Cancel my own PENDING request |
 
@@ -1333,6 +1350,14 @@ Part B (2026-12-07, no tag): the app side (§15) — `firebase_core`, `firebase_
 Google services Gradle plugin (`google-services.json` git-ignored), POST_NOTIFICATIONS asked once after login, token
 registration, the `getPushToken` handler (renamed from part A's `bbsPushToken`), channel "meetings", taps, white status-bar
 icon; app version 1.1.0+2 (compileSdk 37 for the new plugins; targetSdk unchanged).
+Part C (2026-12-07, no tag): the officer changes the login email without admin approval (§6.2) — card "লগইন ও নিরাপত্তা"
+on the profile (login email + password), verification link to the new address, notice to the old one, sessions stay.
+Migration `LoginEmailSelfService1796000000000` (users: `pendingLoginEmail`, `loginEmailTokenHash`,
+`loginEmailTokenExpiresAt`; pending `LOGIN_EMAIL` change requests cancelled). New routes `POST/DELETE /profile/login-email`,
+`POST /profile/login-email/resend`, `GET /profile/login-email/verify`; page `/verify-login-email`. New audit actions
+`LOGIN_EMAIL_CHANGE_REQUEST`, `LOGIN_EMAIL_CHANGE_RESEND`, `LOGIN_EMAIL_CHANGE_CANCEL`, `LOGIN_EMAIL_CHANGED`. New message
+codes `LOGIN_EMAIL_REQUESTED`, `LOGIN_EMAIL_RESENT`, `LOGIN_EMAIL_CANCELLED`, `NO_PENDING_LOGIN_EMAIL`, `LOGIN_EMAIL_CHANGED`,
+`CHANGE_REQUEST_LOGIN_EMAIL_SELF_SERVICE`, `CHANGE_REQUEST_LOGIN_EMAIL_NOT_APPROVABLE`.
 
 ## 13. Frontend (`frontend/`)
 
@@ -1589,8 +1614,10 @@ Unknown addresses show the Bangla 404 page; a rendering error shows the 500 page
   and are sent as `01XXXXXXXXX`; additional charges read-only (v1.16: admin only, §6.2). Photo: preview, client-side
   type/size check (JPEG/PNG/WebP, 2 MB; the server decides), remove with confirmation; the photo is shown next
   to the name in the header. Notification email: current address, request form, "যাচাইয়ের অপেক্ষায়: …" while
-  pending. Change requests: login email and designation (the select shows names only, v1.5), history with status
-  and admin note, cancel a PENDING request. Voluntary password change.
+  pending. Card "লগইন ও নিরাপত্তা" / "Login & Security" (v1.26 part C) with two sections: "লগইন ইমেইল পরিবর্তন"
+  (current login email, new email + current password, "যাচাইয়ের জন্য অপেক্ষমাণ: …" with "আবার পাঠান" / "বাতিল")
+  and "পাসওয়ার্ড পরিবর্তন" (voluntary password change). Change requests: designation only (the select shows names
+  only, v1.5), history with status and admin note (old login email requests included), cancel a PENDING request.
 - **Admin panel** (`/admin/*`): the layout shows the normal 404 page to officers; the backend checks every role
   again. User actions mirror `users/user-policy.ts` (`lib/user-policy.ts`): the SUPER_ADMIN row shows the text
   badge "সুরক্ষিত" and has no actions; nobody can deactivate or demote themselves. Creating an officer never
@@ -1798,13 +1825,13 @@ Final word list:
 | সারসংক্ষেপ | Summary |
 | ইমেইল সারি | Email Queue |
 | অডিট লগ | Audit Log |
-| পরিবর্তনের অনুরোধ (login email / designation, needs admin approval) | Change Request |
+| পরিবর্তনের অনুরোধ (designation, needs admin approval; login email until v1.25) | Change Request |
 | রিপোর্ট / অফিস রিপোর্ট (menu, titles, buttons) | Report / Office Report |
 | ব্যবহারকারী | কর্মকর্তা |
 | মেনু, লিংক, রিসেট, মোবাইল, ফোন, ফ্যাক্স, অনলাইন, সেশন | Menu, Link, Reset, Mobile, Phone, Fax, Online, Session |
 
 The request to change one's own notification email is not a "Change Request" (no admin approval); it stays
-"Notification Email পরিবর্তনের অনুরোধ".
+"Notification Email পরিবর্তনের অনুরোধ". The same holds for the login email since v1.26 part C ("লগইন ইমেইল পরিবর্তন").
 
 ### 13.13 Bangla nukta letters: one stored form (owner decision 2026-11-15)
 The fonts (NikoshBAN / Nikosh) draw some Unicode forms of য়, ড় and ঢ় with the nukta dot detached.

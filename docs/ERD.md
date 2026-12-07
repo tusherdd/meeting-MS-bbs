@@ -72,6 +72,9 @@ erDiagram
         varchar pendingNotificationEmail "nullable"
         varchar notificationEmailTokenHash "select false"
         timestamptz notificationEmailTokenExpiresAt
+        varchar pendingLoginEmail "nullable, lowercase CHECK (v1.26)"
+        varchar loginEmailTokenHash "select false (v1.26)"
+        timestamptz loginEmailTokenExpiresAt "v1.26"
         varchar passwordHash "argon2id, select false"
         varchar nameBn
         varchar nameEn

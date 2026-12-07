@@ -1,5 +1,6 @@
 /**
- * Step 6 e2e: profile, photo upload, notification email and change requests.
+ * Step 6 e2e: profile, photo upload, notification email, login email (v1.26 part C) and
+ * designation change requests.
  * Fixtures: domain @e2e-profile.test, name prefix "E2EP". Everything created — including
  * notifications/mails sent to real admins about test requests and uploaded files — is removed.
  */
@@ -19,6 +20,8 @@ import { AuditAction } from '../src/modules/audit/enums/audit-action.enum';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
 import { CHANGE_REQUEST_MESSAGES } from '../src/modules/change-requests/change-requests.messages';
 import { ChangeRequest } from '../src/modules/change-requests/entities/change-request.entity';
+import { ChangeRequestStatus } from '../src/modules/change-requests/enums/change-request-status.enum';
+import { ChangeRequestType } from '../src/modules/change-requests/enums/change-request-type.enum';
 import { Designation } from '../src/modules/designations/entities/designation.entity';
 import { EmailOutbox } from '../src/modules/mail/entities/email-outbox.entity';
 import { Notification } from '../src/modules/notifications/entities/notification.entity';
@@ -33,7 +36,6 @@ import { safeUploadPath } from '../src/common/utils/uploads';
 const API = '/api/v1';
 const DOMAIN = '@e2e-profile.test';
 const PASSWORD = 'E2ePass1234';
-const ORIGIN = 'http://localhost:3000';
 
 type Fixture = 'officer' | 'officer2' | 'admin' | 'admin2';
 const email = (name: string) => `${name}${DOMAIN}`;
@@ -504,26 +506,196 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
     });
   });
 
+  // ------------------------------------------------------------------ login email (v1.26 part C)
+
+  describe('login email (self-service, no admin approval)', () => {
+    const newLogin = `officer2.login${DOMAIN}`;
+    const tokenFrom = (mail: EmailOutbox) =>
+      /verify-login-email\?token=([A-Za-z0-9_-]+)/.exec(mail.html ?? '')![1];
+    // The route allows 5 requests per user and hour: the checks use "officer", the rest "officer2".
+    const ask = (body: object, who: Fixture = 'officer2') =>
+      http().post(`${API}/profile/login-email`).set(as(who)).send(body);
+
+    it('checks the current password, format, same address and uniqueness (case-insensitive)', async () => {
+      const wrong = await ask(
+        { newEmail: newLogin, currentPassword: 'Wrong1234' },
+        'officer',
+      ).expect(400);
+      expect(msg(wrong)).toBe(PROFILE_MESSAGES.wrongCurrentPassword);
+      await ask(
+        { newEmail: 'not-an-email', currentPassword: PASSWORD },
+        'officer',
+      ).expect(400);
+      const same = await ask(
+        { newEmail: email('officer').toUpperCase(), currentPassword: PASSWORD },
+        'officer',
+      ).expect(400);
+      expect(msg(same)).toBe(PROFILE_MESSAGES.sameLoginEmail);
+      const taken = await ask(
+        { newEmail: email('admin').toUpperCase(), currentPassword: PASSWORD },
+        'officer',
+      ).expect(409);
+      expect(msg(taken)).toBe(PROFILE_MESSAGES.loginEmailTaken);
+      const user = await ds
+        .getRepository(User)
+        .findOneByOrFail({ id: ids.officer });
+      expect(user).toMatchObject({
+        loginEmail: email('officer'),
+        pendingLoginEmail: null,
+      });
+    });
+
+    it('cancel: the pending address and its link are dropped', async () => {
+      await ask({
+        newEmail: `cancel.me${DOMAIN}`,
+        currentPassword: PASSWORD,
+      }).expect(200);
+      const token = tokenFrom(await latestMail(`cancel.me${DOMAIN}`));
+      await http()
+        .delete(`${API}/profile/login-email`)
+        .set(as('officer2'))
+        .expect(200);
+      const profile = await http()
+        .get(`${API}/profile`)
+        .set(as('officer2'))
+        .expect(200);
+      expect(
+        (profile.body as { pendingLoginEmail: string | null })
+          .pendingLoginEmail,
+      ).toBeNull();
+      await http()
+        .get(`${API}/profile/login-email/verify`)
+        .query({ token })
+        .expect(400);
+      const again = await http()
+        .delete(`${API}/profile/login-email`)
+        .set(as('officer2'))
+        .expect(400);
+      expect(msg(again)).toBe(PROFILE_MESSAGES.noPendingLoginEmail);
+    });
+
+    it('an expired link (older than 24 h) does not work', async () => {
+      await ask({
+        newEmail: `late.login${DOMAIN}`,
+        currentPassword: PASSWORD,
+      }).expect(200);
+      const token = tokenFrom(await latestMail(`late.login${DOMAIN}`));
+      await ds.getRepository(User).update(ids.officer2, {
+        loginEmailTokenExpiresAt: new Date(Date.now() - 1000),
+      });
+      await http()
+        .get(`${API}/profile/login-email/verify`)
+        .query({ token })
+        .expect(400);
+      const user = await ds
+        .getRepository(User)
+        .findOneByOrFail({ id: ids.officer2 });
+      expect(user.loginEmail).toBe(email('officer2'));
+    });
+
+    it('link to the NEW address; resend replaces it; click changes the login email once; old address notified; sessions stay', async () => {
+      const changeRequestsBefore = await ds
+        .getRepository(ChangeRequest)
+        .countBy({ userId: ids.officer2 });
+      await ask({
+        newEmail: newLogin.toUpperCase(),
+        currentPassword: PASSWORD,
+      }).expect(200);
+      const firstToken = tokenFrom(await latestMail(newLogin));
+
+      let profile = await http()
+        .get(`${API}/profile`)
+        .set(as('officer2'))
+        .expect(200);
+      expect(profile.body).toMatchObject({
+        loginEmail: email('officer2'), // unchanged until the click
+        pendingLoginEmail: newLogin,
+      });
+      // No admin approval: no change request, nothing for the admins.
+      expect(
+        await ds.getRepository(ChangeRequest).countBy({ userId: ids.officer2 }),
+      ).toBe(changeRequestsBefore);
+
+      await http()
+        .post(`${API}/profile/login-email/resend`)
+        .set(as('officer2'))
+        .expect(200);
+      const token = tokenFrom(await latestMail(newLogin));
+      expect(token).not.toBe(firstToken);
+      await http()
+        .get(`${API}/profile/login-email/verify`)
+        .query({ token: firstToken })
+        .expect(400); // replaced by the resend
+
+      await http()
+        .get(`${API}/profile/login-email/verify`)
+        .query({ token })
+        .expect(200); // public
+      const user = await ds
+        .getRepository(User)
+        .findOneByOrFail({ id: ids.officer2 });
+      expect(user).toMatchObject({
+        loginEmail: newLogin,
+        pendingLoginEmail: null,
+      });
+
+      const notice = await latestMail(email('officer2'));
+      expect(notice.subject).toBe('আপনার লগইন ইমেইল পরিবর্তন করা হয়েছে');
+      expect(notice.html).toContain('of***');
+      expect(notice.html).not.toContain(newLogin);
+      expect(notice.html).not.toContain(token);
+
+      // The existing session still works; only the new address logs in now.
+      profile = await http()
+        .get(`${API}/profile`)
+        .set(as('officer2'))
+        .expect(200);
+      expect((profile.body as { loginEmail: string }).loginEmail).toBe(
+        newLogin,
+      );
+      expect(
+        await ds
+          .getRepository(RefreshToken)
+          .countBy({ userId: ids.officer2, revokedAt: IsNull() }),
+      ).toBeGreaterThan(0);
+      expect((await login(email('officer2'))).status).toBe(401);
+      expect((await login(newLogin)).status).toBe(200);
+
+      await http()
+        .get(`${API}/profile/login-email/verify`)
+        .query({ token })
+        .expect(400); // once
+      const audit = await ds.getRepository(AuditLog).findOneByOrFail({
+        action: AuditAction.LOGIN_EMAIL_CHANGED,
+        entityId: ids.officer2,
+      });
+      expect(audit).toMatchObject({
+        actorId: ids.officer2,
+        before: { loginEmail: email('officer2') },
+        after: { loginEmail: newLogin },
+      });
+    });
+  });
+
   // ------------------------------------------------------------------ change requests
 
   describe('change requests', () => {
-    const requestEmail = `officer.new${DOMAIN}`;
-    let emailRequestId: string;
+    let designationRequestId: string;
 
-    it('officer requests a login-email change; all other admins get a bell notification', async () => {
+    it('officer requests a designation change; all other admins get a bell notification', async () => {
       const res = await http()
         .post(`${API}/profile/change-requests`)
         .set(as('officer'))
-        .send({ type: 'LOGIN_EMAIL', loginEmail: requestEmail.toUpperCase() })
+        .send({ type: 'DESIGNATION', designationId: otherDesignationId })
         .expect(201);
-      emailRequestId = (res.body as { id: string }).id;
+      designationRequestId = (res.body as { id: string }).id;
       expect(res.body).toMatchObject({
         status: 'PENDING',
-        currentValue: { loginEmail: email('officer') },
-        requestedValue: { loginEmail: requestEmail },
+        currentValue: { designation: { id: designationId } },
+        requestedValue: { designation: { id: otherDesignationId } },
       });
       const notified = await ds.getRepository(Notification).find({
-        where: { link: `/admin/change-requests/${emailRequestId}` },
+        where: { link: `/admin/change-requests/${designationRequestId}` },
       });
       const notifiedIds = notified.map((n) => n.userId);
       expect(notifiedIds).toEqual(
@@ -537,12 +709,12 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
       const res = await http()
         .post(`${API}/profile/change-requests`)
         .set(as('officer'))
-        .send({ type: 'LOGIN_EMAIL', loginEmail: `other${DOMAIN}` })
+        .send({ type: 'DESIGNATION', designationId: otherDesignationId })
         .expect(409);
       expect(msg(res)).toBe(CHANGE_REQUEST_MESSAGES.onePending);
     });
 
-    it('validates designation requests and taken emails', async () => {
+    it('validates designation requests; LOGIN_EMAIL is refused since v1.26 (400)', async () => {
       const same = await http()
         .post(`${API}/profile/change-requests`)
         .set(as('officer2'))
@@ -554,17 +726,23 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
         .set(as('officer2'))
         .send({ type: 'DESIGNATION', designationId: inactiveDesignationId })
         .expect(400);
-      const taken = await http()
+      const refused = await http()
         .post(`${API}/profile/change-requests`)
         .set(as('officer2'))
-        .send({ type: 'LOGIN_EMAIL', loginEmail: email('admin') })
-        .expect(409);
-      expect(msg(taken)).toBe(CHANGE_REQUEST_MESSAGES.loginEmailTaken);
+        .send({ type: 'LOGIN_EMAIL', loginEmail: `free${DOMAIN}` })
+        .expect(400);
+      expect(msg(refused)).toBe(CHANGE_REQUEST_MESSAGES.loginEmailSelfService);
       await http()
         .post(`${API}/profile/change-requests`)
         .set(as('officer2'))
         .send({ type: 'LOGIN_EMAIL' })
         .expect(400);
+      expect(
+        await ds.getRepository(ChangeRequest).countBy({
+          userId: ids.officer2,
+          type: ChangeRequestType.LOGIN_EMAIL,
+        }),
+      ).toBe(0);
     });
 
     it('officer can cancel only their own PENDING request', async () => {
@@ -603,12 +781,12 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
     it('officers get 403 on admin change-request routes', async () => {
       await http().get(`${API}/change-requests`).set(as('officer')).expect(403);
       await http()
-        .post(`${API}/change-requests/${emailRequestId}/approve`)
+        .post(`${API}/change-requests/${designationRequestId}/approve`)
         .set(as('officer'))
         .send({})
         .expect(403);
       await http()
-        .post(`${API}/change-requests/${emailRequestId}/reject`)
+        .post(`${API}/change-requests/${designationRequestId}/reject`)
         .set(as('officer'))
         .send({ note: 'না' })
         .expect(403);
@@ -617,7 +795,7 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
     it('admin list filters by status and type and shows current vs requested', async () => {
       const res = await http()
         .get(`${API}/change-requests`)
-        .query({ status: 'PENDING', type: 'LOGIN_EMAIL', limit: 100 })
+        .query({ status: 'PENDING', type: 'DESIGNATION', limit: 100 })
         .set(as('admin'))
         .expect(200);
       const page = res.body as {
@@ -628,29 +806,22 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
           requester: { nameEn: string };
         }>;
       };
-      const item = page.items.find((i) => i.id === emailRequestId);
+      const item = page.items.find((i) => i.id === designationRequestId);
       expect(item).toMatchObject({
         requester: { nameEn: 'E2EP officer' },
-        currentValue: { loginEmail: email('officer') },
-        requestedValue: { loginEmail: requestEmail },
+        currentValue: { designation: { id: designationId } },
+        requestedValue: { designation: { id: otherDesignationId } },
       });
       expect(
         page.items.every(
-          (i) => i.status === 'PENDING' && i.type === 'LOGIN_EMAIL',
+          (i) => i.status === 'PENDING' && i.type === 'DESIGNATION',
         ),
       ).toBe(true);
     });
 
-    it('approve LOGIN_EMAIL: applied, sessions ended, both addresses mailed, officer notified', async () => {
-      const session = await login(email('officer'));
-      const refreshCookie = (
-        session.headers['set-cookie'] as unknown as string[]
-      )
-        .find((c) => c.startsWith('refresh_token='))!
-        .split(';')[0];
-
+    it('approve DESIGNATION: applied, officer notified, sessions stay', async () => {
       const res = await http()
-        .post(`${API}/change-requests/${emailRequestId}/approve`)
+        .post(`${API}/change-requests/${designationRequestId}/approve`)
         .set(as('admin'))
         .send({ note: 'যাচাই করা হলো' })
         .expect(200);
@@ -663,34 +834,8 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
       const user = await ds
         .getRepository(User)
         .findOneByOrFail({ id: ids.officer });
-      expect(user.loginEmail).toBe(requestEmail);
-      expect(
-        await ds
-          .getRepository(RefreshToken)
-          .countBy({ userId: ids.officer, revokedAt: IsNull() }),
-      ).toBe(0);
-      await http()
-        .post(`${API}/auth/refresh`)
-        .set('Origin', ORIGIN)
-        .set('Cookie', refreshCookie)
-        .expect(401);
-
-      // The old address is also the notification email: it gets this mail AND the decision mail
-      // in the same transaction (same timestamp), so look for the subject among all of them.
-      const toOld = await ds
-        .getRepository(EmailOutbox)
-        .find({ where: { to: email('officer') } });
-      expect(
-        toOld.some((m) => m.subject.includes('Login Email পরিবর্তিত')),
-      ).toBe(true);
-      expect((await latestMail(requestEmail)).subject).toContain(
-        'Login Email পরিবর্তিত',
-      );
-
-      expect((await login(email('officer'))).status).toBe(401);
-      const fresh = await login(requestEmail);
-      expect(fresh.status).toBe(200);
-      tokens.officer = (fresh.body as { accessToken: string }).accessToken;
+      expect(user.designationId).toBe(otherDesignationId);
+      await http().get(`${API}/profile`).set(as('officer')).expect(200);
 
       const approved = await ds.getRepository(Notification).findOneByOrFail({
         userId: ids.officer,
@@ -699,38 +844,31 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
       expect(approved.link).toBe('/profile/change-requests');
 
       await http()
-        .post(`${API}/change-requests/${emailRequestId}/approve`)
+        .post(`${API}/change-requests/${designationRequestId}/approve`)
         .set(as('admin2'))
         .send({})
         .expect(409); // already decided
     });
 
-    it('approve fails (409) if the email was taken meanwhile; the request stays PENDING', async () => {
-      const wanted = `wanted${DOMAIN}`;
-      const created = await http()
-        .post(`${API}/profile/change-requests`)
-        .set(as('officer2'))
-        .send({ type: 'LOGIN_EMAIL', loginEmail: wanted })
-        .expect(201);
-      const id = (created.body as { id: string }).id;
-
-      // Someone else gets that address before the admin decides.
-      await ds.getRepository(User).insert({
-        loginEmail: wanted,
-        notificationEmail: wanted,
-        passwordHash: await hashPassword(PASSWORD),
-        nameBn: 'ই২ইপি দখল',
-        nameEn: 'E2EP squatter',
-        designationId,
-        mustChangePassword: false,
+    it('v1.26: an old PENDING LOGIN_EMAIL request is not approvable (409) and can still be rejected', async () => {
+      // A request from before v1.26 (the migration cancels real ones; this one is made by hand).
+      const inserted = await ds.getRepository(ChangeRequest).insert({
+        userId: ids.officer2,
+        type: ChangeRequestType.LOGIN_EMAIL,
+        newValue: { loginEmail: `wanted${DOMAIN}` },
+        status: ChangeRequestStatus.PENDING,
       });
+      const id = (inserted.identifiers[0] as { id: string }).id;
+      const before = await ds
+        .getRepository(User)
+        .findOneByOrFail({ id: ids.officer2 });
 
       const res = await http()
         .post(`${API}/change-requests/${id}/approve`)
         .set(as('admin'))
         .send({})
         .expect(409);
-      expect(msg(res)).toBe(CHANGE_REQUEST_MESSAGES.loginEmailTaken);
+      expect(msg(res)).toBe(CHANGE_REQUEST_MESSAGES.loginEmailNotApprovable);
       const stored = await ds
         .getRepository(ChangeRequest)
         .findOneByOrFail({ id });
@@ -738,7 +876,13 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
       const user = await ds
         .getRepository(User)
         .findOneByOrFail({ id: ids.officer2 });
-      expect(user.loginEmail).toBe(email('officer2'));
+      expect(user.loginEmail).toBe(before.loginEmail);
+
+      await http()
+        .post(`${API}/change-requests/${id}/reject`)
+        .set(as('admin'))
+        .send({ note: 'Profile থেকে নিজে বদলান' })
+        .expect(200);
     });
 
     it('an admin cannot approve their own request; another admin can (designation applied)', async () => {
@@ -774,10 +918,11 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
     });
 
     it('reject requires a note; the officer is notified; a rejected request cannot be approved', async () => {
+      // The officer's designation is otherDesignationId since the approval above.
       const created = await http()
         .post(`${API}/profile/change-requests`)
         .set(as('officer'))
-        .send({ type: 'DESIGNATION', designationId: otherDesignationId })
+        .send({ type: 'DESIGNATION', designationId })
         .expect(201);
       const id = (created.body as { id: string }).id;
 
@@ -815,7 +960,7 @@ describe('Profile, photo, notification email, change requests (e2e)', () => {
       const user = await ds
         .getRepository(User)
         .findOneByOrFail({ id: ids.officer });
-      expect(user.designationId).toBe(designationId); // unchanged
+      expect(user.designationId).toBe(otherDesignationId); // unchanged
     });
 
     it('every change-request action is audited', async () => {

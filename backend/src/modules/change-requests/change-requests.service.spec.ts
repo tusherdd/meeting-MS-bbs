@@ -15,7 +15,6 @@ import type { AuthUser } from '../../common/types/auth-user';
 import type { EnvVars } from '../../config/env.validation';
 import type { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/enums/audit-action.enum';
-import type { TokenService } from '../auth/token.service';
 import { Designation } from '../designations/entities/designation.entity';
 import type { MailService } from '../mail/mail.service';
 import {
@@ -124,7 +123,6 @@ function setup() {
       }),
     ),
   };
-  const tokens = { revokeAllForUser: jest.fn() };
   const notifications = { notify: jest.fn() };
   const audit = { log: jest.fn() };
   const mail = { enqueue: jest.fn() };
@@ -132,7 +130,6 @@ function setup() {
 
   const service = new ChangeRequestsService(
     requests as unknown as Repository<ChangeRequest>,
-    tokens as unknown as TokenService,
     notifications as unknown as NotificationsService,
     audit as unknown as AuditService,
     mail as unknown as MailService,
@@ -149,7 +146,6 @@ function setup() {
     requestRepo,
     lockQuery,
     requests,
-    tokens,
     notifications,
     audit,
     mail,
@@ -157,17 +153,17 @@ function setup() {
 }
 
 describe('ChangeRequestsService.create', () => {
-  it('LOGIN_EMAIL: stores the request, audits, notifies admins (bell + mail)', async () => {
+  it('DESIGNATION: stores the request, audits, notifies admins (bell + mail)', async () => {
     const { service, requestRepo, notifications, mail, audit } = setup();
     await service.create(
       officer,
-      { type: ChangeRequestType.LOGIN_EMAIL, loginEmail: 'new@example.test' },
+      { type: ChangeRequestType.DESIGNATION, designationId: 'd-new' },
       null,
     );
     expect(requestRepo.insert).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: ChangeRequestType.LOGIN_EMAIL,
-        newValue: { loginEmail: 'new@example.test' },
+        type: ChangeRequestType.DESIGNATION,
+        newValue: { designationId: 'd-new' },
         status: ChangeRequestStatus.PENDING,
       }),
     );
@@ -185,7 +181,7 @@ describe('ChangeRequestsService.create', () => {
       nameBn: 'প্রশাসক',
       notificationEmail: 'admin@example.test',
     });
-    expect(adminMail.html).toContain('new@example.test');
+    expect(adminMail.html).toContain('পরিচালক');
     expect(mail.enqueue).not.toHaveBeenCalled(); // no direct mail on submit
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({ action: AuditAction.CHANGE_REQUEST_CREATE }),
@@ -193,16 +189,18 @@ describe('ChangeRequestsService.create', () => {
     );
   });
 
-  it('rejects an email that another account already uses (409)', async () => {
-    const { service, userRepo } = setup();
-    userRepo.exists.mockResolvedValue(true);
+  it('v1.26: LOGIN_EMAIL is refused (400); nothing stored, admins are not notified', async () => {
+    const { service, requestRepo, notifications, audit } = setup();
     await expect(
       service.create(
         officer,
         { type: ChangeRequestType.LOGIN_EMAIL, loginEmail: 'x@y.test' },
         null,
       ),
-    ).rejects.toThrow(new ConflictException(MSG.loginEmailTaken));
+    ).rejects.toThrow(new BadRequestException(MSG.loginEmailSelfService));
+    expect(requestRepo.insert).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
   });
 
   it('rejects the same designation and an inactive one (400)', async () => {
@@ -233,7 +231,7 @@ describe('ChangeRequestsService.create', () => {
     await expect(
       service.create(
         officer,
-        { type: ChangeRequestType.LOGIN_EMAIL, loginEmail: 'a@b.test' },
+        { type: ChangeRequestType.DESIGNATION, designationId: 'd-new' },
         null,
       ),
     ).rejects.toThrow(new ConflictException(MSG.onePending));
@@ -252,7 +250,7 @@ describe('ChangeRequestsService.create', () => {
     await expect(
       service.create(
         officer,
-        { type: ChangeRequestType.LOGIN_EMAIL, loginEmail: 'a@b.test' },
+        { type: ChangeRequestType.DESIGNATION, designationId: 'd-new' },
         null,
       ),
     ).rejects.toThrow(new ConflictException(MSG.onePending));
@@ -266,7 +264,7 @@ describe('ChangeRequestsService.create', () => {
     await expect(
       service.create(
         officer,
-        { type: ChangeRequestType.LOGIN_EMAIL, loginEmail: 'a@b.test' },
+        { type: ChangeRequestType.DESIGNATION, designationId: 'd-new' },
         null,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
@@ -283,46 +281,22 @@ describe('ChangeRequestsService.approve', () => {
     expect(userRepo.update).not.toHaveBeenCalled();
   });
 
-  it('LOGIN_EMAIL: applies the change, ends sessions, mails old and new address', async () => {
-    const { service, userRepo, tokens, mail, requestRepo, notifications } =
-      setup();
-    await service.approve(admin, 'cr1', { note: 'ঠিক আছে' }, null);
-
-    expect(userRepo.update).toHaveBeenCalledWith('officer', {
-      loginEmail: 'new@example.test',
-    });
-    expect(tokens.revokeAllForUser).toHaveBeenCalledWith(
-      'officer',
-      expect.anything(),
-    );
-    const recipients = (mail.enqueue.mock.calls as Array<[{ to: string }]>).map(
-      ([m]) => m.to,
-    );
-    // Login addresses are mailed directly; the decision goes through notify().
-    expect(recipients.sort()).toEqual(['new@example.test', 'old@example.test']);
-    expect(requestRepo.update).toHaveBeenCalledWith(
-      'cr1',
-      expect.objectContaining({
-        status: ChangeRequestStatus.APPROVED,
-        reviewedById: 'admin',
-        reviewNote: 'ঠিক আছে',
-      }),
-    );
-    expect(notifications.notify).toHaveBeenCalledWith(
-      ['officer'],
-      expect.objectContaining({
-        type: NotificationType.CHANGE_REQUEST_APPROVED,
-      }),
-      [ChannelName.IN_APP, ChannelName.EMAIL],
-      expect.anything(),
-    );
+  it('v1.26: an old LOGIN_EMAIL request is not approvable (409); nothing changes, no mail', async () => {
+    const { service, userRepo, mail, requestRepo, notifications } = setup();
+    await expect(
+      service.approve(admin, 'cr1', { note: 'ঠিক আছে' }, null),
+    ).rejects.toThrow(new ConflictException(MSG.loginEmailNotApprovable));
+    expect(userRepo.update).not.toHaveBeenCalled();
+    expect(mail.enqueue).not.toHaveBeenCalled();
+    expect(requestRepo.update).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
-  it('fails (409) if the email was taken meanwhile; request is not decided', async () => {
+  it('v1.26: still not approvable when the address is taken; the request is not decided', async () => {
     const { service, userRepo, requestRepo } = setup();
     userRepo.exists.mockResolvedValue(true);
     await expect(service.approve(admin, 'cr1', {}, null)).rejects.toThrow(
-      new ConflictException(MSG.loginEmailTaken),
+      new ConflictException(MSG.loginEmailNotApprovable),
     );
     expect(userRepo.update).not.toHaveBeenCalled();
     expect(requestRepo.update).not.toHaveBeenCalled();
@@ -347,7 +321,7 @@ describe('ChangeRequestsService.approve', () => {
   });
 
   it('DESIGNATION: applies the new designation', async () => {
-    const { service, lockQuery, userRepo, tokens } = setup();
+    const { service, lockQuery, userRepo, mail, notifications } = setup();
     lockQuery.getOne.mockResolvedValue(
       pendingRequest({
         type: ChangeRequestType.DESIGNATION,
@@ -358,7 +332,15 @@ describe('ChangeRequestsService.approve', () => {
     expect(userRepo.update).toHaveBeenCalledWith('officer', {
       designationId: 'd-new',
     });
-    expect(tokens.revokeAllForUser).not.toHaveBeenCalled();
+    expect(mail.enqueue).not.toHaveBeenCalled(); // the decision goes through notify()
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['officer'],
+      expect.objectContaining({
+        type: NotificationType.CHANGE_REQUEST_APPROVED,
+      }),
+      [ChannelName.IN_APP, ChannelName.EMAIL],
+      expect.anything(),
+    );
   });
 
   it('an already decided request → 409; unknown → 404', async () => {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { ErrorAlert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
@@ -11,11 +10,12 @@ import { profileApi, queryKeys } from "@/lib/endpoints";
 import { useFormat, useNames, useT } from "@/providers/locale-provider";
 import { AdditionalChargesList } from "./additional-charges-list";
 import { ChangeRequestsSection } from "./change-requests-section";
+import { LoginSecurityCard } from "./login-security-card";
 import { NotificationEmailSection } from "./notification-email-section";
 import { PhotoSection } from "./photo-section";
 import { ProfileForm } from "./profile-form";
 
-/** /profile: my details, photo, notification email, change requests and password. */
+/** /profile: my details, photo, login & security (login email + password), notification email, change requests. */
 export function ProfileView() {
   const t = useT();
   const names = useNames();
@@ -85,9 +85,9 @@ export function ProfileView() {
 
       <ProfileForm key={p.updatedAt} profile={p} />
       <PhotoSection profile={p} />
+      <LoginSecurityCard profile={p} />
       <NotificationEmailSection profile={p} />
       <ChangeRequestsSection profile={p} />
-      <ChangePasswordForm embedded />
     </div>
   );
 }

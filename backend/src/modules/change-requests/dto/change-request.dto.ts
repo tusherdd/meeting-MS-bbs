@@ -29,12 +29,11 @@ export class CreateChangeRequestDto {
 
   @ApiPropertyOptional({
     example: 'rahim.new@bbs.gov.bd',
+    deprecated: true,
     description:
-      'Required when type = LOGIN_EMAIL. Must not be used by any account.',
+      'Not used since v1.26: type LOGIN_EMAIL is refused (400); use POST /profile/login-email.',
   })
-  @ValidateIf(
-    (o: CreateChangeRequestDto) => o.type === ChangeRequestType.LOGIN_EMAIL,
-  )
+  @IsOptional()
   @Transform(normalizeEmail)
   @IsEmail({}, { message: CHANGE_REQUEST_MESSAGES.loginEmailRequired })
   @MaxLength(254, { message: 'Email খুব দীর্ঘ।' })

@@ -121,6 +121,53 @@ export function notificationEmailChangeNoticeMail(input: {
   ]);
 }
 
+// ------------------------------------------------------------------ login email (v1.26 part C)
+
+/** To the NEW (not yet verified) login email: confirm to make it the login email. */
+export function loginEmailVerifyMail(input: {
+  nameBn: string;
+  link: string;
+  validHours: number;
+}): MailContent {
+  return renderMail('Login Email যাচাই করুন', input.nameBn, [
+    {
+      kind: 'paragraph',
+      text: 'এই ঠিকানাটিকে আপনার নতুন Login Email হিসেবে ব্যবহারের অনুরোধ করা হয়েছে। নিশ্চিত করতে নিচের বাটনে ক্লিক করুন। ক্লিক করার পর থেকে এই ঠিকানা দিয়ে Login করবেন; Password আগেরটিই থাকবে।',
+    },
+    { kind: 'button', label: 'Login Email যাচাই করুন', url: input.link },
+    {
+      kind: 'note',
+      text: `Link-টি ${input.validHours} ঘণ্টা কার্যকর থাকবে এবং একবারই ব্যবহার করা যাবে। আপনি অনুরোধ না করে থাকলে এই Email উপেক্ষা করুন।`,
+    },
+  ]);
+}
+
+/** To the OLD login email after the change was verified (fraud warning; new address masked). */
+export function loginEmailChangedNoticeMail(input: {
+  nameBn: string;
+  newEmail: string;
+  /** Bangla date and time in Asia/Dhaka, e.g. "৭ ডিসেম্বর ২০২৬, বিকাল ৩:০৫". */
+  changedAt: string;
+}): MailContent {
+  return renderMail('আপনার লগইন ইমেইল পরিবর্তন করা হয়েছে', input.nameBn, [
+    {
+      kind: 'paragraph',
+      text: 'আপনার অ্যাকাউন্টের Login Email পরিবর্তন করা হয়েছে। এই ঠিকানা দিয়ে আর Login করা যাবে না।',
+    },
+    {
+      kind: 'table',
+      rows: [
+        ['সময়', input.changedAt],
+        ['নতুন Login Email', maskEmail(input.newEmail)],
+      ],
+    },
+    {
+      kind: 'note',
+      text: 'আপনি এই পরিবর্তন না করে থাকলে দ্রুত প্রশাসকের সাথে যোগাযোগ করুন।',
+    },
+  ]);
+}
+
 // ------------------------------------------------------------------ change requests
 
 interface ChangeSummary {
@@ -195,7 +242,10 @@ export function changeRequestDecisionMail(
   );
 }
 
-/** To the old AND the new login email after an approved login-email change. */
+/**
+ * To the old AND the new login email after an approved login-email change. Not sent any more
+ * since v1.26 part C (no admin approval for the login email); kept for its tests and history.
+ */
 export function loginEmailChangedMail(input: {
   nameBn: string;
   oldEmail: string;

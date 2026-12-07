@@ -31,11 +31,18 @@ import { UserAdditionalCharge } from './user-additional-charge.entity';
   `"pendingNotificationEmail" = lower("pendingNotificationEmail")`,
 )
 @Check(
+  'CHK_users_pendingLoginEmail_lowercase',
+  `"pendingLoginEmail" = lower("pendingLoginEmail")`,
+)
+@Check(
   'CHK_users_designation_required',
   `"role" = 'SUPER_ADMIN' OR "designationId" IS NOT NULL`,
 )
 export class User extends BaseEntity {
-  /** Login id. Changed only through an approved change request. */
+  /**
+   * Login id. The officer changes it on the profile (current password + verification link to
+   * the new address, v1.26 part C); an admin may edit it directly.
+   */
   @Index('UQ_users_loginEmail', { unique: true })
   @Column({ type: 'varchar', length: 254, transformer: lowercaseTransformer })
   loginEmail!: string;
@@ -58,6 +65,21 @@ export class User extends BaseEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   notificationEmailTokenExpiresAt!: Date | null;
+
+  /** v1.26 part C: new login email waiting for its verification link to be clicked. */
+  @Column({
+    type: 'varchar',
+    length: 254,
+    nullable: true,
+    transformer: lowercaseTransformer,
+  })
+  pendingLoginEmail!: string | null;
+
+  @Column({ type: 'varchar', length: 128, nullable: true, select: false })
+  loginEmailTokenHash!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  loginEmailTokenExpiresAt!: Date | null;
 
   /** argon2id hash. Never returned by any API. */
   @Column({ type: 'varchar', length: 255, select: false })

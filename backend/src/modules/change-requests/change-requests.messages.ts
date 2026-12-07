@@ -15,6 +15,10 @@ export const CHANGE_REQUEST_MESSAGES = {
   ownRequest:
     'নিজের অনুরোধ নিজে অনুমোদন করা যাবে না। অন্য একজন প্রশাসককে অনুমোদন করতে হবে।',
   loginEmailRequired: 'নতুন Login Email দিন।',
+  loginEmailSelfService:
+    'Login Email বদলাতে এখন Change Request লাগে না। Profile-এর "লগইন ও নিরাপত্তা" অংশ থেকে নিজেই বদলান।',
+  loginEmailNotApprovable:
+    'Login Email-এর Change Request আর অনুমোদন করা যায় না; কর্মকর্তা নিজেই Profile থেকে বদলাতে পারেন।',
   designationRequired: 'নতুন পদবি নির্বাচন করুন।',
   submittedTitle: (typeLabel: string) => `নতুন Change Request: ${typeLabel}`,
   submittedBody: (name: string, typeLabel: string) =>

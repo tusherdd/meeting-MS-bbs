@@ -236,7 +236,14 @@ export function createSchemas(t: Messages) {
 
   const emailFormSchema = z.object({ email });
 
-  const loginEmailRequestSchema = z.object({ loginEmail: email });
+  /** v1.26 part C: login email change on the profile (ChangeLoginEmailDto). */
+  const loginEmailRequestSchema = z.object({
+    newEmail: email,
+    currentPassword: z
+      .string()
+      .min(1, t.validation.currentPasswordRequired)
+      .max(PASSWORD_MAX_LENGTH, t.validation.passwordTooLong),
+  });
 
   /** The designation Change Request (profile): one select, a designation must be chosen. */
   const designationRequestSchema = z.object({

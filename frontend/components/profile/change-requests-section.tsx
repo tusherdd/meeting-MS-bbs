@@ -1,9 +1,7 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import {
   RequestStatusBadge,
   changeValueText,
@@ -13,13 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { LoadingBlock } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { designationsApi, profileApi, queryKeys } from "@/lib/endpoints";
-
-import { type LoginEmailRequestValues } from "@/lib/schemas";
 import { useSchemas } from "@/lib/hooks/use-schemas";
 import { requiredFields } from "@/lib/required-fields";
 import type {
@@ -30,10 +25,13 @@ import type {
 } from "@/lib/types";
 import { useFormat, useNames, useT } from "@/providers/locale-provider";
 
-/** Login-email and designation change requests (admin approval) + my request history. */
+/**
+ * Designation change request (admin approval) + my request history. Since v1.26 part C the login
+ * email is changed in the "লগইন ও নিরাপত্তা" card (LoginEmailSection); old login email requests
+ * stay in the history.
+ */
 export function ChangeRequestsSection({ profile }: { profile: Profile }) {
-  const { loginEmailRequestSchema, designationRequestSchema } = useSchemas();
-  const req = requiredFields(loginEmailRequestSchema);
+  const { designationRequestSchema } = useSchemas();
   const reqDesignation = requiredFields(designationRequestSchema);
   const t = useT();
   const names = useNames();
@@ -53,19 +51,13 @@ export function ChangeRequestsSection({ profile }: { profile: Profile }) {
     queryFn: () => designationsApi.list(true),
   });
 
-  const emailForm = useForm<LoginEmailRequestValues>({
-    resolver: zodResolver(loginEmailRequestSchema),
-    defaultValues: { loginEmail: "" },
-  });
-
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.myChangeRequests });
 
   const create = useMutation({
     mutationFn: (input: CreateChangeRequestInput) => profileApi.createChangeRequest(input),
-    onSuccess: async (_res, input) => {
+    onSuccess: async () => {
       toast.show(t.profile.requestSent);
-      if (input.type === "LOGIN_EMAIL") emailForm.reset();
-      else setDesignationId("");
+      setDesignationId("");
       await refresh();
     },
   });
@@ -80,7 +72,6 @@ export function ChangeRequestsSection({ profile }: { profile: Profile }) {
 
   const pending = (type: ChangeRequestType) =>
     (requests.data ?? []).some((r) => r.type === type && r.status === "PENDING");
-  const lastType = create.variables?.type;
 
   const designationChoices = (designations.data ?? [])
     .filter((d) => d.id !== profile.designation?.id)
@@ -95,41 +86,7 @@ export function ChangeRequestsSection({ profile }: { profile: Profile }) {
       <CardBody className="space-y-6">
         <p className="text-sm text-slate-600">{t.profile.requestsHint}</p>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* Login email */}
-          <form
-            noValidate
-            data-testid="request-login-email-form"
-            className="space-y-3 rounded-lg border border-slate-200 p-4"
-            onSubmit={emailForm.handleSubmit((v) =>
-              create.mutate({ type: "LOGIN_EMAIL", loginEmail: v.loginEmail.trim().toLowerCase() }),
-            )}
-          >
-            <p className="text-sm text-slate-700">
-              {t.profile.loginEmail}: <span className="font-medium">{profile.loginEmail}</span>
-            </p>
-            <Input
-              id="request-login-email"
-              type="email"
-              label={t.profile.loginEmailRequest}
-              required={req.loginEmail}
-              hint={t.profile.loginEmailNote}
-              disabled={pending("LOGIN_EMAIL")}
-              error={emailForm.formState.errors.loginEmail?.message}
-              {...emailForm.register("loginEmail")}
-            />
-            {pending("LOGIN_EMAIL") && <Alert tone="info">{t.profile.pendingExists}</Alert>}
-            {create.isError && lastType === "LOGIN_EMAIL" && <ErrorAlert error={create.error} />}
-            <Button
-              type="submit"
-              disabled={pending("LOGIN_EMAIL")}
-              loading={create.isPending && lastType === "LOGIN_EMAIL"}
-              loadingText={t.common.working}
-            >
-              {t.profile.loginEmailSubmit}
-            </Button>
-          </form>
-
+        <div className="max-w-xl">
           {/* Designation */}
           <form
             noValidate
@@ -158,11 +115,11 @@ export function ChangeRequestsSection({ profile }: { profile: Profile }) {
               onChange={(e) => setDesignationId(e.target.value)}
             />
             {pending("DESIGNATION") && <Alert tone="info">{t.profile.pendingExists}</Alert>}
-            {create.isError && lastType === "DESIGNATION" && <ErrorAlert error={create.error} />}
+            {create.isError && <ErrorAlert error={create.error} />}
             <Button
               type="submit"
               disabled={!designationChosen || pending("DESIGNATION")}
-              loading={create.isPending && lastType === "DESIGNATION"}
+              loading={create.isPending}
               loadingText={t.common.working}
             >
               {t.profile.designationSubmit}
