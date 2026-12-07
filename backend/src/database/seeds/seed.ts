@@ -1,6 +1,7 @@
 /**
  * `npm run seed` — loads designations, wings, the super admin and officers (SPEC.md §11)
- * in ONE transaction, then prints a summary.
+ * in ONE transaction, then prints a summary. In production it refuses to run once users exist,
+ * unless `npm run seed -- --force` (v1.26, seed-guard.ts).
  *
  * Privacy: the CSV holds personal data. Output names rows only by source_sl / line number,
  * TypeORM query logging is OFF (a failed query would print its parameters), and database
@@ -14,7 +15,9 @@ import { validateEnv } from '../../config/env.validation';
 import { checkPasswordStrength } from '../../common/utils/password';
 import { buildDataSourceOptions } from '../typeorm-options';
 import { readOfficerCsv } from './officer-csv';
+import { User } from '../../modules/users/entities/user.entity';
 import { runSeed, type SeedSummary, type UpsertCounts } from './run-seed';
+import { checkSeedGuard } from './seed-guard';
 import { SeedDataError } from './seed-errors';
 
 const CSV_PATH = join(__dirname, 'data', 'officers.csv');
@@ -105,6 +108,16 @@ async function main(): Promise<void> {
   });
   await dataSource.initialize();
   try {
+    const guard = checkSeedGuard({
+      nodeEnv: env.NODE_ENV,
+      existingUsers: await dataSource.getRepository(User).count(),
+      argv: process.argv,
+    });
+    if (guard.warning) console.warn(`\n${guard.warning}\n`);
+    if (!guard.run) {
+      process.exitCode = 2;
+      return;
+    }
     const started = Date.now();
     const summary = await dataSource.transaction((manager) =>
       runSeed(manager, {

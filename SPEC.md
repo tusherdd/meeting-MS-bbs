@@ -1206,6 +1206,12 @@ e2e tests additionally read `backend/.env.test` (copy of the committed `.env.tes
 5. Seeds are idempotent: designations and wings are upserted; users are inserted only if their
    loginEmail does not exist yet (an existing user is never overwritten).
 6. `npm run seed` prints a summary: created / skipped / already existing, with reasons.
+7. **Production guard (v1.26):** officers are matched by login email only — neither the CSV nor `users` has a stable
+   officer / employee ID (`source_sl` is just the sheet's row number). Since officers change their own login email
+   (§6.2), a re-run on a live database could re-create an officer under the old address. So with
+   `NODE_ENV=production` the seed refuses to run once any user exists (Bangla + English warning, exit code 2) unless
+   `npm run seed -- --force` is given (it still prints the warning). Development / test and an empty production
+   database are not affected (`seeds/seed-guard.ts`).
 
 ## 12. Build order
 

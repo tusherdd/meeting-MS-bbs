@@ -19,6 +19,8 @@ Why this order:
 3. `npm run migration:run:prod` brings the database schema to the version of the new code **before** the app
    starts; it uses `dist/` and `typeorm` (a normal dependency).
 4. `npm run seed` needs the migrated tables and still needs `ts-node` → after the migration, before the prune.
+   Since v1.26 it refuses to run on a production database that already has users (officers change their own login
+   email, and the seed matches by login email); only `npm run seed -- --force` overrides that — avoid it on a live server.
    Same for `npm run users:apply-default-password`.
 5. `npm prune --omit=dev` comes **last**: it removes compilers and test tools from the server (smaller, less to
    attack). Later commands that need them start with `npm ci` again.
