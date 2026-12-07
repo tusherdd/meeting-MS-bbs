@@ -1364,6 +1364,8 @@ Migration `LoginEmailSelfService1796000000000` (users: `pendingLoginEmail`, `log
 `LOGIN_EMAIL_CHANGE_REQUEST`, `LOGIN_EMAIL_CHANGE_RESEND`, `LOGIN_EMAIL_CHANGE_CANCEL`, `LOGIN_EMAIL_CHANGED`. New message
 codes `LOGIN_EMAIL_REQUESTED`, `LOGIN_EMAIL_RESENT`, `LOGIN_EMAIL_CANCELLED`, `NO_PENDING_LOGIN_EMAIL`, `LOGIN_EMAIL_CHANGED`,
 `CHANGE_REQUEST_LOGIN_EMAIL_SELF_SERVICE`, `CHANGE_REQUEST_LOGIN_EMAIL_NOT_APPROVABLE`.
+Seed guard (2026-12-07): in production the seed refuses to run once users exist unless `--force` (§11.7).
+Tagged **v1.26.0** after testing (`docs/progress/v1.26.md`, "Test stage").
 
 ## 13. Frontend (`frontend/`)
 
