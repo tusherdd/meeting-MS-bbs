@@ -1184,6 +1184,13 @@ const bnMessages = {
   },
   /** Browser-tab titles that have no other text key. */
   /** v1.25 part 2 (SPEC.md §15): the Android app page /app and its link. */
+  /** v1.26 (SPEC.md §6.5): push notifications, only inside the Android app. */
+  push: {
+    sendTest: "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান",
+    sending: "পাঠানো হচ্ছে…",
+    testSent: "পরীক্ষামূলক বিজ্ঞপ্তি পাঠানো হয়েছে। কিছুক্ষণের মধ্যে ফোনে দেখা যাবে।",
+    testFailed: "পরীক্ষামূলক বিজ্ঞপ্তি পাঠানো যায়নি।",
+  },
   mobileApp: {
     link: "মোবাইল অ্যাপ",
     title: "মোবাইল অ্যাপ",

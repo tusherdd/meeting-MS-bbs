@@ -14,9 +14,11 @@ import { GuestContact } from '../modules/guests/entities/guest-contact.entity';
 import { MeetingGuest } from '../modules/meetings/entities/meeting-guest.entity';
 import { MeetingConflict } from '../modules/meetings/entities/meeting-conflict.entity';
 import { MeetingParticipant } from '../modules/meetings/entities/meeting-participant.entity';
+import { MeetingReminder } from '../modules/meetings/entities/meeting-reminder.entity';
 import { Meeting } from '../modules/meetings/entities/meeting.entity';
 import { MeetingNoticeFile } from '../modules/notices/entities/meeting-notice-file.entity';
 import { Notification } from '../modules/notifications/entities/notification.entity';
+import { DeviceToken } from '../modules/push/entities/device-token.entity';
 import { AppSetting } from '../modules/settings/entities/app-setting.entity';
 import { UserAdditionalCharge } from '../modules/users/entities/user-additional-charge.entity';
 import { User } from '../modules/users/entities/user.entity';
@@ -36,11 +38,13 @@ export const ENTITIES = [
   MeetingParticipant,
   MeetingConflict,
   MeetingGuest,
+  MeetingReminder,
   GuestContact,
   MeetingDecisionFile,
   MeetingNoticeFile,
   MeetingAttachment,
   Notification,
+  DeviceToken,
   EmailOutbox,
   AuditLog,
   AppSetting,

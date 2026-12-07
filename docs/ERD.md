@@ -46,6 +46,8 @@ erDiagram
     users ||--o{ notifications : "receives (CASCADE)"
     users |o--o{ audit_logs : "acts (RESTRICT)"
     users |o--o{ app_settings : "last changed by (SET NULL, v1.21)"
+    users ||--o{ device_tokens : "phones for push (CASCADE, v1.26)"
+    meetings ||--o{ meeting_reminders : "reminders sent (CASCADE, v1.26)"
 
     designations {
         varchar nameBn
@@ -242,6 +244,18 @@ erDiagram
         varchar value "max 500; never secrets"
         uuid updatedById FK "nullable"
     }
+    device_tokens {
+        uuid userId FK "indexed"
+        varchar token "unique, max 512 (FCM registration token)"
+        varchar platform "android"
+        varchar appVersion "nullable, max 40"
+        timestamptz lastSeenAt
+    }
+    meeting_reminders {
+        uuid meetingId FK
+        varchar kind "DAY_BEFORE | HOUR_BEFORE"
+        timestamptz startAt "the start time it was sent for"
+    }
 ```
 
 ## Indexes
@@ -266,6 +280,8 @@ erDiagram
 | meeting_notice_files | `UQ_meeting_notice_files_meetingId` (unique) | one uploaded notice "সভার নোটিশ" per meeting (v1.13) |
 | meeting_attachments | `IDX_meeting_attachments_meetingId` | other attachments "অন্যান্য সংযুক্তি" of a meeting (v1.17) |
 | app_settings | `UQ_app_settings_key` (unique) | one row per setting key (v1.21; storage keys v1.23) |
+| device_tokens | `UQ_device_tokens_token` (unique), `IDX_device_tokens_userId` | v1.26: a token belongs to one user (moved on re-register); my phones |
+| meeting_reminders | `UQ_meeting_reminders_meetingId_kind_startAt` (unique) | v1.26: each reminder is sent at most once (`ON CONFLICT DO NOTHING`) |
 | meeting_conflicts | `IDX_meeting_conflicts_higherMeetingId`, `IDX_meeting_conflicts_lowerMeetingId` | conflicts of a meeting (detail page, auto-resolve) |
 | meeting_conflicts | `IDX_meeting_conflicts_userId_status` | "my pending conflicts" |
 | notifications | `IDX_notifications_userId_readAt` | bell list and unread count |
@@ -311,6 +327,7 @@ erDiagram
 | `1795600000000-FileSoftDelete` | `deletedAt` (timestamptz) + `deletedReason` (varchar 30) on `meeting_decision_files`, `meeting_notice_files`, `meeting_attachments` (soft delete by the storage cleanup, v1.23) |
 | `1795700000000-GuestDirectory` | `guest_contacts` (guest directory "অতিথি তালিকা", v1.24); `meeting_guests`: designation and email nullable, + `organization`, `emailFromDirectory`, `guestContactId` (SET NULL); backfill of every existing guest, deduplicated by email, linked. `down` deletes guests without an email |
 | `1795800000000-WingAliases` | `wing_aliases` (extra names of a wing for the notice matching, v1.24 part 4): `wingId` (CASCADE, indexed), `name`, unique `nameKey` |
+| `1795900000000-PushNotifications` | v1.26 part A: `device_tokens` (user CASCADE, unique token) and `meeting_reminders` (meeting CASCADE, unique meeting + kind + startAt) |
 
 Schema changes are made only through migrations (`synchronize` is always `false`):
 `npm run migration:generate -- src/database/migrations/<Name>`, then `npm run migration:run`.

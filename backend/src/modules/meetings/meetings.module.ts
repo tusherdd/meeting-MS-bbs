@@ -10,6 +10,9 @@ import { ConflictsService } from './conflicts.service';
 import { MeetingConflict } from './entities/meeting-conflict.entity';
 import { MeetingGuest } from './entities/meeting-guest.entity';
 import { MeetingParticipant } from './entities/meeting-participant.entity';
+import { MeetingReminder } from './entities/meeting-reminder.entity';
+import { PushModule } from '../push/push.module';
+import { MeetingReminderService } from './meeting-reminder.service';
 import { Meeting } from './entities/meeting.entity';
 import { MeetingNotifierService } from './meeting-notifier.service';
 import { MeetingSchedulerService } from './meeting-scheduler.service';
@@ -23,8 +26,10 @@ import { MeetingsService } from './meetings.service';
       MeetingParticipant,
       MeetingConflict,
       MeetingGuest,
+      MeetingReminder,
       User,
     ]),
+    PushModule, // v1.26: reminders
     DecisionStorageModule,
     OfficeScopeModule,
     GuestsModule,
@@ -36,6 +41,7 @@ import { MeetingsService } from './meetings.service';
     MeetingNotifierService,
     ConflictsService,
     MeetingSchedulerService,
+    MeetingReminderService,
   ],
   exports: [MeetingsService],
 })

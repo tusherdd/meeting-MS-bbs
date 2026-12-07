@@ -21,6 +21,8 @@ export interface ApiErrorBody {
 
 // Android app (v1.25 part 2) -------------------------------------------------------------------
 export type AndroidVersion = S["AndroidVersionResponseDto"];
+/** v1.26: POST /devices/test. */
+export type PushTestResult = S["PushTestResponseDto"];
 
 // Auth -------------------------------------------------------------------------------------------
 export type Me = S["MeResponseDto"];

@@ -36,6 +36,17 @@ Paths are relative to `backend/`. Unit tests: `npm run test`. End-to-end tests: 
   - at most 2 renders run at once, with a 30 s timeout.
 - **Race safety:** advisory locks per officer in the conflict engine, and row locks on token rotation, change-request decisions and reset tokens. Tested with parallel requests (`meetings.e2e-spec.ts`).
 
+- **Push notifications (v1.26, SPEC.md §6.5):**
+  - The Firebase service-account key is a file outside the repo (`FIREBASE_SERVICE_ACCOUNT_FILE`, absolute path; Windows
+    `F:\bbs\secrets\firebase-admin.json`, SYSTEM + Administrators full control, the service account read only —
+    `deploy/windows/enable-push.ps1`). `.gitignore` blocks `firebase-admin*.json` and `google-services.json` everywhere.
+    Its content is never logged: a bad file gives one WARN naming only the problem (path not absolute, `ENOENT` /
+    `EACCES`, not JSON, not a service account, refused by Firebase).
+  - Device tokens are stored per user; `/devices` needs a login and the CSRF Origin check like every other route; a user
+    can delete only their own token; at most 10 phones per user. Logs never contain tokens.
+  - A push carries only what the bell shows (title, short text, meeting id, a website path) — never e-mails, files or
+    passwords. Guests get none. Pushes leave only after the database transaction committed. Tests map
+    `firebase-admin` to a mock, so no test can reach Firebase.
 - **AI notice reading (v1.21 part 2, SPEC.md §6.12–6.13):**
   - Off by default (setting `noticeExtractionMethod = OCR`: everything stays on our server). **When an admin turns AI on, the content of every notice read with "fill the form from the notice" is sent to Anthropic** (the PDF or the downscaled image; v1.22: no DOCX). The admin must have the **office's approval** before switching it on.
   - Only the notice is sent — never the officer list, names from our database, e-mails or the user. Officer matching always runs on our server.

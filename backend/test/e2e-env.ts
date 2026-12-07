@@ -40,6 +40,8 @@ export function loadE2eEnv(): string {
     // AppModule is imported: ConfigModule.forRoot() validates and caches the env at import time,
     // so changing process.env later in a test file has no effect.
     ANTHROPIC_API_KEY: '',
+    // v1.26: push is always off in e2e tests (firebase-admin is also mapped to a mock).
+    FIREBASE_SERVICE_ACCOUNT_FILE: '',
   });
   // Already checked against the dev DB_NAME above; inside the test process DB_NAME IS the test
   // database, so the variable is not needed any more (and would fail the env schema check).

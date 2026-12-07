@@ -12,7 +12,8 @@ import {
   type ReactNode,
 } from "react";
 import { isApiError, onSessionExpired } from "@/lib/api";
-import { authApi, queryKeys } from "@/lib/endpoints";
+import { authApi, devicesApi, queryKeys } from "@/lib/endpoints";
+import { forgetAppDevice } from "@/lib/push-bridge";
 import { isAdmin } from "@/lib/roles";
 import type { LoginResponse, Me } from "@/lib/types";
 
@@ -96,6 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     loggingOut.current = true;
+    // v1.26: inside the Android app, stop this phone's push for this user first (needs the session).
+    await forgetAppDevice(devicesApi.remove);
     try {
       await authApi.logout();
     } catch {

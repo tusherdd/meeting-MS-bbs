@@ -8,6 +8,7 @@ import { type ReportWhen, whenFileKey, whenKey, whenQuery } from "./report-range
 import { api, apiDownload, apiUpload, apiUrl } from "./api";
 import type {
   AndroidVersion,
+  PushTestResult,
   AdminStats,
   AppSettings,
   UpdateAppSettingsInput,
@@ -468,6 +469,14 @@ export const guestContactsApi = {
     api<GuestContact>("/guest-contacts/merge", { method: "POST", body: { keepId, removeId } }),
   remove: (contactId: string) =>
     api<void>(`/guest-contacts/${id(contactId)}`, { method: "DELETE" }),
+};
+
+// Push notifications in the Android app (v1.26) ------------------------------------------------
+export const devicesApi = {
+  /** Forget this phone (logout inside the app); the app registers it itself after login. */
+  remove: (token: string) => api<void>("/devices", { method: "DELETE", body: { token } }),
+  /** "পরীক্ষামূলক বিজ্ঞপ্তি" to my own phones. */
+  test: () => api<PushTestResult>("/devices/test", { method: "POST" }),
 };
 
 // Admin ------------------------------------------------------------------------------------------

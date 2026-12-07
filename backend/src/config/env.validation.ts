@@ -96,6 +96,13 @@ export interface EnvVars {
   ANDROID_APP_NOTES: string;
   /** Folder holding bbs-meeting.apk (Windows default F:\bbs\app-downloads). */
   APP_DOWNLOADS_DIR: string;
+
+  /**
+   * v1.26 (SPEC.md §6.5): absolute path of the Firebase service-account JSON for push
+   * notifications. Optional: unset or unreadable = push disabled (one startup warning), the rest
+   * of the app works. Secret file: its content is never logged.
+   */
+  FIREBASE_SERVICE_ACCOUNT_FILE?: string;
 }
 
 const MIN_SECRET_LENGTH = 32;
@@ -295,6 +302,9 @@ const envSchema = Joi.object<EnvVars>({
     .trim()
     .empty('')
     .default(DEFAULT_APP_DOWNLOADS_DIR),
+
+  // v1.26: push notifications (optional; checked at startup by PushModule, never fatal).
+  FIREBASE_SERVICE_ACCOUNT_FILE: Joi.string().trim().empty('').optional(),
 });
 
 /**

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { PushService } from '../push/push.service';
 import {
   DatabaseHealthDto,
   HealthResponseDto,
@@ -9,7 +10,10 @@ import {
 export class HealthService {
   private readonly logger = new Logger(HealthService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly push: PushService,
+  ) {}
 
   async check(): Promise<HealthResponseDto> {
     const database = await this.pingDatabase();
@@ -18,6 +22,7 @@ export class HealthService {
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.round(process.uptime()),
       database,
+      push: this.push.enabled ? 'enabled' : 'disabled',
     };
   }
 

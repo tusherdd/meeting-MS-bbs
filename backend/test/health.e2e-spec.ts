@@ -29,6 +29,7 @@ describe('Health (e2e)', () => {
     expect(res.body).toMatchObject({
       status: 'ok',
       database: { status: 'up' },
+      push: 'disabled', // v1.26: never enabled in e2e tests (test/e2e-env.ts)
     });
   });
 

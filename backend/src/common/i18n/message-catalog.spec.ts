@@ -12,6 +12,7 @@ import { GUEST_CONTACT_MESSAGES } from '../../modules/guests/guests.messages';
 import { MEETING_MESSAGES } from '../../modules/meetings/meetings.messages';
 import { NOTICE_EXTRACT_MESSAGES } from '../../modules/notice-extract/notice-extract.messages';
 import { PROFILE_MESSAGES } from '../../modules/profile/profile.messages';
+import { PUSH_MESSAGES } from '../../modules/push/push.messages';
 import { SETTINGS_MESSAGES } from '../../modules/settings/settings.messages';
 import { USER_MESSAGES } from '../../modules/users/users.messages';
 import { WING_MESSAGES } from '../../modules/wings/wings.messages';
@@ -103,6 +104,7 @@ describe('API message catalog (v1.6)', () => {
       MEETING_MESSAGES,
       NOTICE_EXTRACT_MESSAGES,
       PROFILE_MESSAGES,
+      PUSH_MESSAGES,
       SETTINGS_MESSAGES,
       USER_MESSAGES,
       WING_MESSAGES,

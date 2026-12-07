@@ -51,3 +51,7 @@ backend/storage/
 mobile/android/key.properties
 *.jks
 *.keystore
+
+# v1.26: Firebase files (push notifications) — never commit them, anywhere in the repo
+firebase-admin*.json
+google-services.json

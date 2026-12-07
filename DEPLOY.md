@@ -586,3 +586,41 @@ copy করবেন না)। `C:\bbs\app\backend\.env` না পেলে sc
   versionCode** দিয়ে build করে আবার প্রকাশ করুন।
 - **Self-signed certificate বদলালে** তার আগে নতুন pin দিয়ে নতুন APK প্রকাশ করুন (`mobile/README.md`), নইলে অ্যাপ
   সংযোগ করবে না।
+
+## B15. পুশ বিজ্ঞপ্তি (Push notifications, v1.26)
+
+অ্যাপ ব্যবহারকারী officer রা bell / email এর সাথে ফোনেও বিজ্ঞপ্তি পান: সভার আমন্ত্রণ, সময় / স্থান পরিবর্তন, বাতিল,
+তালিকা থেকে বাদ, সভাপতি, কনকারেন্ট সভা, কার্যবিবরণী আপলোড, change request, storage সতর্কতা — আর সভার আগের reminder
+(২৪ ঘণ্টা আগে ও ১ ঘণ্টার মধ্যে; শুধু push, email নয়)। অতিথিরা push পান না। পুশ বন্ধ থাকলেও বাকি সব আগের মতো চলে।
+
+**দরকার:** সার্ভার থেকে বাইরে HTTPS (port 443) — `fcm.googleapis.com` আর `oauth2.googleapis.com`। Firewall / proxy তে
+এই দুটো খোলা না থাকলে push যাবে না (script টা পরীক্ষা করে সতর্ক করে)।
+
+**১. Firebase console এ (একবার):** Project settings → Service accounts → "Generate new private key"। একটা JSON
+ফাইল নামবে (`…-firebase-adminsdk-….json`)। এটা **secret**: email / chat / git এ দেবেন না। (`google-services.json`
+অ্যাপের ফাইল, সার্ভারে লাগে না।)
+
+**২. সার্ভারে:** JSON টা RDP drive দিয়ে আনুন, তারপর Administrator PowerShell এ:
+
+```powershell
+cd C:\bbs\app\deploy\windows
+.\enable-push.ps1 -JsonPath C:\Users\<admin>\Desktop\<downloaded-key>.json
+# তারপর Desktop এর ফাইলটা মুছে দিন (Recycle Bin খালি করুন)
+```
+
+Script যা করে (কোনো check ব্যর্থ হলে কিছুই বদলায় না):
+1. ফাইলটা সত্যিই service-account key কিনা দেখে (ভেতরের কিছু দেখায় না, শুধু project id)।
+2. `F:\bbs\secrets\firebase-admin.json` এ copy করে অনুমতি দেয়: SYSTEM ও Administrators পুরো, `bbsmeeting` শুধু **পড়া**।
+3. `.env` এর backup (`F:\bbs\secrets\backend.env.before-push-<সময়>`) নিয়ে `C:\bbs\app\backend\.env` এ বসায়
+   `FIREBASE_SERVICE_ACCOUNT_FILE=F:/bbs/secrets/firebase-admin.json` (UTF-8 BOM ছাড়া)।
+4. `fcm.googleapis.com` ও `oauth2.googleapis.com` এ port 443 খোলা কিনা দেখে (না হলে শুধু সতর্কবার্তা)।
+5. `bbs-meeting-api` restart করে `GET /api/v1/health` দেখে: `"push": "enabled"` হলে সবুজ **ENABLED**।
+
+**৩. যাচাই:** ফোনে অ্যাপ খুলে লগইন করুন → উপরের profile icon → "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান"। কয়েক সেকেন্ডে ফোনে
+"পরীক্ষামূলক বিজ্ঞপ্তি" আসবে। "কোনো ফোন নিবন্ধিত নেই" এলে অ্যাপ থেকে logout করে আবার লগইন করুন।
+
+- **DISABLED দেখালে:** log এ (`F:\bbs\logs\bbs-meeting-api*.log`) "Push notifications disabled: …" লাইনটা কারণ বলে
+  (যেমন `cannot be read (EACCES)` = অনুমতি, `is not valid JSON` = ভুল ফাইল)। ফাইলের ভেতরের কিছু log এ লেখা হয় না।
+- **Key বদলানো / বাতিল:** Firebase console এ নতুন key বানিয়ে আবার `enable-push.ps1` চালান, তারপর পুরোনো key টা console
+  থেকে delete করুন। পুশ বন্ধ করতে: `.env` এ `FIREBASE_SERVICE_ACCOUNT_FILE=` খালি করে service restart।
+- Backup (B13) এ `F:\bbs\secrets` নেই; key হারালে console থেকে নতুন key বানালেই হয়।

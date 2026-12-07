@@ -590,6 +590,157 @@
         ]
       }
     },
+    "/api/v1/devices": {
+      "post": {
+        "description": "Called by the Android app after login. A token known for another user is moved to me (shared phone / account switch).",
+        "operationId": "DevicesController_register",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Invalid token, platform or app version"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register this phone for push notifications",
+        "tags": [
+          "Devices"
+        ]
+      },
+      "delete": {
+        "description": "Only my own token is removed; an unknown token is not an error.",
+        "operationId": "DevicesController_unregister",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnregisterDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Removed (or was not registered)"
+          },
+          "400": {
+            "description": "Invalid token"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Forget this phone (logout in the app)",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/api/v1/devices/test": {
+      "post": {
+        "description": "For checking that push works on this phone. At most 5 per minute.",
+        "operationId": "DevicesController_sendTest",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No phone is registered for me"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "502": {
+            "description": "Firebase did not accept the message"
+          },
+          "503": {
+            "description": "Push is not enabled on this server"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send \"পরীক্ষামূলক বিজ্ঞপ্তি\" to my own phones",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "description": "Sets httpOnly cookies and returns the access token. In Swagger: copy `accessToken` → \"Authorize\".\n\n**No account lock.** After 5 consecutive failures for an email, every further attempt is answered\nonly after a delay: 2 s, 4 s, 8 s, 16 s, then 30 s (max). The delay applies before the password is\nchecked (also to a correct one) and equally to emails without an account. A successful login\nresets the counter.",
@@ -6365,6 +6516,67 @@
           "updated"
         ]
       },
+      "RegisterDeviceDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Firebase Cloud Messaging registration token of this phone",
+            "example": "dQw4w9WgXcQ:APA91bH...",
+            "minLength": 20,
+            "maxLength": 512
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android"
+            ],
+            "example": "android"
+          },
+          "appVersion": {
+            "type": "string",
+            "description": "App versionName, e.g. 1.0.2",
+            "example": "1.0.2",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ]
+      },
+      "UnregisterDeviceDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token given to POST /devices",
+            "example": "dQw4w9WgXcQ:APA91bH..."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "PushTestResponseDto": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "number",
+            "example": 1,
+            "description": "My registered phones"
+          },
+          "sent": {
+            "type": "number",
+            "example": 1,
+            "description": "Phones Firebase accepted the message for"
+          }
+        },
+        "required": [
+          "devices",
+          "sent"
+        ]
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
@@ -11672,13 +11884,23 @@
           },
           "database": {
             "$ref": "#/components/schemas/DatabaseHealthDto"
+          },
+          "push": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ],
+            "example": "enabled",
+            "description": "v1.26: push notifications to the Android app (FIREBASE_SERVICE_ACCOUNT_FILE usable at startup)"
           }
         },
         "required": [
           "status",
           "timestamp",
           "uptimeSeconds",
-          "database"
+          "database",
+          "push"
         ]
       }
     }

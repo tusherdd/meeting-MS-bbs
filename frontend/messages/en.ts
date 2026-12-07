@@ -1191,6 +1191,13 @@ export const en: Messages = {
     },
   },
   /** v1.25 part 2 (SPEC.md §15): the Android app page /app and its link. */
+  /** v1.26 (SPEC.md §6.5): push notifications, only inside the Android app. */
+  push: {
+    sendTest: "Send a test notification",
+    sending: "Sending…",
+    testSent: "Test notification sent. It should appear on the phone shortly.",
+    testFailed: "The test notification could not be sent.",
+  },
   mobileApp: {
     link: "Mobile app",
     title: "Mobile app",

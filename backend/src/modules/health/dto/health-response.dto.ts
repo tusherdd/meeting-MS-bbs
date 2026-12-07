@@ -25,4 +25,12 @@ export class HealthResponseDto {
 
   @ApiProperty({ type: DatabaseHealthDto })
   database!: DatabaseHealthDto;
+
+  @ApiProperty({
+    enum: ['enabled', 'disabled'],
+    example: 'enabled',
+    description:
+      'v1.26: push notifications to the Android app (FIREBASE_SERVICE_ACCOUNT_FILE usable at startup)',
+  })
+  push!: 'enabled' | 'disabled';
 }

@@ -118,6 +118,20 @@ nothing leaves the office) or "AI" (Anthropic, `@anthropic-ai/sdk`, more accurat
 - Any AI error (no key, timeout, network, rate / spend limit, invalid JSON) falls back to the local OCR automatically;
   the form then shows "AI ব্যবহার করা যায়নি, নিজস্ব OCR দিয়ে পড়া হয়েছে।". The same file is not sent twice within an hour.
 
+### Push notifications to the Android app (optional, v1.26)
+
+Every bell notification also goes to the officer's phone (Firebase Cloud Messaging), plus push-only meeting
+reminders (a day before and within the last hour). Without a key push is simply off and everything else works.
+- Get a service-account key: Firebase console → Project settings → Service accounts → Generate new private key.
+  Keep it **outside the repo**, e.g. `~/bbs-keys/firebase-admin.json` (`.gitignore` also blocks `firebase-admin*.json`
+  and `google-services.json`, but never put it in the project folder).
+- In `backend/.env` write the **expanded absolute path** (dotenv does not expand `~`):
+  `FIREBASE_SERVICE_ACCOUNT_FILE=/Users/<you>/bbs-keys/firebase-admin.json` (print yours with `echo ~/bbs-keys/firebase-admin.json`).
+- Restart `npm run start:dev`: the log says "Push notifications enabled", and `GET /api/v1/health` shows `"push": "enabled"`.
+  An unset or unreadable path logs one "Push notifications disabled: …" warning (never the file content).
+- Test from the app (user menu → "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান") or Swagger: `POST /api/v1/devices` with a real app token,
+  then `POST /api/v1/devices/test`. Tests never call Firebase (`firebase-admin` is mapped to `backend/test/mocks/`).
+
 First login: `admin@bbs.gov.bd` with `SEED_SUPER_ADMIN_PASSWORD`; the app then asks for a new password.
 Officers log in with their official email and the office default password (`DEFAULT_OFFICER_PASSWORD`).
 
@@ -209,6 +223,7 @@ npm run build                             # output: .next/standalone (v1.22.1: a
 | `DEFAULT_OFFICER_PASSWORD` | the office default officer password (letters + digits, ≥ 8). Never commit or mail it |
 | `ANTHROPIC_API_KEY` | optional (v1.21 part 2): only when the office approved AI notice reading; empty = AI unavailable. Never commit it |
 | `NOTICE_AI_MODEL`, `NOTICE_AI_TIMEOUT_MS` | defaults `claude-haiku-5-5` / `30000` |
+| `FIREBASE_SERVICE_ACCOUNT_FILE` | optional (v1.26): absolute path of the Firebase service-account JSON for push; readable only by the service user; empty = push off. Needs outbound HTTPS to `fcm.googleapis.com` and `oauth2.googleapis.com` |
 
 The API refuses to start with unsafe production settings (weak secrets, http URLs, localhost in CORS,
 `MAIL_DRY_RUN` not set, Swagger without basic auth).

@@ -80,6 +80,7 @@ export function decisionUploadedNotice(meeting: { id: string; title: string }) {
     title: `সভা কার্যবিবরণী: ${meeting.title}`,
     body: `"${meeting.title}" সভার কার্যবিবরণী আপলোড করা হয়েছে।`,
     link: `/meetings/${meeting.id}/decision`,
+    push: { meetingId: meeting.id }, // v1.26: phone text = title + body above
   };
 }
 

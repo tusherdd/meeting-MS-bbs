@@ -47,10 +47,11 @@ There is no separate database project: TypeORM entities, migrations and seeds ar
 | Auth | JWT access + refresh tokens, passwords hashed with argon2id |
 | API docs | Swagger (OpenAPI) at `/api/docs` |
 | Mail | Nodemailer over SMTP (settings in `.env`), sent through a DB outbox |
-| Scheduling | `@nestjs/schedule` (outbox worker every minute, daily outbox cleanup, meeting auto-complete every 15 min, v1.23: storage cleanup 02:00 Asia/Dhaka + hourly storage warning check); off when `SCHEDULER_ENABLED=false`. A job never crashes the app or blocks other jobs; a temporary DB connection error is logged once as a short WARN and retried on the next tick (`common/scheduling/scheduled-job.ts`) |
+| Scheduling | `@nestjs/schedule` (outbox worker every minute, daily outbox cleanup, meeting auto-complete every 15 min, v1.23: storage cleanup 02:00 Asia/Dhaka + hourly storage warning check, v1.26: meeting reminders every 5 min); off when `SCHEDULER_ENABLED=false`. A job never crashes the app or blocks other jobs; a temporary DB connection error is logged once as a short WARN and retried on the next tick (`common/scheduling/scheduled-job.ts`) |
 | Tests | Jest unit tests (mocks) + e2e tests on a separate database `DB_NAME_TEST` (`backend/.env.test`) |
 | PDF | Puppeteer (HTML → PDF) — required so Bangla text shapes correctly; fonts embedded from `backend/assets/fonts/`: **NikoshBAN** for Bangla, **Tinos** for English (no internet fonts, §13.10) |
 | OCR (v1.21) | `tesseract.js` (WASM, `ben`+`eng` traineddata in `backend/assets/tessdata/`, Apache-2.0), `pdfjs-dist` (legacy Node build), `@napi-rs/canvas` (render fallback) — npm only (v1.22: `mammoth` / DOCX removed), no system tools (§6.12) |
+| Push (v1.26, optional) | `firebase-admin` (Firebase Cloud Messaging) — only `modules/push/firebase-sender.ts` imports it; tests map it to `backend/test/mocks/firebase-admin.ts` |
 | AI notice reading (v1.21 part 2, optional) | `@anthropic-ai/sdk` (structured output), `zod` (reply validation) — §6.12, §6.13 |
 | Frontend | Next.js (App Router), TypeScript, Tailwind CSS |
 | Timezone | Store `timestamptz` (UTC). Display and compute "today/week/month" in `Asia/Dhaka`. |
@@ -88,7 +89,8 @@ backend/
 │       ├── attachments/         other attachments "অন্যান্য সংযুক্তি" (v1.17, §6.11)
 │       ├── notice-extract/      fill the meeting form from the notice (v1.21, §6.12): extractors (OCR / AI), OCR, parser, matching
 │       ├── settings/            app-wide settings, key-value table app_settings (v1.21 part 2, §6.13)
-│       ├── notifications/       NotificationsService.notify + channels (in-app, e-mail)
+│       ├── notifications/       NotificationsService.notify + channels (in-app, e-mail, v1.26 push)
+│       ├── push/                v1.26: device tokens, Firebase sender, /devices API, AfterCommit
 │       ├── mail/                outbox entity, worker, templates, admin outbox API
 │       ├── reports/             summaries + PDF (Puppeteer)
 │       ├── admin/               dashboard stats
@@ -296,6 +298,29 @@ meeting **E** that shares at least one officer (v1.12, owner decision 2026-11-19
 - Mail templates: one Bangla HTML layout (BBS header, footer "এটি স্বয়ংক্রিয় বার্তা, উত্তর দেবেন না") with a
   plain-text version; all user-provided text is HTML-escaped. **No mail ever contains a password.**
 - Channel code is pluggable (`NotificationChannel` interface) so SMS/WhatsApp can be added later.
+- **Push to the Android app (v1.26 part A, owner request 2026-12-07):** a third channel `PUSH` (`PushChannel`).
+  - **One hook:** `NotificationsService.notify()` adds `PUSH` whenever `IN_APP` is among the channels, so every bell
+    notification also goes to the officer's phones (invitation, change, removed, cancelled, chair, concurrent meeting,
+    minutes uploaded, change requests, storage warnings). E-mail-only messages (account / password mails) never become
+    a push. Guest officers get no push (they are mailed directly, never through `notify()`). Inactive users get nothing.
+  - **After commit:** meeting notices run inside the meeting's transaction; the push is queued on that transaction
+    (`modules/push/after-commit.ts`, a TypeORM subscriber) and sent in the background only after COMMIT — dropped on
+    ROLLBACK. Firebase errors never block or fail the action; one short WARN line, never a token.
+  - **Message:** Bangla title + short body (meeting title, date/time, venue — one per line; other messages: the bell
+    title + the body shortened to 240 characters); `data` `{ type, meetingId?, url }` (`url` = the bell link, else
+    `/notifications`); Android channel `meetings`, priority high. `sendEachForMulticast` in batches of 500; tokens
+    Firebase calls unregistered / invalid are deleted.
+  - **Reminders (push only, no bell entry, no e-mail):** `MeetingReminderService`, cron every 5 min, SCHEDULED meetings,
+    to their officers (organizer, chair, members): "সভার রিমাইন্ডার" when the start is more than 1 h and at most 24 h
+    away and the meeting was created at least 24 h before its start; "সভা শীঘ্রই শুরু হবে" when it starts within the
+    hour. Idempotent: a row in `meeting_reminders` (unique meetingId + kind + startAt) is inserted with `ON CONFLICT DO
+    NOTHING` before sending, so a reminder goes out at most once, also across restarts; a new start time gets new
+    reminders. Off when push is disabled or `SCHEDULER_ENABLED=false`.
+  - **Config:** `FIREBASE_SERVICE_ACCOUNT_FILE` (absolute path, optional). Unset / unreadable / not a service-account
+    file → push disabled, one startup WARN naming the problem (never the content); `GET /health` shows `push`.
+  - **Devices:** one row per phone token; registering a token known for another user moves it (shared phone / account
+    switch); at most 10 phones per user (least recently seen removed). Logout inside the app removes the token first
+    (§15).
 
 ### 6.6 Reports
 - Periods: `day`, `week` (Sunday–Saturday), `month`, `year` (Jan–Dec). All in Asia/Dhaka.
@@ -847,6 +872,10 @@ All tables have `id` (uuid), `createdAt`, `updatedAt`.
 - **email_outbox**: to, subject, html (nullable, purged after sending), text (plain-text version, purged too),
   status (`PENDING` | `SENT` | `FAILED`), attempts, lastError, nextAttemptAt, sentAt
 - **audit_logs**: actorId, action, entityType, entityId, before (json), after (json), ip, createdAt
+- **device_tokens** (v1.26, §6.5): userId (→ users, CASCADE, indexed), token (unique, max 512), platform (`android`),
+  appVersion (max 40, nullable), lastSeenAt
+- **meeting_reminders** (v1.26, §6.5): meetingId (→ meetings, CASCADE), kind (`DAY_BEFORE` | `HOUR_BEFORE`), startAt —
+  unique (meetingId, kind, startAt)
 - **app_settings** (v1.21 part 2, §6.13): key (unique, max 100), value (max 500), updatedById (→ users, SET NULL) — never secrets;
   v1.23 storage keys (§6.14)
 
@@ -975,6 +1004,13 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 |---|---|---|---|
 | GET | `/app/android-version` | 🔓 | `{ versionCode, versionName, apkUrl, minSupportedVersionCode, notes, apkSize }` from `ANDROID_APP_*`; 404 when not published |
 | GET | `/app/android.apk` | 🔓 | Streams `APP_DOWNLOADS_DIR/bbs-meeting.apk` (fixed name); 404 when not published |
+
+### Devices — push notifications (v1.26, §6.5)
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/devices` | 👤 | `{ token, platform: "android", appVersion? }` → 204; upsert for me (a token of another user moves to me) |
+| DELETE | `/devices` | 👤 | `{ token }` → 204; removes only my own token (logout in the app) |
+| POST | `/devices/test` | 👤 | "পরীক্ষামূলক বিজ্ঞপ্তি" to my phones → `{ devices, sent }`; 503 push off, 404 no phone, 502 not accepted; 5/min |
 
 ### Admin
 | Method | Path | Access | Purpose |
@@ -1117,6 +1153,8 @@ ANDROID_APP_VERSION_CODE=        # v1.25, optional: versionCode of that APK (emp
 ANDROID_APP_VERSION_NAME=        # e.g. 1.0.1 (default: the version code)
 ANDROID_APP_MIN_VERSION_CODE=    # builds below must update (0 / empty = none; ≤ ANDROID_APP_VERSION_CODE)
 ANDROID_APP_NOTES=               # release notes for the update dialog (≤ 1000 characters)
+
+FIREBASE_SERVICE_ACCOUNT_FILE=   # v1.26, optional: ABSOLUTE path of the Firebase service-account JSON (push); empty = push off
 ```
 
 Production values: `deploy/backend.env.production.example` (v1.22.1, same names as `backend/.env.example`, no real
@@ -1281,6 +1319,14 @@ the CSP `connect-src 'self'` blocks `fetch(blob:)`; in-app PDF / image viewer wi
 `sr-only` column labels widened the page on phones); the panel's close button "বন্ধ করুন" in Bangla; publish the arm64
 release APK (about 27 MB; universal about 72 MB). No migration, no new message code.
 Tagged **v1.25.0** after testing (`docs/progress/v1.25.md`, "Test stage").
+
+Release **v1.26** part A (2026-12-07, no tag): push notifications — backend + frontend (§6.5): `PushChannel` on every bell
+notification, push-only meeting reminders, `/devices` API, logout in the app removes the phone's token, the in-app
+"পরীক্ষামূলক বিজ্ঞপ্তি পাঠান" button, `deploy/windows/enable-push.ps1` + DEPLOY.md B15. Migration
+`PushNotifications1795900000000` (tables `device_tokens`, `meeting_reminders`). New env `FIREBASE_SERVICE_ACCOUNT_FILE`.
+New message codes: `PUSH_TOKEN_INVALID`, `PUSH_PLATFORM_INVALID`, `PUSH_APP_VERSION_INVALID`, `PUSH_DISABLED`,
+`PUSH_NO_DEVICE`, `PUSH_TEST_FAILED`; notification type `MEETING_REMINDER` (push only); `GET /health` gains `push`.
+Part B: the app side (§15).
 
 ## 13. Frontend (`frontend/`)
 
@@ -2163,6 +2209,13 @@ truth and website features are never re-built in Flutter. Details and commands: 
 - Frontend: public page `/app` "মোবাইল অ্যাপ" (name, version, size, "অ্যাপ ডাউনলোড করুন" as a same-origin link, install
   steps incl. "Install unknown apps"; 404 → "অ্যাপ এখনো প্রকাশ হয়নি"). The "মোবাইল অ্যাপ" link on the login page and in the user
   menu appears only when the user agent says Android and does not contain `BBSMeetingApp` (`lib/mobile-app.ts`).
+- **Push (v1.26):** part A (server + website) is done; the app side is part B. Contract for part B:
+  - bridge handler `bbsPushToken` → `{ ok: true, token }` or `{ ok: false }`; the website calls it only on logout
+    (`frontend/lib/push-bridge.ts`, 2 s timeout) and then `DELETE /api/v1/devices { token }`;
+  - the app registers its token itself after login and on token refresh: `POST /api/v1/devices { token, platform:
+    "android", appVersion }` with the WebView's cookies (same origin, so the CSRF Origin check passes);
+  - Android notification channel id `meetings` (high importance); a tap opens `data.url` (a path on the website);
+  - the user menu shows "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান" only inside the app (`BBSMeetingApp` in the user agent).
 - Publishing an APK: DEPLOY.md B14 (`deploy/windows/publish-apk.ps1`); versionCode must always increase.
 - Permissions: INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES, storage only on Android 7–9 (maxSdkVersion 28).
   No location, no CAMERA (the file chooser uses the camera app). No backup of app data (login cookies).

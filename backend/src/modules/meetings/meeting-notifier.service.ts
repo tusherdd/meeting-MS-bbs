@@ -77,6 +77,23 @@ function detailLines(m: MeetingInfo): string[] {
   ];
 }
 
+/**
+ * v1.26: the short phone text (SPEC.md §6.5): meeting title, date/time, venue — one per line.
+ * Also used by the reminders (MeetingReminderService).
+ */
+export function pushSummary(m: {
+  title: string;
+  startAt: Date;
+  endAt: Date;
+  room: string | null;
+}): string {
+  return [
+    m.title,
+    formatDhakaRange(m.startAt, m.endAt),
+    m.room ? `স্থান: ${m.room}` : NO_VENUE_BN,
+  ].join('\n');
+}
+
 /** "রহিম", "রহিম ও করিম", "রহিম, করিম ও জামাল" */
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join('');
@@ -110,6 +127,7 @@ export class MeetingNotifierService {
           ...detailLines(m),
         ].join('\n'),
         link: link(m.id),
+        push: { title: 'সভার আমন্ত্রণ', body: pushSummary(m), meetingId: m.id },
       },
       undefined,
       manager,
@@ -134,6 +152,11 @@ export class MeetingNotifierService {
           ...detailLines(m),
         ].join('\n'),
         link: link(m.id),
+        push: {
+          title: 'সভায় পরিবর্তন',
+          body: pushSummary(m),
+          meetingId: m.id,
+        },
       },
       undefined,
       manager,
@@ -156,6 +179,12 @@ export class MeetingNotifierService {
           organizerLine(m),
         ].join('\n'),
         link: null, // they can no longer open the meeting
+        push: {
+          title: 'সভা থেকে বাদ',
+          body: `${m.title}\n${formatDhakaRange(m.startAt, m.endAt)}`,
+          meetingId: m.id,
+          url: '/notifications',
+        },
       },
       undefined,
       manager,
@@ -180,6 +209,11 @@ export class MeetingNotifierService {
           organizerLine(m),
         ].join('\n'),
         link: link(m.id),
+        push: {
+          title: 'সভা বাতিল',
+          body: `${m.title}\n${formatDhakaRange(m.startAt, m.endAt)}`,
+          meetingId: m.id,
+        },
       },
       undefined,
       manager,
@@ -202,6 +236,11 @@ export class MeetingNotifierService {
         title: `সভাপতি: ${m.title}`,
         body: `আপনাকে “${m.title}” সভার সভাপতি করা হয়েছে, তাই সভাটি আপনার পদবির অগ্রাধিকার পেয়েছে। (${formatDhakaRange(m.startAt, m.endAt)})`,
         link: link(m.id),
+        push: {
+          title: 'সভাপতির দায়িত্ব',
+          body: pushSummary(m),
+          meetingId: m.id,
+        },
       },
       undefined,
       manager,
@@ -250,6 +289,7 @@ export class MeetingNotifierService {
           title: `সময় কনফ্লিক্ট: ${lower.title}`,
           body: `সময় কনফ্লিক্ট: একই সময়ে ${whose} ${designation} মহোদয়ের সাথে ${other} আছে (${when})। ${choice}`,
           link: link(lower.id),
+          push: { meetingId: lower.id },
         },
         undefined,
         manager,

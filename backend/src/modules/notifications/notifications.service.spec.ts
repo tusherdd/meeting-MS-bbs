@@ -109,4 +109,38 @@ describe('NotificationsService.notify', () => {
     await service.notify([], message);
     expect(userRepo.find).not.toHaveBeenCalled();
   });
+
+  it('v1.26: every bell message also goes to PUSH; e-mail-only messages do not', async () => {
+    const { userRepo, notificationRepo, mail, manager } = setup();
+    const push = {
+      name: ChannelName.PUSH,
+      deliver: jest
+        .fn<Promise<void>, [unknown, unknown, unknown]>()
+        .mockResolvedValue(undefined),
+    };
+    const service = new NotificationsService(
+      {} as unknown as Repository<Notification>,
+      [
+        new InAppChannel(),
+        new EmailChannel(
+          mail as unknown as MailService,
+          {
+            get: () => 'http://localhost:3000',
+          } as unknown as ConfigService<EnvVars, true>,
+        ),
+        push,
+      ],
+      { manager } as unknown as DataSource,
+    );
+    await service.notify(['u1'], message); // bell + e-mail
+    await service.notify(['u1'], message, [ChannelName.IN_APP]); // bell only (minutes upload)
+    expect(push.deliver).toHaveBeenCalledTimes(2);
+    expect(push.deliver.mock.calls[0][2]).toBe(manager); // same transaction as the bell
+    await service.notify(['u1'], message, [ChannelName.EMAIL]); // account mails
+    expect(push.deliver).toHaveBeenCalledTimes(2);
+    await service.notify(['u1'], message, [ChannelName.PUSH]); // reminders
+    expect(push.deliver).toHaveBeenCalledTimes(3);
+    expect(notificationRepo.insert).toHaveBeenCalledTimes(2);
+    expect(userRepo.find).toHaveBeenCalled();
+  });
 });

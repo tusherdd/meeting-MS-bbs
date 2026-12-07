@@ -22,7 +22,8 @@ import { Notification } from './entities/notification.entity';
 export const ALL_CHANNELS = [ChannelName.IN_APP, ChannelName.EMAIL] as const;
 
 /**
- * Single entry point for telling users something (SPEC.md §6.5): bell and/or e-mail.
+ * Single entry point for telling users something (SPEC.md §6.5): bell and/or e-mail, and
+ * (v1.26) push to the Android app together with every bell notification.
  * Inactive users are skipped. Pass `manager` to deliver inside the caller's transaction, so a
  * rolled-back action never leaves a notification or mail behind.
  */
@@ -53,12 +54,27 @@ export class NotificationsService {
         select: { id: true, nameBn: true, notificationEmail: true },
         where: { id: In(ids), isActive: true },
       });
-    for (const name of new Set(channels)) {
+    for (const name of this.effectiveChannels(channels)) {
       const channel = this.channels.get(name);
       if (!channel)
         throw new Error(`Notification channel ${name} is not registered`);
       await channel.deliver(recipients, message, manager);
     }
+  }
+
+  /**
+   * v1.26 (SPEC.md §6.5): every bell notification also goes to the officer's phone, so push
+   * follows the bell with no change at the call sites (bell + e-mail, bell only, reminders with
+   * PUSH alone). E-mail-only messages (account / password mails) never become a push.
+   */
+  private effectiveChannels(
+    channels: readonly ChannelName[],
+  ): Set<ChannelName> {
+    const wanted = new Set(channels);
+    if (wanted.has(ChannelName.IN_APP) && this.channels.has(ChannelName.PUSH)) {
+      wanted.add(ChannelName.PUSH);
+    }
+    return wanted;
   }
 
   // ---------------------------------------------------------------- the user's own bell

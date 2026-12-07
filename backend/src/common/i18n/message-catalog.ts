@@ -1075,6 +1075,31 @@ export const MESSAGE_CATALOG = {
     bn: 'অ্যাপ এখনো প্রকাশ হয়নি।',
     en: 'The app has not been published yet.',
   },
+  // v1.26 part A (SPEC.md §6.5): push notifications.
+  PUSH_TOKEN_INVALID: {
+    bn: 'ফোনের বিজ্ঞপ্তি টোকেন সঠিক নয়।',
+    en: 'The phone notification token is not valid.',
+  },
+  PUSH_PLATFORM_INVALID: {
+    bn: 'প্ল্যাটফর্ম শুধু android হতে পারে।',
+    en: 'The platform can only be android.',
+  },
+  PUSH_APP_VERSION_INVALID: {
+    bn: 'অ্যাপ সংস্করণ সর্বোচ্চ ৪০ অক্ষরের লেখা হতে হবে।',
+    en: 'The app version must be text of at most 40 characters.',
+  },
+  PUSH_DISABLED: {
+    bn: 'এই সার্ভারে পুশ বিজ্ঞপ্তি চালু নেই।',
+    en: 'Push notifications are not enabled on this server.',
+  },
+  PUSH_NO_DEVICE: {
+    bn: 'এই অ্যাকাউন্টে কোনো ফোন নিবন্ধিত নেই। অ্যাপ থেকে আবার লগইন করে চেষ্টা করুন।',
+    en: 'No phone is registered for this account. Log in again from the app and try again.',
+  },
+  PUSH_TEST_FAILED: {
+    bn: 'পরীক্ষামূলক বিজ্ঞপ্তি পাঠানো যায়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+    en: 'The test notification could not be sent. Please try again a little later.',
+  },
   NAME_EN_LATIN: {
     bn: 'ইংরেজি নাম ইংরেজি (Latin) অক্ষরে লিখুন; বাংলা অক্ষর দেওয়া যাবে না।',
     en: 'Write the English name in Latin letters; Bangla letters are not allowed.',

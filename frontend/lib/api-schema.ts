@@ -132,6 +132,50 @@ export interface paths {
         patch: operations["NotificationsController_markRead"];
         trace?: never;
     };
+    "/api/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register this phone for push notifications
+         * @description Called by the Android app after login. A token known for another user is moved to me (shared phone / account switch).
+         */
+        post: operations["DevicesController_register"];
+        /**
+         * Forget this phone (logout in the app)
+         * @description Only my own token is removed; an unknown token is not an error.
+         */
+        delete: operations["DevicesController_unregister"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send "পরীক্ষামূলক বিজ্ঞপ্তি" to my own phones
+         * @description For checking that push works on this phone. At most 5 per minute.
+         */
+        post: operations["DevicesController_sendTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1399,6 +1443,42 @@ export interface components {
              * @example 5
              */
             updated: number;
+        };
+        RegisterDeviceDto: {
+            /**
+             * @description Firebase Cloud Messaging registration token of this phone
+             * @example dQw4w9WgXcQ:APA91bH...
+             */
+            token: string;
+            /**
+             * @example android
+             * @enum {string}
+             */
+            platform: "android";
+            /**
+             * @description App versionName, e.g. 1.0.2
+             * @example 1.0.2
+             */
+            appVersion?: string;
+        };
+        UnregisterDeviceDto: {
+            /**
+             * @description The token given to POST /devices
+             * @example dQw4w9WgXcQ:APA91bH...
+             */
+            token: string;
+        };
+        PushTestResponseDto: {
+            /**
+             * @description My registered phones
+             * @example 1
+             */
+            devices: number;
+            /**
+             * @description Phones Firebase accepted the message for
+             * @example 1
+             */
+            sent: number;
         };
         LoginDto: {
             /**
@@ -3751,6 +3831,12 @@ export interface components {
              */
             uptimeSeconds: number;
             database: components["schemas"]["DatabaseHealthDto"];
+            /**
+             * @description v1.26: push notifications to the Android app (FIREBASE_SERVICE_ACCOUNT_FILE usable at startup)
+             * @example enabled
+             * @enum {string}
+             */
+            push: "enabled" | "disabled";
         };
     };
     responses: never;
@@ -3981,6 +4067,120 @@ export interface operations {
             };
             /** @description Not found, or not mine */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_register: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterDeviceDto"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid token, platform or app version */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_unregister: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnregisterDeviceDto"];
+            };
+        };
+        responses: {
+            /** @description Removed (or was not registered) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_sendTest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTestResponseDto"];
+                };
+            };
+            /** @description No phone is registered for me */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Firebase did not accept the message */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Push is not enabled on this server */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

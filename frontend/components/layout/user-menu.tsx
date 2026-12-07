@@ -7,6 +7,7 @@ import { useCallback, useRef, useState } from "react";
 import { useNames, useT } from "@/providers/locale-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { MobileAppLink, useOfferAndroidApp } from "@/components/mobile-app/mobile-app-link";
+import { PushTestButton, useInApp } from "@/components/mobile-app/push-test-button";
 import { PersonIcon } from "./header-icons";
 import { useDismiss } from "./use-dismiss";
 
@@ -21,6 +22,8 @@ export function UserMenu({ minimal = false }: { minimal?: boolean }) {
   const close = useCallback(() => setOpen(false), []);
   // v1.25: the app link only in Android browsers, never inside the app.
   const offerApp = useOfferAndroidApp();
+  // v1.26: the test notification only inside the app.
+  const inApp = useInApp();
   useDismiss(boxRef, open, close, buttonRef);
   // The photo comes from GET /profile (shared cache with the profile page; /auth/me has no photo).
   const profile = useQuery({
@@ -98,6 +101,11 @@ export function UserMenu({ minimal = false }: { minimal?: boolean }) {
                   onClick={close}
                   className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                 />
+              </li>
+            )}
+            {inApp && !minimal && (
+              <li>
+                <PushTestButton className="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60" />
               </li>
             )}
             <li>
