@@ -72,7 +72,11 @@ describe("required fields derived from the zod schemas", () => {
       expect(requiredFields(s.cancelReasonSchema)).toEqual({ reason: true });
       expect(requiredFields(s.rejectNoteSchema)).toEqual({ note: true });
       expect(requiredFields(s.emailFormSchema)).toEqual({ email: true });
-      expect(requiredFields(s.loginEmailRequestSchema)).toEqual({ loginEmail: true });
+      // v1.26 part C: new login email + current password, both marked required.
+      expect(requiredFields(s.loginEmailRequestSchema)).toEqual({
+        newEmail: true,
+        currentPassword: true,
+      });
       expect(requiredFields(s.designationRequestSchema)).toEqual({ designationId: true });
       expect(requiredFields(s.designationFormSchema)).toEqual({
         nameBn: true,

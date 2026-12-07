@@ -85,9 +85,11 @@ function setup() {
 }
 
 const mailTo = (mail: { enqueue: jest.Mock }) =>
-  (mail.enqueue.mock.calls as Array<[{ to: string; html: string }]>).map(
-    ([m]) => m,
-  );
+  (
+    mail.enqueue.mock.calls as Array<
+      [{ to: string; subject: string; html: string }]
+    >
+  ).map(([m]) => m);
 
 beforeEach(() => passwordOk.mockResolvedValue(true));
 
@@ -258,7 +260,8 @@ describe('LoginEmailService.verify', () => {
 
     const [notice] = mailTo(mail);
     expect(notice.to).toBe('old.login@example.test');
-    expect(notice.html).toContain('আপনার লগইন ইমেইল পরিবর্তন করা হয়েছে');
+    expect(notice.subject).toBe('আপনার লগইন ইমেইল পরিবর্তন করা হয়েছে');
+    expect(notice.html).toContain('Login Email পরিবর্তন করা হয়েছে');
     expect(notice.html).toContain('ne***@example.test');
     expect(notice.html).not.toContain('new.login@example.test');
 

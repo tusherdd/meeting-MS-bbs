@@ -223,6 +223,8 @@ describe('DecisionsService upload, notification, delete-last', () => {
         title: 'সভা কার্যবিবরণী: বাজেট সভা',
         body: '"বাজেট সভা" সভার কার্যবিবরণী আপলোড করা হয়েছে।',
         link: `/meetings/${ID}/decision`,
+        // v1.26 part A: the phone opens the meeting from the push.
+        push: { meetingId: ID },
       },
       [ChannelName.IN_APP],
       expect.anything(),
