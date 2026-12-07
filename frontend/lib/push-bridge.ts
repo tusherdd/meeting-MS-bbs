@@ -1,8 +1,8 @@
 /**
  * v1.26 part A (SPEC.md §6.5, §15): push notifications inside the Android app.
  *
- * Bridge contract (implemented by the app, mobile part B): the handler `bbsPushToken`
- * (`window.flutter_inappwebview.callHandler("bbsPushToken")`) answers `{ ok: true, token: "<FCM token>" }`,
+ * Bridge contract (implemented by the app, mobile part B): the handler `getPushToken` (mobile/lib/bridge/push_token_handler.dart)
+ * (`window.flutter_inappwebview.callHandler("getPushToken")`) answers `{ ok: true, token: "<FCM token>" }`,
  * or `{ ok: false }` / `null` when the app has no token. The website only READS the token here:
  * the app itself registers it with POST /api/v1/devices after login.
  *
@@ -10,7 +10,7 @@
  */
 import { isInApp } from "@/lib/in-app-viewer";
 
-export const APP_PUSH_TOKEN_HANDLER = "bbsPushToken";
+export const APP_PUSH_TOKEN_HANDLER = "getPushToken";
 
 /** The logout must never hang on the app: give up after this long. */
 export const PUSH_BRIDGE_TIMEOUT_MS = 2000;

@@ -120,8 +120,8 @@ nothing leaves the office) or "AI" (Anthropic, `@anthropic-ai/sdk`, more accurat
 
 ### Push notifications to the Android app (optional, v1.26)
 
-Every bell notification also goes to the officer's phone (Firebase Cloud Messaging), plus push-only meeting
-reminders (a day before and within the last hour). Without a key push is simply off and everything else works.
+Every bell notification also goes to the officer's phone (Firebase Cloud Messaging), including the meeting
+reminders (a day before and within the last hour; bell + push, never e-mail). Without a key push is simply off and everything else works.
 - Get a service-account key: Firebase console → Project settings → Service accounts → Generate new private key.
   Keep it **outside the repo**, e.g. `~/bbs-keys/firebase-admin.json` (`.gitignore` also blocks `firebase-admin*.json`
   and `google-services.json`, but never put it in the project folder).

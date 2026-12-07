@@ -39,4 +39,12 @@ class S {
   static const String later = 'পরে';
   static const String updateDownloading = 'নতুন সংস্করণ ডাউনলোড হচ্ছে…';
   static const String updateFailed = 'নতুন সংস্করণ ডাউনলোড করা যায়নি';
+
+  // v1.26: push notifications.
+  static const String pushPermissionBody =
+      'সভার আমন্ত্রণ ও পরিবর্তনের খবর ফোনে পেতে বিজ্ঞপ্তির অনুমতি দিন';
+  static const String pushAllow = 'অনুমতি দিন';
+  static const String pushChannelName = 'সভার বিজ্ঞপ্তি';
+  static const String pushChannelDescription =
+      'সভার আমন্ত্রণ, পরিবর্তন, বাতিল ও রিমাইন্ডার';
 }

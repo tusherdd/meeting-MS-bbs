@@ -15,7 +15,7 @@ function env(userAgent: string, answer: unknown) {
 }
 
 describe("push bridge (v1.26)", () => {
-  it("reads the token from the app's bbsPushToken handler", async () => {
+  it("reads the token from the app's getPushToken handler", async () => {
     const { env: e, callHandler } = env(APP_UA, { ok: true, token: "tok-123" });
     expect(await getAppPushToken(e)).toBe("tok-123");
     expect(callHandler).toHaveBeenCalledWith(APP_PUSH_TOKEN_HANDLER);

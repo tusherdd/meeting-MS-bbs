@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.26: tint of the push notification icon (theme primary green). Separate from colors.xml,
+     which flutter_launcher_icons rewrites. -->
+<resources>
+    <color name="notification_accent">#016B4F</color>
+</resources>

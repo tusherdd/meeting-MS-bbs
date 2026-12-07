@@ -25,7 +25,6 @@ export enum NotificationType {
   // bell only
   /** v1.11: a decision file was uploaded (organizer and chair, never the uploader; no e-mail). */
   MEETING_DECISION_UPLOADED = 'MEETING_DECISION_UPLOADED',
-  // push only (v1.26)
-  /** A day before / an hour before a SCHEDULED meeting (MeetingReminderService); never stored. */
+  /** v1.26: a day before / within the hour before a SCHEDULED meeting (MeetingReminderService); bell + push, never e-mail. */
   MEETING_REMINDER = 'MEETING_REMINDER',
 }

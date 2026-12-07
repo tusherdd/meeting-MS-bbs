@@ -133,12 +133,12 @@ describe('NotificationsService.notify', () => {
       { manager } as unknown as DataSource,
     );
     await service.notify(['u1'], message); // bell + e-mail
-    await service.notify(['u1'], message, [ChannelName.IN_APP]); // bell only (minutes upload)
+    await service.notify(['u1'], message, [ChannelName.IN_APP]); // bell only (minutes, reminders)
     expect(push.deliver).toHaveBeenCalledTimes(2);
     expect(push.deliver.mock.calls[0][2]).toBe(manager); // same transaction as the bell
     await service.notify(['u1'], message, [ChannelName.EMAIL]); // account mails
     expect(push.deliver).toHaveBeenCalledTimes(2);
-    await service.notify(['u1'], message, [ChannelName.PUSH]); // reminders
+    await service.notify(['u1'], message, [ChannelName.PUSH]); // PUSH alone (unused today)
     expect(push.deliver).toHaveBeenCalledTimes(3);
     expect(notificationRepo.insert).toHaveBeenCalledTimes(2);
     expect(userRepo.find).toHaveBeenCalled();

@@ -7,7 +7,6 @@ import { EnvVars } from '../../config/env.validation';
 import { ChannelName } from '../notifications/channels/notification-channel';
 import { NotificationType } from '../notifications/enums/notification-type.enum';
 import { NotificationsService } from '../notifications/notifications.service';
-import { PushService } from '../push/push.service';
 import { MeetingParticipant } from './entities/meeting-participant.entity';
 import { ReminderKind } from './entities/meeting-reminder.entity';
 import { Meeting } from './entities/meeting.entity';
@@ -45,14 +44,16 @@ const CLAIM_HOUR_BEFORE = `
   RETURNING "meetingId"`;
 
 /**
- * v1.26 (SPEC.md §6.5): push reminders to the meeting's officers (organizer, chair, members;
- * never guests) — push only, no bell entry and no e-mail. Every 5 minutes:
+ * v1.26 (SPEC.md §6.5): meeting reminders to the meeting's officers (organizer, chair, members;
+ * never guests) — a bell notification plus a push to their phones (NotificationsService adds
+ * PUSH to every bell message), NO e-mail. The bell matters for officers without the app, on an
+ * iPhone or who denied notifications. Every 5 minutes:
  * - DAY_BEFORE: the meeting starts in more than 1 hour and at most 24 hours, and was created at
  *   least 24 hours before its start (a short-notice meeting only gets its invitation and the
  *   hour reminder);
  * - HOUR_BEFORE: the meeting starts within the next hour.
- * Only SCHEDULED meetings. Off when SCHEDULER_ENABLED=false or push is disabled (then nothing is
- * claimed, so nothing is lost). Moving a meeting to a new time gives new reminders.
+ * Only SCHEDULED meetings. Off when SCHEDULER_ENABLED=false. Runs also when push is disabled
+ * (then only the bell). Moving a meeting to a new time gives new reminders.
  */
 @Injectable()
 export class MeetingReminderService {
@@ -62,14 +63,12 @@ export class MeetingReminderService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly notifications: NotificationsService,
-    private readonly push: PushService,
     private readonly config: ConfigService<EnvVars, true>,
   ) {}
 
   @Cron('*/5 * * * *', { name: 'meeting-reminders' })
   async tick(): Promise<void> {
     if (!this.config.get('SCHEDULER_ENABLED', { infer: true })) return;
-    if (!this.push.enabled) return;
     await this.job.run(async () => {
       const sent = await this.sendDue();
       if (sent > 0) this.logger.log(`Sent ${sent} meeting reminder(s)`);
@@ -131,18 +130,18 @@ export class MeetingReminderService {
       const userIds = people
         .filter((p) => p.meetingId === m.id)
         .map((p) => p.userId);
-      const title = REMINDER_TITLES[kind];
+      const pushTitle = REMINDER_TITLES[kind];
       const body = pushSummary(m);
       await this.notifications.notify(
         userIds,
         {
           type: NotificationType.MEETING_REMINDER,
-          title,
+          title: `${pushTitle}: ${m.title}`,
           body,
           link: `/meetings/${m.id}`,
-          push: { title, body, meetingId: m.id },
+          push: { title: pushTitle, body, meetingId: m.id },
         },
-        [ChannelName.PUSH],
+        [ChannelName.IN_APP], // bell + push (added by notify), never e-mail
       );
     }
   }

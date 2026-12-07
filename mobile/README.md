@@ -20,6 +20,7 @@ No location permission.
 | `lib/security/pinned_http.dart` | the one `HttpClient` for every Dart request |
 | `lib/navigation/url_policy.dart` | which URLs open in the app, outside, or never |
 | `lib/bridge/` | JavaScript ↔ Dart handlers; later parts plug in here |
+| `lib/push/` | push notifications (v1.26): Firebase, permission, token registration, taps |
 | `lib/downloads/` | save to Downloads, open a downloaded file |
 | `lib/update/` | update check and APK install |
 | `lib/screens/` | the WebView shell, the in-app PDF / image viewer and the Bangla status screens |
@@ -103,7 +104,7 @@ for testing. Never give it to users: an update signed with the real key cannot i
 
 3. Build: `flutter build apk --release --target-platform android-arm64`. The warning is gone when the key is used.
 
-> **BACK UP THE KEYSTORE AND ITS PASSWORDS NOW** (for example an encrypted USB drive kept in the office safe,
+> **BACK UP THE KEYSTORE AND ITS PASSWORDS NOW** — and `android/app/google-services.json` with them (v1.26) (for example an encrypted USB drive kept in the office safe,
 > plus a second copy elsewhere). Android installs an update only if it is signed with the **same key**.
 > If the `.jks` file or its password is lost, no future version can install over the installed app. Every
 > user would have to uninstall the app (losing their login) and install a new one.
@@ -113,7 +114,7 @@ for testing. Never give it to users: an update signed with the real key cannot i
 In `pubspec.yaml`:
 
 ```yaml
-version: 1.0.1+2      # <versionName>+<versionCode>
+version: 1.1.0+2      # <versionName>+<versionCode>  (v1.26: push notifications)
 ```
 
 - `versionName` (`1.0.1`) is shown to users and in the user agent (`BBSMeetingApp/1.0.1`).
@@ -186,6 +187,30 @@ How to publish a new APK on the server: DEPLOY.md, "B14. নতুন APK প্
 LAN address, no hairpin NAT). An absolute URL is also accepted. The result must be `https` on an allowed host, otherwise
 it is ignored.
 A 404 or any other failure is ignored silently.
+
+## Push notifications (v1.26)
+
+Firebase Cloud Messaging; server side in `backend/src/modules/push/` (SPEC.md §6.5, §15).
+
+- **`android/app/google-services.json`** (Firebase console → Project settings → Your apps → Android app
+  `bd.gov.bbs.bbs_meeting`) must be in place to build. It is **git-ignored**: never commit it. Back it up together with
+  the keystore; it can also be downloaded again from the Firebase console. The Google services Gradle plugin reads it.
+- Code: `lib/push/push_service.dart` (init, permission, registration, display, taps), `lib/push/push_rules.dart` (pure
+  rules, `test/push_rules_test.dart`), `lib/push/push_state.dart` (app-private `push_state.json`),
+  `lib/bridge/push_token_handler.dart` (`getPushToken` for the website's logout).
+- Flow: after a logged-in page, the app asks once ("সভার আমন্ত্রণ ও পরিবর্তনের খবর ফোনে পেতে বিজ্ঞপ্তির অনুমতি দিন" →
+  "অনুমতি দিন" / "পরে"; Android 13+ only, never again). With permission it sends its token to
+  `POST /api/v1/devices` (pinned client, WebView cookies, `Origin` = BASE_URL) — at most once a day unless the token
+  changes. Tap → `data.url` in the WebView (paths on BASE_URL, absolute URLs only on ALLOWED_HOSTS).
+- Channel `meetings` "সভার বিজ্ঞপ্তি" (high). Status-bar icon `ic_stat_bbs` (white, the logo's pie chart); after a logo
+  change: `python3 tool/make_notification_icon.py` (needs Pillow).
+- The plugins need `compileSdk` 37 and core library desugaring (`android/app/build.gradle.kts`); targetSdk is unchanged.
+- **Test on the emulator** (an image *with Google Play / Google APIs*): run the debug app, log in, allow notifications,
+  then the user menu → "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান" (needs push enabled on that backend). Or Firebase console →
+  Messaging → "Send test message" with the emulator's own token — never to real users. The token is never logged; in
+  a debug build read it in the WebView console (Chrome → `chrome://inspect`):
+  `await window.flutter_inappwebview.callHandler('getPushToken')`. (That call also resets the daily throttle, like a
+  logout, so the next page registers again.)
 
 ## Icon and splash
 

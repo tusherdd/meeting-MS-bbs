@@ -10,12 +10,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../bridge/file_save_handler.dart';
 import '../bridge/js_bridge.dart';
 import '../bridge/page_file.dart';
+import '../bridge/push_token_handler.dart';
 import '../config.dart';
 import '../debug_log.dart';
 import '../downloads/download_service.dart';
 import '../downloads/download_snacks.dart';
 import '../downloads/file_names.dart';
 import '../navigation/url_policy.dart';
+import '../push/push_service.dart';
 import '../security/cert_pin.dart';
 import '../strings.dart';
 import '../theme.dart';
@@ -42,6 +44,7 @@ class _WebShellState extends State<WebShell> {
   late final UpdateService _updates = UpdateService(ownBuildNumber: widget.buildNumber);
   late final JsBridge _bridge = JsBridge([
     FileSaveHandler(onFile: _onPageFile, onFailed: _showDownloadFailed),
+    PushTokenHandler(), // v1.26: the website's logout
   ]);
   late final PullToRefreshController _pullToRefresh = PullToRefreshController(
     settings: PullToRefreshSettings(color: AppTheme.primary),
@@ -50,6 +53,7 @@ class _WebShellState extends State<WebShell> {
 
   InAppWebViewController? _web;
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
+  StreamSubscription<Uri>? _pushOpens;
   AppLifecycleListener? _lifecycle;
 
   _Overlay _overlay = _Overlay.none;
@@ -58,18 +62,25 @@ class _WebShellState extends State<WebShell> {
   bool _mainFrameFailed = false;
   WebUri _lastUrl = WebUri(AppConfig.baseUrl);
 
+  /// v1.26: a notification tap that started the app opens its page first.
+  late final WebUri _startUrl = WebUri.uri(
+    PushService.instance.takePendingOpen() ?? AppConfig.baseUri,
+  );
+
   @override
   void initState() {
     super.initState();
     _connectivity = Connectivity().onConnectivityChanged.listen(_onConnectivity);
     unawaited(Connectivity().checkConnectivity().then(_onConnectivity));
     _lifecycle = AppLifecycleListener(onResume: _onResume);
+    _pushOpens = PushService.instance.opens.listen(_openFromNotification);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdates(force: true));
   }
 
   @override
   void dispose() {
     _connectivity?.cancel();
+    _pushOpens?.cancel();
     _lifecycle?.dispose();
     _pullToRefresh.dispose();
     super.dispose();
@@ -107,6 +118,43 @@ class _WebShellState extends State<WebShell> {
     _mainFrameFailed = false;
     _setOverlay(_Overlay.none);
     _web?.loadUrl(urlRequest: URLRequest(url: _lastUrl));
+  }
+
+  // ---------------------------------------------------------------- push (v1.26)
+
+  /// A tapped notification (app in the foreground or background): open its page.
+  void _openFromNotification(Uri target) {
+    if (!isAppUrl(target)) return;
+    final url = WebUri.uri(target);
+    _lastUrl = url;
+    _mainFrameFailed = false;
+    _setOverlay(_Overlay.none);
+    _web?.loadUrl(urlRequest: URLRequest(url: url));
+  }
+
+  /// Every page (full load or in-page navigation of the website): push registration, and once
+  /// after login the permission question.
+  void _onPageForPush(WebUri? url) {
+    PushService.instance.onPageShown(url, _askPushPermission);
+  }
+
+  Future<bool?> _askPushPermission() async {
+    final context = _messenger.currentContext;
+    if (context == null || !context.mounted) return false;
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        content: const Text(S.pushPermissionBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(S.later)),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(S.pushAllow),
+          ),
+        ],
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- snackbars
@@ -330,7 +378,7 @@ class _WebShellState extends State<WebShell> {
             child: Stack(
               children: [
                 InAppWebView(
-                  initialUrlRequest: URLRequest(url: WebUri(AppConfig.baseUrl)),
+                  initialUrlRequest: URLRequest(url: _startUrl),
                   initialSettings: _settings,
                   initialUserScripts: _bridge.userScripts,
                   pullToRefreshController: _pullToRefresh,
@@ -346,10 +394,14 @@ class _WebShellState extends State<WebShell> {
                     unawaited(_ensureHook(controller, url));
                     if (kDebugMode) unawaited(_logHookState(controller, url));
                     _pullToRefresh.endRefreshing();
+                    if (!_mainFrameFailed) _onPageForPush(url);
                     if (!_mainFrameFailed && _overlay == _Overlay.offline && _online) {
                       _setOverlay(_Overlay.none);
                     }
                   },
+                  // The website is a single-page app: after login it navigates without a full
+                  // page load, so in-page navigations count too (debounced in PushService).
+                  onUpdateVisitedHistory: (_, url, _) => _onPageForPush(url),
                   onConsoleMessage: (_, message) {
                     // Debug builds only: the page's console (incl. the "[bbs-hook]" lines).
                     bbsLog('console ${message.messageLevel}: ${message.message}');

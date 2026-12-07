@@ -64,8 +64,9 @@ export class NotificationsService {
 
   /**
    * v1.26 (SPEC.md §6.5): every bell notification also goes to the officer's phone, so push
-   * follows the bell with no change at the call sites (bell + e-mail, bell only, reminders with
-   * PUSH alone). E-mail-only messages (account / password mails) never become a push.
+   * follows the bell with no change at the call sites (bell + e-mail; bell only, e.g. minutes
+   * uploads and meeting reminders). E-mail-only messages (account / password mails) never become
+   * a push. PUSH alone is possible but unused.
    */
   private effectiveChannels(
     channels: readonly ChannelName[],

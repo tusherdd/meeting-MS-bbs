@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'config.dart';
+import 'push/push_service.dart';
 import 'screens/web_shell.dart';
 import 'security/pinned_http.dart';
 import 'strings.dart';
@@ -22,6 +23,9 @@ Future<void> main() async {
   final userAgent =
       '$defaultUserAgent ${AppConfig.userAgentProduct}/${info.version}';
   PinnedHttp.userAgent = userAgent;
+
+  // v1.26: push notifications; never blocks the app when Firebase is missing or fails.
+  await PushService.instance.init();
 
   runApp(
     BbsMeetingApp(

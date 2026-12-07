@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../navigation/url_policy.dart';
@@ -32,6 +33,24 @@ class PinnedHttp {
     final request = await client.getUrl(url).timeout(timeout);
     request.followRedirects = false;
     headers.forEach(request.headers.set);
+    return request.close().timeout(timeout);
+  }
+
+  /// POST a UTF-8 [body] to [url] on an allowed https host (v1.26: push token). Same rules as
+  /// [get]: no redirects, so the request can never end on another host.
+  static Future<HttpClientResponse> post(
+    Uri url, {
+    Map<String, String> headers = const {},
+    required String body,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    if (!isAppUrl(url)) {
+      throw ArgumentError('URL is not on an allowed https host');
+    }
+    final request = await client.postUrl(url).timeout(timeout);
+    request.followRedirects = false;
+    headers.forEach(request.headers.set);
+    request.add(utf8.encode(body));
     return request.close().timeout(timeout);
   }
 }

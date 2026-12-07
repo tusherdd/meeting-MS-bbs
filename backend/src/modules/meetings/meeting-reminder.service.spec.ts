@@ -4,7 +4,6 @@ import type { EnvVars } from '../../config/env.validation';
 import { ChannelName } from '../notifications/channels/notification-channel';
 import { NotificationType } from '../notifications/enums/notification-type.enum';
 import type { NotificationsService } from '../notifications/notifications.service';
-import type { PushService } from '../push/push.service';
 import { ReminderKind } from './entities/meeting-reminder.entity';
 import {
   MeetingReminderService,
@@ -14,7 +13,7 @@ import {
 const NOW = new Date('2026-12-07T04:00:00Z');
 const HOUR = 60 * 60_000;
 
-function setup(opts: { pushEnabled?: boolean; scheduler?: boolean } = {}) {
+function setup(opts: { scheduler?: boolean } = {}) {
   // Claims answer by kind ($1): what THIS run inserted.
   const claimed: Record<string, string[]> = {
     [ReminderKind.DAY_BEFORE]: ['m-day'],
@@ -55,14 +54,12 @@ function setup(opts: { pushEnabled?: boolean; scheduler?: boolean } = {}) {
     ),
   };
   const notifications = { notify: jest.fn().mockResolvedValue(undefined) };
-  const push = { enabled: opts.pushEnabled ?? true };
   const config = {
     get: () => opts.scheduler ?? true,
   } as unknown as ConfigService<EnvVars, true>;
   const service = new MeetingReminderService(
     dataSource as unknown as DataSource,
     notifications as unknown as NotificationsService,
-    push as unknown as PushService,
     config,
   );
   return { service, query, notifications, meetings };
@@ -101,7 +98,7 @@ describe('MeetingReminderService (v1.26)', () => {
     ]);
   });
 
-  it("sends PUSH only to the meeting's officers, with title, time and venue", async () => {
+  it("bell + push (never e-mail) to the meeting's officers, with title, time and venue", async () => {
     const { service, notifications } = setup();
     await service.sendDue(NOW);
     const call = notifications.notify.mock.calls.find(([ids]) =>
@@ -110,6 +107,9 @@ describe('MeetingReminderService (v1.26)', () => {
       string[],
       {
         type: string;
+        title: string;
+        body: string;
+        link: string;
         push: { title: string; body: string; meetingId: string };
       },
       string[],
@@ -120,7 +120,15 @@ describe('MeetingReminderService (v1.26)', () => {
     expect(call[1].push.body).toContain('বাজেট সভা');
     expect(call[1].push.body).toContain('কক্ষ ১০১');
     expect(call[1].push.meetingId).toBe('m-day');
-    expect(call[2]).toEqual([ChannelName.PUSH]); // no bell, no e-mail
+    // IN_APP only: NotificationsService adds PUSH to every bell message; no EMAIL.
+    expect(call[2]).toEqual([ChannelName.IN_APP]);
+    expect(call[2]).not.toContain(ChannelName.EMAIL);
+    // The bell entry names the meeting and opens it.
+    expect(call[1].title).toBe(
+      `${REMINDER_TITLES[ReminderKind.DAY_BEFORE]}: বাজেট সভা`,
+    );
+    expect(call[1].body).toContain('কক্ষ ১০১');
+    expect(call[1].link).toBe('/meetings/m-day');
   });
 
   it('nothing claimed (already sent before a restart) → nothing sent', async () => {
@@ -131,11 +139,15 @@ describe('MeetingReminderService (v1.26)', () => {
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 
-  it('tick does nothing while push is disabled or the scheduler is off', async () => {
-    for (const opts of [{ pushEnabled: false }, { scheduler: false }]) {
-      const { service, query } = setup(opts);
-      await service.tick();
-      expect(query).not.toHaveBeenCalled();
-    }
+  it('tick does nothing while the scheduler is off', async () => {
+    const { service, query } = setup({ scheduler: false });
+    await service.tick();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('tick runs also without push (the bell still needs the reminder)', async () => {
+    const { service, query } = setup();
+    await service.tick();
+    expect(query).toHaveBeenCalled();
   });
 });

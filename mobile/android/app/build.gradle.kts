@@ -2,6 +2,8 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    // v1.26: Firebase Cloud Messaging config from google-services.json (never committed).
+    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -36,12 +38,16 @@ if (!hasReleaseKey && buildsRelease) {
 
 android {
     namespace = "bd.gov.bbs.bbs_meeting"
-    compileSdk = flutter.compileSdkVersion
+    // v1.26: flutter_local_notifications / androidx.core need API 37 to COMPILE against.
+    // Runtime behaviour follows targetSdk (unchanged); minSdk stays 24.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications needs core library desugaring (v1.26).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -82,4 +88,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

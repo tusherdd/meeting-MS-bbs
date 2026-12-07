@@ -310,12 +310,15 @@ meeting **E** that shares at least one officer (v1.12, owner decision 2026-11-19
     title + the body shortened to 240 characters); `data` `{ type, meetingId?, url }` (`url` = the bell link, else
     `/notifications`); Android channel `meetings`, priority high. `sendEachForMulticast` in batches of 500; tokens
     Firebase calls unregistered / invalid are deleted.
-  - **Reminders (push only, no bell entry, no e-mail):** `MeetingReminderService`, cron every 5 min, SCHEDULED meetings,
-    to their officers (organizer, chair, members): "সভার রিমাইন্ডার" when the start is more than 1 h and at most 24 h
-    away and the meeting was created at least 24 h before its start; "সভা শীঘ্রই শুরু হবে" when it starts within the
-    hour. Idempotent: a row in `meeting_reminders` (unique meetingId + kind + startAt) is inserted with `ON CONFLICT DO
-    NOTHING` before sending, so a reminder goes out at most once, also across restarts; a new start time gets new
-    reminders. Off when push is disabled or `SCHEDULER_ENABLED=false`.
+  - **Reminders (bell + push, never e-mail; owner decision 2026-12-07 after the part A review):**
+    `MeetingReminderService`, cron every 5 min, SCHEDULED meetings, to their officers (organizer, chair, members) through
+    `notify(…, [IN_APP])`, so the bell entry and the push are created together (officers on an iPhone, without the app
+    or who denied notifications still see the reminder in the bell). Bell title "সভার রিমাইন্ডার: <title>" when the start
+    is more than 1 h and at most 24 h away and the meeting was created at least 24 h before its start; "সভা শীঘ্রই শুরু
+    হবে: <title>" when it starts within the hour (the push title is the part before the colon). Idempotent: a row in
+    `meeting_reminders` (unique meetingId + kind + startAt) is inserted with `ON CONFLICT DO NOTHING` before sending, so
+    a reminder goes out at most once, also across restarts; a new start time gets new reminders. Off only when
+    `SCHEDULER_ENABLED=false` (runs also when push is disabled: then bell only).
   - **Config:** `FIREBASE_SERVICE_ACCOUNT_FILE` (absolute path, optional). Unset / unreadable / not a service-account
     file → push disabled, one startup WARN naming the problem (never the content); `GET /health` shows `push`.
   - **Devices:** one row per phone token; registering a token known for another user moves it (shared phone / account
@@ -1321,12 +1324,15 @@ release APK (about 27 MB; universal about 72 MB). No migration, no new message c
 Tagged **v1.25.0** after testing (`docs/progress/v1.25.md`, "Test stage").
 
 Release **v1.26** part A (2026-12-07, no tag): push notifications — backend + frontend (§6.5): `PushChannel` on every bell
-notification, push-only meeting reminders, `/devices` API, logout in the app removes the phone's token, the in-app
+notification, meeting reminders (bell + push, no e-mail), `/devices` API, logout in the app removes the phone's token, the in-app
 "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান" button, `deploy/windows/enable-push.ps1` + DEPLOY.md B15. Migration
 `PushNotifications1795900000000` (tables `device_tokens`, `meeting_reminders`). New env `FIREBASE_SERVICE_ACCOUNT_FILE`.
 New message codes: `PUSH_TOKEN_INVALID`, `PUSH_PLATFORM_INVALID`, `PUSH_APP_VERSION_INVALID`, `PUSH_DISABLED`,
-`PUSH_NO_DEVICE`, `PUSH_TEST_FAILED`; notification type `MEETING_REMINDER` (push only); `GET /health` gains `push`.
-Part B: the app side (§15).
+`PUSH_NO_DEVICE`, `PUSH_TEST_FAILED`; notification type `MEETING_REMINDER` (bell + push); `GET /health` gains `push`.
+Part B (2026-12-07, no tag): the app side (§15) — `firebase_core`, `firebase_messaging`, `flutter_local_notifications`, the
+Google services Gradle plugin (`google-services.json` git-ignored), POST_NOTIFICATIONS asked once after login, token
+registration, the `getPushToken` handler (renamed from part A's `bbsPushToken`), channel "meetings", taps, white status-bar
+icon; app version 1.1.0+2 (compileSdk 37 for the new plugins; targetSdk unchanged).
 
 ## 13. Frontend (`frontend/`)
 
@@ -2209,15 +2215,25 @@ truth and website features are never re-built in Flutter. Details and commands: 
 - Frontend: public page `/app` "মোবাইল অ্যাপ" (name, version, size, "অ্যাপ ডাউনলোড করুন" as a same-origin link, install
   steps incl. "Install unknown apps"; 404 → "অ্যাপ এখনো প্রকাশ হয়নি"). The "মোবাইল অ্যাপ" link on the login page and in the user
   menu appears only when the user agent says Android and does not contain `BBSMeetingApp` (`lib/mobile-app.ts`).
-- **Push (v1.26):** part A (server + website) is done; the app side is part B. Contract for part B:
-  - bridge handler `bbsPushToken` → `{ ok: true, token }` or `{ ok: false }`; the website calls it only on logout
+- **Push (v1.26, parts A + B):** code in `mobile/lib/push/` (+ `lib/bridge/push_token_handler.dart`). Contract:
+  - bridge handler `getPushToken` → `{ ok: true, token }` or `{ ok: false }`; the website calls it only on logout
     (`frontend/lib/push-bridge.ts`, 2 s timeout) and then `DELETE /api/v1/devices { token }`;
-  - the app registers its token itself after login and on token refresh: `POST /api/v1/devices { token, platform:
-    "android", appVersion }` with the WebView's cookies (same origin, so the CSRF Origin check passes);
-  - Android notification channel id `meetings` (high importance); a tap opens `data.url` (a path on the website);
+  - the app registers its FCM registration token itself: after a logged-in page (WebView `onLoadStop` and in-page
+    navigations, debounced 2 s; never on public pages) and on token refresh: `POST /api/v1/devices { token, platform:
+    "android", appVersion }` with the pinned `HttpClient`, the WebView's cookies and `Origin: <BASE_URL origin>` (the
+    backend's CSRF rule). 401 / errors are ignored silently. Again at most once a day unless the token changes; the
+    login page and the logout (`getPushToken`) forget the registration so the next user registers at once;
+  - permission (Android 13+): only after login (checked with `GET /api/v1/auth/me`), once: the dialog "সভার আমন্ত্রণ ও
+    পরিবর্তনের খবর ফোনে পেতে বিজ্ঞপ্তির অনুমতি দিন" → "অনুমতি দিন" (system prompt) / "পরে". Any answer is remembered;
+    no reminder, no second question; without permission the app does not register;
+  - channel id `meetings` "সভার বিজ্ঞপ্তি" (high importance), white icon `ic_stat_bbs` (the logo's pie,
+    `mobile/tool/make_notification_icon.py`); while the app is open the push is shown by flutter_local_notifications;
+  - a tap (app closed, in the background or open) opens `data.url`: a path → BASE_URL + path; an absolute URL only if
+    https on ALLOWED_HOSTS; anything else is ignored (`notificationTarget`, `lib/push/push_rules.dart`);
   - the user menu shows "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান" only inside the app (`BBSMeetingApp` in the user agent).
 - Publishing an APK: DEPLOY.md B14 (`deploy/windows/publish-apk.ps1`); versionCode must always increase.
-- Permissions: INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES, storage only on Android 7–9 (maxSdkVersion 28).
+- Permissions: INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES, POST_NOTIFICATIONS (v1.26; Android 13+ asks),
+  storage only on Android 7–9 (maxSdkVersion 28).
   No location, no CAMERA (the file chooser uses the camera app). No backup of app data (login cookies).
 - Release signing from `mobile/android/key.properties` (git-ignored, like `*.jks` / `*.keystore`); without it the
   release build is signed with the debug key and warns.
