@@ -126,6 +126,7 @@ function bigPng(width = 3200, height = 1000): Buffer {
 test.describe("v1.27 notice scan in the Android app", () => {
   test("scan button next to the file input; the scan goes through the normal fill flow", async ({
     browser,
+    browserName,
   }) => {
     const org = await pageAs(browser, "dd1", "bn", appUa("1.2.0"));
     await mockAppBridge(org);
@@ -177,13 +178,22 @@ test.describe("v1.27 notice scan in the Android app", () => {
         type: "application/pdf",
         size: SCAN_PDF.length,
       });
+      // The exact bytes the app sent are in the File (all browsers).
+      const bytes = await field
+        .locator('input[type="file"]')
+        .evaluate(async (input: HTMLInputElement) =>
+          Array.from(new Uint8Array(await input.files![0].arrayBuffer())),
+        );
+      expect(Buffer.from(bytes).equals(SCAN_PDF)).toBe(true);
       const fill = org.getByRole("button", { name: bn.noticeFill.button });
       await expect(fill).toBeVisible();
       await fill.click();
       await expect(org.getByLabel(bn.meetingForm.title)).toHaveValue("স্ক্যান করা নোটিশের সভা");
       expect(sent).toHaveLength(1);
       expect(sent[0]).toContain(`filename="${SCAN_NAME}"`);
-      expect(sent[0]).toContain("%PDF-1.4");
+      // Playwright's WebKit does not expose the file part's content of an intercepted multipart
+      // request (the part arrives empty in postDataBuffer); Chromium does — check it there.
+      if (browserName === "chromium") expect(sent[0]).toContain("%PDF-1.4");
       await expect(org).toHaveURL(/\/meetings\/new/);
     } finally {
       await org.context().close();

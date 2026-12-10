@@ -122,13 +122,24 @@ interface DecodedImage {
   data?: Uint8Array | Uint8ClampedArray;
 }
 
+/**
+ * v1.27: checked by the type tag, not `instanceof`: pdfjs may create its typed arrays in another
+ * JavaScript realm (Jest's VM modules), where `instanceof Uint8Array` is false and the page would
+ * be rendered instead of using the scan itself.
+ */
+function isByteArray(value: unknown): value is Uint8Array | Uint8ClampedArray {
+  if (!ArrayBuffer.isView(value)) return false;
+  const tag = Object.prototype.toString.call(value);
+  return tag === '[object Uint8Array]' || tag === '[object Uint8ClampedArray]';
+}
+
 function isDecodedImage(value: unknown): value is DecodedImage {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
   return (
     typeof v.width === 'number' &&
     typeof v.height === 'number' &&
-    (v.data instanceof Uint8Array || v.data instanceof Uint8ClampedArray)
+    isByteArray(v.data)
   );
 }
 

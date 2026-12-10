@@ -104,11 +104,11 @@ describe('OcrExtractor with scanned notices (v1.27)', () => {
     expect(result.fields.venue).toBe('সভাকক্ষ');
   });
 
-  describe('time guard (v1.27): no new page after ~120 s', () => {
+  describe('time guard (v1.27): no new page after ~100 s', () => {
     afterEach(() => jest.restoreAllMocks());
 
-    it('the budget is 120 s, well under the 180 s proxy timeout', () => {
-      expect(OCR_TIME_BUDGET_MS).toBe(120_000);
+    it('the budget is 100 s: with one more page (≤ 60 s) still under the 180 s proxy timeout', () => {
+      expect(OCR_TIME_BUDGET_MS).toBe(100_000);
     });
 
     it('stops before page 3 when pages 1–2 used up the budget; warns and logs counts only', async () => {
@@ -120,7 +120,7 @@ describe('OcrExtractor with scanned notices (v1.27)', () => {
       let clock = 1_000_000;
       jest.spyOn(Date, 'now').mockImplementation(() => clock);
       const recognize = jest.fn((): Promise<string> => {
-        clock += 61_000; // each page takes 61 s
+        clock += 51_000; // each page takes 51 s: 102 s after two pages (a 120 s guard would read page 3)
         return Promise.resolve(
           recognize.mock.calls.length === 1 ? PAGE_1 : PAGE_2,
         );
@@ -145,7 +145,7 @@ describe('OcrExtractor with scanned notices (v1.27)', () => {
       expect(result.warnings.map((w) => w.code)).toContain('OCR_PAGES_SKIPPED');
       expect(result.fields.venue).toBe('সভাকক্ষ');
       expect(warn).toHaveBeenCalledWith(
-        'OCR time budget used (122 s): read 2 page(s), skipped 1',
+        'OCR time budget used (102 s): read 2 page(s), skipped 1',
       );
     });
 

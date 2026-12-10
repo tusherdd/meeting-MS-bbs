@@ -672,9 +672,9 @@ the form UI. Module `modules/notice-extract/`.
 - **Text (OcrExtractor):** PDF → the text layer (`pdfjs-dist`); when it has too little real
   Bangla Unicode (`text-quality.ts`: < 80 Bangla letters, < 40 % Bangla among letters, or no "সভা" — image-only scans,
   Bijoy/SutonnyMJ text) pages 1–3 are OCR'd (v1.27 part B: was 1–2; **time guard**: no new page once the
-  extraction has used 120 s, counted from the request's start so a failed AI attempt counts too (`OCR_TIME_BUDGET_MS`,
+  extraction has used 100 s, counted from the request's start so a failed AI attempt counts too (`OCR_TIME_BUDGET_MS`,
   `ocr-extractor.ts`); the first page is always read; skipped pages → warning `OCR_PAGES_SKIPPED` "সময়সীমার কারণে
-  নোটিশের পরের পৃষ্ঠা পড়া হয়নি; বাকি তথ্য হাতে পূরণ করুন।" and a log line with counts only — worst case ~120 s + one
+  নোটিশের পরের পৃষ্ঠা পড়া হয়নি; বাকি তথ্য হাতে পূরণ করুন।" and a log line with counts only — worst case ~100 s + one
   page ≤ 60 s, under the 180 s proxy timeout): the page's largest embedded image (≥ 0.5 MP, from the operator list,
   decoded by pdfjs, PNG via sharp — CamScanner PDFs) or, only when there is none, the page rendered with
   `@napi-rs/canvas` (2000 px wide). JPEG / PNG → OCR directly.
@@ -1397,12 +1397,15 @@ pages; one page → JPEG, several → an image-only PDF; under 5 MB at ≈ 200�
 "ক্যামেরা দিয়ে স্ক্যান করুন" (app 1.2.0+ only); the scan takes the path of a chosen file (no new OCR path). For
 everyone: a JPG / PNG notice over 5 MB is made smaller in the browser (§6.8). Backend: no code change, new tests for
 scanned multi-page PDFs and scanner JPEGs. No migration, no new permission.
-Follow-up: the OCR reads up to 3 PDF pages with a 120 s time guard (`OCR_PAGES_SKIPPED`, §6.12).
+Follow-up: the OCR reads up to 3 PDF pages with a 100 s time guard (`OCR_PAGES_SKIPPED`, §6.12).
 
 Release **v1.27** part C (2026-12-10, no tag): offline meeting view in the Android app (§15, app still 1.2.0+3) —
 `GET /me/offline-meetings` (§8), the app keeps one app-private copy of my meetings (7 days back to 30 ahead), shows it
 from the offline screen ("সংরক্ষিত সভা দেখুন") and deletes it on the login page, on logout and on a user switch. No
 migration.
+Test stage (2026-12-10): OCR time guard lowered to 100 s; pdf.js page images checked by type tag (realm-safe), backend
+`npm test` runs Jest with `--experimental-vm-modules` like the e2e. All suites green (`docs/progress/v1.27.md`).
+Tagged **v1.27.0** after testing. Android app **1.2.0+3**. No migration.
 
 ## 13. Frontend (`frontend/`)
 

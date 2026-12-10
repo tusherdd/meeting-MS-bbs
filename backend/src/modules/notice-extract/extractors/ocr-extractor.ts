@@ -9,10 +9,10 @@ import type { NoticeExtractor, NoticeFileInput } from './notice-extractor';
 
 /**
  * v1.27 part B: no new page is started once the extraction has used this long, so a request never
- * reaches the 180 s proxy timeout (IIS / nginx, README §4.7): at most ~120 s + one page (≤ 60 s,
+ * reaches the 180 s proxy timeout (IIS / nginx, README §4.7): at most ~100 s + one page (≤ 60 s,
  * OCR_PAGE_TIMEOUT_MS). The first page is always read.
  */
-export const OCR_TIME_BUDGET_MS = 120_000;
+export const OCR_TIME_BUDGET_MS = 100_000;
 
 /** Where the text came from (only for the caller's diagnostics, never stored). */
 type TextSource = 'PDF_TEXT' | 'OCR';

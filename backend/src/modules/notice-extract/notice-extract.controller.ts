@@ -56,7 +56,7 @@ export class NoticeExtractController {
     description:
       'For the create and edit forms. Same file rules as the notice upload (PDF, JPEG, PNG; ' +
       'checked by the bytes; max 5 MB; v1.22: no DOCX). The file is processed in memory and dropped; no ' +
-      'meeting is created. PDF: the text layer, or OCR of pages 1–3 (v1.27; no new page after ~120 s, warning OCR_PAGES_SKIPPED) when it holds no real Bangla text ' +
+      'meeting is created. PDF: the text layer, or OCR of pages 1–3 (v1.27; no new page after ~100 s, warning OCR_PAGES_SKIPPED) when it holds no real Bangla text ' +
       '(scans, Bijoy fonts); images: OCR (local tesseract.js, ben+eng). When the admin setting ' +
       'noticeExtractionMethod is AI (v1.21 part 2), ONLY the notice is sent to Anthropic (strict JSON); on any AI ' +
       'error the local OCR is used and warnings contain AI_FALLBACK; `method` says which one read it. The same ' +
