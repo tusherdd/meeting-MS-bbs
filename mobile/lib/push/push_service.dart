@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -12,6 +11,7 @@ import '../config.dart';
 import '../debug_log.dart';
 import '../navigation/url_policy.dart';
 import '../security/pinned_http.dart';
+import '../security/web_session.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'push_rules.dart';
@@ -230,18 +230,8 @@ class PushService {
     return response.statusCode == HttpStatus.ok;
   }
 
-  /// The WebView's cookies for [url] and the website's origin (CSRF check of the backend).
-  static Future<Map<String, String>> _sessionHeaders(Uri url) async {
-    final cookies = await CookieManager.instance().getCookies(url: WebUri.uri(url));
-    final header = cookies
-        .where((c) => c.name.isNotEmpty)
-        .map((c) => '${c.name}=${c.value}')
-        .join('; ');
-    return {
-      if (header.isNotEmpty) HttpHeaders.cookieHeader: header,
-      'Origin': AppConfig.baseUri.origin,
-    };
-  }
+  /// The WebView's cookies + Origin (shared with the offline sync, v1.27).
+  static Future<Map<String, String>> _sessionHeaders(Uri url) => webSessionHeaders(url);
 
   // ---------------------------------------------------------------- website logout
 

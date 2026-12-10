@@ -8,6 +8,7 @@ What the app adds around the website:
 - downloads and uploads that work inside a WebView (`lib/downloads/`, `lib/bridge/`)
 - back button, pull-to-refresh, the offline screen and the update check (`lib/update/`)
 - scanning a paper notice with the camera for the meeting form (v1.27, `lib/scan/`)
+- the user's own meetings without internet, from the last sync (v1.27, `lib/offline/`)
 
 Android only (minSdk 24 = Android 7.0; targetSdk = the latest supported by Flutter 3.50).
 No location permission.
@@ -236,6 +237,33 @@ An emulator without Google Play shows "স্ক্যান করা যায
 **Test on a phone:** install the debug or release APK (1.2.0+3), make sure Google Play services is up to date, scan a
 printed test notice in normal room light. The size steps are visible in `flutter logs` of a debug build
 (`[BBS] scan: 3508px q85 → … bytes`).
+
+## Offline meeting view (v1.27)
+
+When the website cannot load, the screen "ইন্টারনেট সংযোগ নেই" shows **"সংরক্ষিত সভা দেখুন"** if the phone has a copy.
+
+- **What is stored:** only the user's own meetings from 7 days ago to 30 days ahead — title, date, time, venue, status,
+  chair, organiser, members (name + designation), agenda (short), plus whose copy it is (`userId`) and when it was
+  fetched. No phone numbers, emails, notices, attachments or minutes.
+- **Where:** one file, `offline_meetings.json`, in the app's private folder (`/data/data/bd.gov.bbs.bbs_meeting/files/`).
+  Other apps cannot read it; it is not backed up or transferred.
+- **When:** fetched after login and on logged-in pages (at most every 15 minutes) and when the app comes back to the
+  front. Deleted when the login page is shown, on logout, and when a different user logs in.
+- Code: `lib/offline/offline_sync.dart` (fetch / delete), `offline_store.dart` (the file), `offline_models.dart`,
+  `offline_format.dart` (Bangla dates like the website), `offline_rules.dart`; screens in
+  `lib/screens/offline_meetings_screen.dart`; tests in `test/offline_test.dart`.
+
+**Test offline on the emulator:**
+1. Run the debug app (`flutter run`), log in as an officer who has meetings this week, open the dashboard and wait a few
+   seconds (`flutter logs` shows `[BBS] offline sync: HTTP 200` and `… meeting(s) stored`).
+2. Turn on airplane mode (swipe down → Airplane mode, or `adb shell cmd connectivity airplane-mode enable`).
+3. Pull down to refresh the page (or reopen the app): "ইন্টারনেট সংযোগ নেই" appears with "সংরক্ষিত সভা দেখুন".
+4. Open it: the banner "অফলাইন — শেষ হালনাগাদ: …", the days ("আজ", "আগামীকাল", dates), tap a meeting for the details.
+5. Pull down or tap "আবার চেষ্টা করুন": still offline → "এখনও ইন্টারনেট সংযোগ নেই".
+6. Turn airplane mode off (`adb shell cmd connectivity airplane-mode disable`): the screens close by themselves and the
+   website loads again.
+7. Log out, then turn airplane mode on again: the offline screen has no "সংরক্ষিত সভা দেখুন" (the copy was deleted).
+   Check the file is gone: `adb shell run-as bd.gov.bbs.bbs_meeting ls files/` (debug build only).
 
 ## Icon and splash
 

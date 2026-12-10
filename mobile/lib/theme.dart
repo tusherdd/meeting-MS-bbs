@@ -8,6 +8,8 @@ class AppTheme {
   static const Color text = Color(0xFF1F2937);
   static const Color mutedText = Color(0xFF4B5563);
   static const Color danger = Color(0xFFE8323F);
+  /// v1.27: the website's --color-info-tint (the offline banner).
+  static const Color infoTint = Color(0xFFEFF6FF);
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(

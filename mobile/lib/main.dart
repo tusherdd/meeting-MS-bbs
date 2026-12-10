@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'config.dart';
+import 'offline/offline_sync.dart';
 import 'push/push_service.dart';
 import 'screens/web_shell.dart';
 import 'security/pinned_http.dart';
@@ -26,6 +27,9 @@ Future<void> main() async {
 
   // v1.26: push notifications; never blocks the app when Firebase is missing or fails.
   await PushService.instance.init();
+
+  // v1.27 part C: is there an offline copy of the meetings (for the offline screen)?
+  await OfflineSync.instance.init();
 
   runApp(
     BbsMeetingApp(

@@ -1044,6 +1044,11 @@ Legend: 🔓 public · 👤 any logged-in user · 🛡 ADMIN or SUPER_ADMIN
 | DELETE | `/devices` | 👤 | `{ token }` → 204; removes only my own token (logout in the app) |
 | POST | `/devices/test` | 👤 | "পরীক্ষামূলক বিজ্ঞপ্তি" to my phones → `{ devices, sent }`; 503 push off, 404 no phone, 502 not accepted; 5/min |
 
+### Me — Android app offline view (v1.27 part C, §15)
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/me/offline-meetings` | 👤 | My meetings (I am one of the people) from 7 days ago to 30 days ahead (Dhaka days), cancelled ones only from today on, max 200 (upcoming first) → `{ userId, generatedAt, from, to, truncated, meetings[{ id, title, date, startTime, endTime, venue, status, chair, organizer, members, agenda (≤ 600 chars), updatedAt }] }`; people = `{ name, designation }` only (no phone / email / id); `Cache-Control: private, no-store` |
+
 ### Admin
 | Method | Path | Access | Purpose |
 |---|---|---|---|
@@ -1392,6 +1397,12 @@ pages; one page → JPEG, several → an image-only PDF; under 5 MB at ≈ 200�
 "ক্যামেরা দিয়ে স্ক্যান করুন" (app 1.2.0+ only); the scan takes the path of a chosen file (no new OCR path). For
 everyone: a JPG / PNG notice over 5 MB is made smaller in the browser (§6.8). Backend: no code change, new tests for
 scanned multi-page PDFs and scanner JPEGs. No migration, no new permission.
+Follow-up: the OCR reads up to 3 PDF pages with a 120 s time guard (`OCR_PAGES_SKIPPED`, §6.12).
+
+Release **v1.27** part C (2026-12-10, no tag): offline meeting view in the Android app (§15, app still 1.2.0+3) —
+`GET /me/offline-meetings` (§8), the app keeps one app-private copy of my meetings (7 days back to 30 ahead), shows it
+from the offline screen ("সংরক্ষিত সভা দেখুন") and deletes it on the login page, on logout and on a user switch. No
+migration.
 
 ## 13. Frontend (`frontend/`)
 
@@ -2314,6 +2325,25 @@ truth and website features are never re-built in Flutter. Details and commands: 
   - tests: `mobile/test/scan_rules_test.dart`, `frontend/tests/unit/scan-bridge.test.ts`, `image-shrink.test.ts`,
     `frontend/e2e/v127-notice-scan.spec.ts` (bridge mocked), backend `text/pdf-pages-scan.spec.ts`,
     `extractors/ocr-extractor.spec.ts`.
+- **Offline meeting view (v1.27 part C, app 1.2.0+3):** `lib/offline/`, `lib/screens/offline_meetings_screen.dart`.
+  - **Fetch:** `GET /api/v1/me/offline-meetings` (§8) with the pinned client and the WebView's cookies
+    (`lib/security/web_session.dart`, shared with push): after a logged-in page (debounced 2 s, at most every 15 min;
+    right after login at once) and on app resume (at most every minute, only after a logged-in page). 401 / errors keep
+    the stored copy.
+  - **Stored:** ONE app-private file `offline_meetings.json` in the app support folder (Android `files/`; no shared
+    storage, no backup: `allowBackup=false` + `data_extraction_rules.xml`): `{ version, userId, syncedAt, meetings }` with
+    only the compact fields above. No notices, attachments or minutes offline.
+  - **Deleted:** on the login page, on the website's logout (the `getPushToken` bridge call is the logout signal) and
+    when the server's `userId` differs from the stored one (old copy deleted before the new one is written).
+  - **Screens** (native Bangla, text only): the offline screen "ইন্টারনেট সংযোগ নেই" gets "সংরক্ষিত সভা দেখুন" when a
+    copy exists → list grouped by day ("আজ", "আগামীকাল", then "<weekday>, <date>"; today and later first, then "আগের
+    সভা" newest first), cards with title, time, venue and a status chip (চলমান / বাতিল / সম্পন্ন, the website's words);
+    detail with title, date and time, venue, chair, organizer, members, agenda; banner "অফলাইন — শেষ হালনাগাদ: <date
+    time>". Bangla digits, months, weekdays and "পূর্বাহ্ণ" / "অপরাহ্ণ" like `frontend/lib/format.ts` (Dhaka clock).
+    Pull-to-refresh and "আবার চেষ্টা করুন" go back to the website when online; the screens also close by themselves when
+    the connection comes back.
+  - Tests: `mobile/test/offline_test.dart` (parsing, formatting, 15-minute rule, deleting on login page / logout / user
+    switch), backend `offline-meetings.rules.spec.ts`, `test/offline-meetings.e2e-spec.ts`.
 - Publishing an APK: DEPLOY.md B14 (`deploy/windows/publish-apk.ps1`); versionCode must always increase.
 - Permissions: INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES, POST_NOTIFICATIONS (v1.26; Android 13+ asks),
   storage only on Android 7–9 (maxSdkVersion 28).

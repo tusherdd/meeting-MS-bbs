@@ -47,4 +47,19 @@ class S {
   static const String pushChannelName = 'সভার বিজ্ঞপ্তি';
   static const String pushChannelDescription =
       'সভার আমন্ত্রণ, পরিবর্তন, বাতিল ও রিমাইন্ডার';
+
+  // v1.27 part C: offline meeting view.
+  static const String savedMeetings = 'সংরক্ষিত সভা দেখুন';
+  static const String savedTitle = 'সংরক্ষিত সভা';
+  static String offlineBanner(String syncedAt) => 'অফলাইন — শেষ হালনাগাদ: $syncedAt';
+  static const String savedEmpty = 'সংরক্ষিত কোনো সভা নেই।';
+  static const String earlierMeetings = 'আগের সভা';
+  static const String stillOffline = 'এখনও ইন্টারনেট সংযোগ নেই';
+  static const String dateTime = 'তারিখ ও সময়';
+  static const String venue = 'স্থান';
+  static const String chair = 'সভাপতি';
+  static const String organizer = 'আয়োজক';
+  static String members(String count) => 'সদস্য ($count জন)';
+  static const String agenda = 'আলোচ্যসূচি';
+  static const String notGiven = '—';
 }

@@ -17,6 +17,8 @@ import { MeetingNotifierService } from './meeting-notifier.service';
 import { MeetingSchedulerService } from './meeting-scheduler.service';
 import { MeetingsController } from './meetings.controller';
 import { MeetingsService } from './meetings.service';
+import { OfflineMeetingsController } from './offline/offline-meetings.controller';
+import { OfflineMeetingsService } from './offline/offline-meetings.service';
 
 @Module({
   imports: [
@@ -32,7 +34,12 @@ import { MeetingsService } from './meetings.service';
     OfficeScopeModule,
     GuestsModule,
   ],
-  controllers: [MeetingsController, ConflictsController],
+  controllers: [
+    MeetingsController,
+    ConflictsController,
+    // v1.27 part C: GET /me/offline-meetings (Android app offline view).
+    OfflineMeetingsController,
+  ],
   providers: [
     MeetingsService,
     ConflictEngineService,
@@ -40,6 +47,7 @@ import { MeetingsService } from './meetings.service';
     ConflictsService,
     MeetingSchedulerService,
     MeetingReminderService,
+    OfflineMeetingsService,
   ],
   exports: [MeetingsService],
 })

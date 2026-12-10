@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../strings.dart';
 
 /// Full-screen Bangla message with one retry button (offline / certificate).
+/// v1.27 part C: the offline screen may add a second button ("সংরক্ষিত সভা দেখুন").
 /// Text only, no icons (CLAUDE.md UI rule).
 class StatusScreen extends StatelessWidget {
   const StatusScreen({
@@ -10,19 +11,28 @@ class StatusScreen extends StatelessWidget {
     required this.title,
     required this.body,
     required this.onRetry,
+    this.secondaryLabel,
+    this.onSecondary,
   });
 
-  const StatusScreen.offline({super.key, required this.onRetry})
+  /// [onSavedMeetings] null: no "সংরক্ষিত সভা দেখুন" (no offline copy on the phone).
+  const StatusScreen.offline({super.key, required this.onRetry, VoidCallback? onSavedMeetings})
     : title = S.offlineTitle,
-      body = S.offlineBody;
+      body = S.offlineBody,
+      secondaryLabel = onSavedMeetings == null ? null : S.savedMeetings,
+      onSecondary = onSavedMeetings;
 
   const StatusScreen.certificate({super.key, required this.onRetry})
     : title = S.certTitle,
-      body = S.certBody;
+      body = S.certBody,
+      secondaryLabel = null,
+      onSecondary = null;
 
   final String title;
   final String body;
   final VoidCallback onRetry;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +59,10 @@ class StatusScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 FilledButton(onPressed: onRetry, child: const Text(S.retry)),
+                if (secondaryLabel != null && onSecondary != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
+                ],
               ],
             ),
           ),

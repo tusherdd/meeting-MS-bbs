@@ -4470,6 +4470,52 @@
         "x-access": "ADMIN"
       }
     },
+    "/api/v1/me/offline-meetings": {
+      "get": {
+        "description": "The meetings I am one of the people of (organizer, chair or member), from 7 days ago to 30 days ahead (Asia/Dhaka days); cancelled ones only from today on. At most 200 (upcoming first). Compact fields; people with name and designation only (no phone, no email). Same login and rate limit as every route.",
+        "operationId": "OfflineMeetingsController_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bn",
+                "en"
+              ],
+              "default": "bn"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfflineMeetingsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "My meetings for the Android app's offline view",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
     "/api/v1/decisions/summary": {
       "get": {
         "operationId": "DecisionsController_summary",
@@ -10017,6 +10063,153 @@
           "lowerMeeting",
           "createdAt",
           "resolvedAt"
+        ]
+      },
+      "OfflinePersonDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "মোঃ রফিকুল ইসলাম",
+            "description": "Bangla name"
+          },
+          "designation": {
+            "type": "string",
+            "example": "উপপরিচালক",
+            "nullable": true,
+            "description": "Bangla designation, or null"
+          }
+        },
+        "required": [
+          "name",
+          "designation"
+        ]
+      },
+      "OfflineMeetingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "মাসিক সমন্বয় সভা"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-15",
+            "description": "Start date in Asia/Dhaka (YYYY-MM-DD)"
+          },
+          "startTime": {
+            "type": "string",
+            "example": "10:30",
+            "description": "Start time in Asia/Dhaka (HH:mm)"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "11:15",
+            "description": "End time in Asia/Dhaka (HH:mm)"
+          },
+          "venue": {
+            "type": "string",
+            "example": "সম্মেলন কক্ষ",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "CANCELLED",
+              "COMPLETED"
+            ]
+          },
+          "chair": {
+            "nullable": true,
+            "description": "The chair (an officer or a guest), or null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfflinePersonDto"
+              }
+            ]
+          },
+          "organizer": {
+            "$ref": "#/components/schemas/OfflinePersonDto"
+          },
+          "members": {
+            "description": "Members (officers, then guests) without the organizer and the chair",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfflinePersonDto"
+            }
+          },
+          "agenda": {
+            "type": "string",
+            "nullable": true,
+            "description": "The agenda, cut to 600 characters (\"…\" at the end when cut)"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "date",
+          "startTime",
+          "endTime",
+          "venue",
+          "status",
+          "chair",
+          "organizer",
+          "members",
+          "agenda",
+          "updatedAt"
+        ]
+      },
+      "OfflineMeetingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose copy this is: the app clears its copy when another user logs in"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "example": "2026-12-03",
+            "description": "First day included (Asia/Dhaka): 7 days ago"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-01-09",
+            "description": "Last day included (Asia/Dhaka): 30 days ahead"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More than 200 meetings in the window: the oldest past ones were left out"
+          },
+          "meetings": {
+            "description": "Ordered by start",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfflineMeetingDto"
+            }
+          }
+        },
+        "required": [
+          "userId",
+          "generatedAt",
+          "from",
+          "to",
+          "truncated",
+          "meetings"
         ]
       },
       "DecisionSummaryDto": {

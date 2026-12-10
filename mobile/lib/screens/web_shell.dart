@@ -18,12 +18,14 @@ import '../downloads/download_service.dart';
 import '../downloads/download_snacks.dart';
 import '../downloads/file_names.dart';
 import '../navigation/url_policy.dart';
+import '../offline/offline_sync.dart';
 import '../push/push_service.dart';
 import '../security/cert_pin.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../update/update_service.dart';
 import 'file_viewer_screen.dart';
+import 'offline_meetings_screen.dart';
 import 'status_screen.dart';
 
 enum _Overlay { none, offline, certificate }
@@ -64,6 +66,9 @@ class _WebShellState extends State<WebShell> {
   bool _mainFrameFailed = false;
   WebUri _lastUrl = WebUri(AppConfig.baseUrl);
 
+  /// v1.27 part C: the stored-meetings screens are open (closed when the connection is back).
+  bool _savedOpen = false;
+
   /// v1.26: a notification tap that started the app opens its page first.
   late final WebUri _startUrl = WebUri.uri(
     PushService.instance.takePendingOpen() ?? AppConfig.baseUri,
@@ -101,13 +106,15 @@ class _WebShellState extends State<WebShell> {
     if (!online) {
       if (_overlay == _Overlay.none) _setOverlay(_Overlay.offline);
     } else if (!wasOnline && _overlay == _Overlay.offline) {
+      _closeSaved();
       _retry(); // The connection is back: reload by itself.
     }
   }
 
   void _onResume() {
     unawaited(_checkUpdates());
-    if (_online && _overlay == _Overlay.offline) _retry();
+    if (_online) unawaited(OfflineSync.instance.onResume());
+    if (_online && _overlay == _Overlay.offline && !_savedOpen) _retry();
   }
 
   Future<void> _checkUpdates({bool force = false}) async {
@@ -120,6 +127,38 @@ class _WebShellState extends State<WebShell> {
     _mainFrameFailed = false;
     _setOverlay(_Overlay.none);
     _web?.loadUrl(urlRequest: URLRequest(url: _lastUrl));
+  }
+
+  // ---------------------------------------------------------------- offline meetings (v1.27)
+
+  Future<void> _openSaved() async {
+    final context = _messenger.currentContext;
+    final snapshot = await OfflineSync.instance.load();
+    if (snapshot == null || context == null || !context.mounted || _savedOpen) return;
+    _savedOpen = true;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OfflineMeetingsScreen(snapshot: snapshot, onRetry: _retryFromSaved),
+      ),
+    );
+    _savedOpen = false;
+  }
+
+  /// "আবার চেষ্টা করুন" / pull-to-refresh on the stored meetings: back to the website when online.
+  Future<bool> _retryFromSaved() async {
+    final results = await Connectivity().checkConnectivity();
+    if (!results.any((r) => r != ConnectivityResult.none)) return false;
+    _online = true;
+    _closeSaved();
+    _retry();
+    return true;
+  }
+
+  void _closeSaved() {
+    final context = _messenger.currentContext;
+    if (!_savedOpen || context == null || !context.mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _savedOpen = false;
   }
 
   // ---------------------------------------------------------------- push (v1.26)
@@ -138,6 +177,8 @@ class _WebShellState extends State<WebShell> {
   /// after login the permission question.
   void _onPageForPush(WebUri? url) {
     PushService.instance.onPageShown(url, _askPushPermission);
+    // v1.27 part C: fetch the offline copy (logged-in pages) or delete it (login page).
+    OfflineSync.instance.onPageShown(url);
   }
 
   Future<bool?> _askPushPermission() async {
@@ -445,7 +486,15 @@ class _WebShellState extends State<WebShell> {
                     backgroundColor: Colors.transparent,
                   ),
                 if (_overlay == _Overlay.offline)
-                  Positioned.fill(child: StatusScreen.offline(onRetry: _retry)),
+                  Positioned.fill(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: OfflineSync.instance.hasData,
+                      builder: (_, hasData, _) => StatusScreen.offline(
+                        onRetry: _retry,
+                        onSavedMeetings: hasData ? () => unawaited(_openSaved()) : null,
+                      ),
+                    ),
+                  ),
                 if (_overlay == _Overlay.certificate)
                   Positioned.fill(child: StatusScreen.certificate(onRetry: _retry)),
               ],

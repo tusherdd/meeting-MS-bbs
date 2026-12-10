@@ -988,6 +988,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/offline-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My meetings for the Android app's offline view
+         * @description The meetings I am one of the people of (organizer, chair or member), from 7 days ago to 30 days ahead (Asia/Dhaka days); cancelled ones only from today on. At most 200 (upcoming first). Compact fields; people with name and designation only (no phone, no email). Same login and rate limit as every route.
+         */
+        get: operations["OfflineMeetingsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/decisions/summary": {
         parameters: {
             query?: never;
@@ -3010,6 +3030,75 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             resolvedAt: string | null;
+        };
+        OfflinePersonDto: {
+            /**
+             * @description Bangla name
+             * @example মোঃ রফিকুল ইসলাম
+             */
+            name: string;
+            /**
+             * @description Bangla designation, or null
+             * @example উপপরিচালক
+             */
+            designation: string | null;
+        };
+        OfflineMeetingDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example মাসিক সমন্বয় সভা */
+            title: string;
+            /**
+             * @description Start date in Asia/Dhaka (YYYY-MM-DD)
+             * @example 2026-12-15
+             */
+            date: string;
+            /**
+             * @description Start time in Asia/Dhaka (HH:mm)
+             * @example 10:30
+             */
+            startTime: string;
+            /**
+             * @description End time in Asia/Dhaka (HH:mm)
+             * @example 11:15
+             */
+            endTime: string;
+            /** @example সম্মেলন কক্ষ */
+            venue: string | null;
+            /** @enum {string} */
+            status: "SCHEDULED" | "CANCELLED" | "COMPLETED";
+            /** @description The chair (an officer or a guest), or null */
+            chair: components["schemas"]["OfflinePersonDto"] | null;
+            organizer: components["schemas"]["OfflinePersonDto"];
+            /** @description Members (officers, then guests) without the organizer and the chair */
+            members: components["schemas"]["OfflinePersonDto"][];
+            /** @description The agenda, cut to 600 characters ("…" at the end when cut) */
+            agenda: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OfflineMeetingsResponseDto: {
+            /**
+             * Format: uuid
+             * @description Whose copy this is: the app clears its copy when another user logs in
+             */
+            userId: string;
+            /** Format: date-time */
+            generatedAt: string;
+            /**
+             * @description First day included (Asia/Dhaka): 7 days ago
+             * @example 2026-12-03
+             */
+            from: string;
+            /**
+             * @description Last day included (Asia/Dhaka): 30 days ahead
+             * @example 2026-01-09
+             */
+            to: string;
+            /** @description More than 200 meetings in the window: the oldest past ones were left out */
+            truncated: boolean;
+            /** @description Ordered by start */
+            meetings: components["schemas"]["OfflineMeetingDto"][];
         };
         DecisionSummaryDto: {
             /**
@@ -6509,6 +6598,35 @@ export interface operations {
             };
             /** @description Not an admin */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OfflineMeetingsController_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of API messages: en or bn (default bn). PDF reports ignore it (always Bangla). */
+                "Accept-Language"?: "bn" | "en";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineMeetingsResponseDto"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
