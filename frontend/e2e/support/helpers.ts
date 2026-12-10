@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { components } from "../../lib/api-schema";
 import {
@@ -46,6 +46,8 @@ export async function pageAs(
   lang: UiLang | null = "bn",
   /** v1.25: e.g. the Android app's user agent ("… BBSMeetingApp/1.0.0"). */
   userAgent?: string,
+  /** v1.27: phone emulation (viewport, isMobile, hasTouch …) for the mobile layout tests. */
+  extra?: BrowserContextOptions,
 ): Promise<Page> {
   const state = JSON.parse(readFileSync(storageStateOf(key), "utf8")) as {
     cookies: ReturnType<typeof langCookie>[];
@@ -55,6 +57,7 @@ export async function pageAs(
   if (lang) cookies.push(langCookie(lang));
   const context = await browser.newContext({
     storageState: { ...state, cookies } as never, // same shape as the saved file
+    ...extra,
     ...(userAgent ? { userAgent } : {}),
   });
   return context.newPage();

@@ -106,7 +106,7 @@ export function MeetingsListView({ scope = "mine" }: { scope?: "mine" | "all" })
             {t.dashboard.tabs.month}
           </Button>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Input
             id="filter-from"
             type="date"

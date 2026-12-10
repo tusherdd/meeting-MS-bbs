@@ -174,7 +174,9 @@ export function ParticipantPicker({ selected, onChange, organizerId, clashingIds
 
       {/* Search */}
       <div className="rounded-lg border border-slate-200 p-3">
-        <div className="grid gap-3 sm:grid-cols-[1fr_12rem_12rem]">
+        {/* v1.27: one column on phones, and also at 1024-1279 px, where the form's side column
+            leaves about 300 px here and the two 12rem selects stuck out of the card. */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_12rem_12rem] lg:grid-cols-1 xl:grid-cols-[1fr_12rem_12rem]">
           <Input
             id="people-search"
             label={t.picker.search}

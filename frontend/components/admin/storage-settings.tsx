@@ -67,7 +67,11 @@ export function StorageSettings({ settings }: { settings: AppSettings }) {
   return (
     <Card>
       <CardBody>
-        <section aria-labelledby="storage-title" className="space-y-4" data-testid="storage-settings">
+        <section
+          aria-labelledby="storage-title"
+          className="space-y-4"
+          data-testid="storage-settings"
+        >
           <div>
             <h2 id="storage-title" className="text-base font-semibold text-slate-900">
               {s.title}
@@ -89,7 +93,10 @@ export function StorageSettings({ settings }: { settings: AppSettings }) {
                 {" · "}
                 {s.fileCount(formatNumber(usage.data.fileCount, 0))}
               </p>
-              <div className="h-3 w-full overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+              <div
+                className="h-3 w-full overflow-hidden rounded-full bg-slate-200"
+                aria-hidden="true"
+              >
                 <div
                   className={over ? "h-full bg-red-700" : "h-full bg-brand-700"}
                   style={{ width: `${percent}%` }}
@@ -108,7 +115,7 @@ export function StorageSettings({ settings }: { settings: AppSettings }) {
               if (limitValue !== null && warningValue !== null && changed) save.mutate();
             }}
           >
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
                 id="storage-limit"
                 label={s.limitGb}
@@ -164,7 +171,11 @@ export function StorageSettings({ settings }: { settings: AppSettings }) {
 
           {runPreview.isError && <ErrorAlert error={runPreview.error} />}
           {preview && (
-            <div role="status" className="space-y-1 text-sm text-slate-800" data-testid="storage-preview">
+            <div
+              role="status"
+              className="space-y-1 text-sm text-slate-800"
+              data-testid="storage-preview"
+            >
               <p>
                 {!preview.cleanupEnabled
                   ? s.previewOff

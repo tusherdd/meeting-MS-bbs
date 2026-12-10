@@ -20,7 +20,7 @@ import type { NameHelpers, Named } from "@/lib/display-name";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1 py-2.5 sm:grid-cols-[10rem_1fr]">
+    <div className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[10rem_1fr]">
       <dt className="text-sm text-slate-500">{label}</dt>
       <dd className="text-slate-900">{children}</dd>
     </div>
@@ -238,7 +238,7 @@ function Detail({ meeting }: { meeting: MeetingDetail }) {
         <MeetingActions meeting={meeting} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
           <Card>
             <CardBody>

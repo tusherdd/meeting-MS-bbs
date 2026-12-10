@@ -1367,6 +1367,13 @@ codes `LOGIN_EMAIL_REQUESTED`, `LOGIN_EMAIL_RESENT`, `LOGIN_EMAIL_CANCELLED`, `N
 Seed guard (2026-12-07): in production the seed refuses to run once users exist unless `--force` (§11.7).
 Tagged **v1.26.0** after testing (`docs/progress/v1.26.md`, "Test stage").
 
+Release **v1.27** part A (2026-12-10, no tag; progress in `docs/progress/v1.27.md`): mobile layout fixes (§13.16) — no
+page scrolls sideways at 360-412 px (grids get a one-column template on phones, shared fields and controls may shrink
+(`min-w-0`), date/time fields shrink on iOS/Android); the report chart's day/month labels are whole on phones (fewer, not
+clipped); the notification panel spans the phone screen; 44 px touch targets on phones (header buttons, tabs, status
+chips, password "দেখুন"); the participant search row stacks at 1024-1279 px. Desktop (1280 px and up) unchanged. Tests
+`e2e/v127-mobile-overflow.spec.ts`, `e2e/v127-mobile-screens.spec.ts`. No backend change, no migration, no new message code.
+
 ## 13. Frontend (`frontend/`)
 
 ### 13.1 Stack
@@ -1976,6 +1983,10 @@ decision 2026-12-02, §13.23): the officer "add" buttons lift by 1 px with `shad
     minimum width of 56 rem and scroll horizontally inside their card on phones (`narrow` for small tables).
   - Cards: white, 1 px light border, 8 px radius, no shadow. Badges: soft background with dark text in every tone.
     The green / amber / red conflict panels keep their meaning with soft backgrounds.
+- **Phones (v1.27):** no page is wider than the screen at 360 px (`e2e/v127-mobile-overflow.spec.ts`, Chromium as an
+  Android phone and WebKit as an iPhone; `MOBILE_ALL_WIDTHS=1` adds 390 and 412 px). Every grid that gets columns from
+  `sm:`/`md:`/`lg:` up has `grid-cols-1` below; `Field` and the shared controls are `min-w-0`; popups stay inside the
+  screen.
 - **Review screenshots:** `npx playwright test -c playwright.screenshots.config.ts` with `SHOTS=<label>` saves the key
   pages (English and Bangla, 1440 px and 390 px, Chromium and WebKit) to `frontend/screenshots/<label>/`
   (git-ignored).

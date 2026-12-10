@@ -97,7 +97,7 @@ export function UsersList() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
           <Select
             id="users-wing"
             label={t.admin.filterWing}

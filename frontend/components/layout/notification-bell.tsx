@@ -73,7 +73,7 @@ export function NotificationBell() {
           count > 0 ? t.header.notificationsLabel(formatNumber(count)) : t.header.notifications
         }
         title={t.header.notifications}
-        className="relative flex size-10 items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+        className="relative flex size-11 items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 sm:size-10"
         data-testid="notifications-button"
       >
         <BellIcon />
@@ -90,7 +90,10 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-md">
+        // v1.27: on phones the bell is not at the screen's right edge (the profile button is), so
+        // a panel aligned to it was cut off on the left; there it spans the screen under the
+        // header instead. From 640 px up unchanged.
+        <div className="fixed inset-x-3 top-16 z-40 mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-md sm:absolute sm:top-auto sm:right-0 sm:left-auto sm:w-[min(24rem,calc(100vw-1.5rem))]">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
             <p className="font-semibold text-slate-900">{t.header.notifications}</p>
             <button

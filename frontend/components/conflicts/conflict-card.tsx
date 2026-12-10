@@ -47,10 +47,7 @@ function MeetingSide({
         {/* v1.10: a meeting whose title is hidden from me cannot be opened, so it has no menu. */}
         {!meeting.titleHidden && (
           <div className="-mt-1 -mr-1">
-            <MeetingRowMenu
-              meeting={meeting}
-              mine={meeting.organizedByMe || meeting.chairedByMe}
-            />
+            <MeetingRowMenu meeting={meeting} mine={meeting.organizedByMe || meeting.chairedByMe} />
           </div>
         )}
       </div>
@@ -115,13 +112,19 @@ export function ConflictCard({
           {t.meetingDetail.conflictStatus[conflict.status]}
         </Badge>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <MeetingSide organizerAs={organizerAs}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <MeetingSide
+          organizerAs={organizerAs}
           label={t.conflictsPage.higher}
           meeting={conflict.higherMeeting}
           tone="higher"
         />
-        <MeetingSide organizerAs={organizerAs} label={t.conflictsPage.lower} meeting={lower} tone="lower" />
+        <MeetingSide
+          organizerAs={organizerAs}
+          label={t.conflictsPage.lower}
+          meeting={lower}
+          tone="lower"
+        />
       </div>
       {conflict.resolvedAt && (
         <p className="mt-2 text-xs text-slate-500">

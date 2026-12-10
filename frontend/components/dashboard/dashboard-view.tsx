@@ -170,7 +170,7 @@ export function DashboardView() {
                 onClick={() => setTab(key)}
                 onKeyDown={onTabKey}
                 className={clsx(
-                  "-mb-px border-b-2 px-3 pb-3 text-sm font-medium",
+                  "-mb-px min-h-11 border-b-2 px-3 pb-3 text-sm font-medium sm:min-h-0",
                   tab === key
                     ? "border-brand-700 text-brand-800"
                     : "border-transparent text-slate-600 hover:text-slate-900",
@@ -195,7 +195,7 @@ export function DashboardView() {
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
                 className={clsx(
-                  "rounded-full border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700",
+                  "min-h-11 rounded-full border px-3 py-1.5 text-sm font-medium sm:min-h-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700",
                   filter === key
                     ? "border-brand-700 bg-brand-700 text-white"
                     : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",

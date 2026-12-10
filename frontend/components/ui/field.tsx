@@ -59,7 +59,9 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    // min-w-0 (v1.27): as a grid or flex item the field may shrink below its control's natural
+    // width (a long <select> option, a date field), so it never pushes the page wider on a phone.
+    <div className="min-w-0 space-y-1.5">
       <FieldLabel htmlFor={id} required={required}>
         {label}
       </FieldLabel>
@@ -80,7 +82,7 @@ export function Field({
 
 export function controlClass(invalid: boolean, className?: string) {
   return clsx(
-    "block w-full rounded-lg border bg-white px-3 text-[15px] text-slate-900 placeholder:text-(--color-placeholder)",
+    "block w-full min-w-0 max-w-full rounded-lg border bg-white px-3 text-[15px] text-slate-900 placeholder:text-(--color-placeholder)",
     "focus-visible:border-brand-700 disabled:bg-slate-100 disabled:text-slate-600",
     invalid ? "border-red-500" : "border-(--color-input-border) hover:border-slate-700",
     className,

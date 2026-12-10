@@ -54,7 +54,7 @@ export function Tabs<K extends string>({
           onClick={() => onChange(item.key)}
           onKeyDown={onKey}
           className={clsx(
-            "-mb-px border-b-2 px-3 pb-2.5 text-sm font-medium",
+            "-mb-px min-h-11 border-b-2 px-3 pb-2.5 text-sm font-medium sm:min-h-0",
             value === item.key
               ? "border-brand-700 text-brand-800"
               : "border-transparent text-slate-600 hover:text-slate-900",

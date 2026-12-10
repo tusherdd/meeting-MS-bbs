@@ -20,7 +20,7 @@ export function PasswordInput(props: PasswordInputProps) {
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+          className="min-h-11 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 sm:min-h-0"
           aria-pressed={visible}
           aria-controls={props.id}
         >

@@ -82,7 +82,7 @@ function DecisionContent({ id, data }: { id: string; data: DecisionDetail }) {
               {m.title}
             </Link>
           </h2>
-          <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
+          <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
             <dt className="font-medium text-slate-600">{t.decisions.when}</dt>
             <dd className="text-slate-900">
               {formatDateWithWeekday(m.startAt)}, {formatTimeRange(m.startAt, m.endAt)}
@@ -266,12 +266,14 @@ function FileList({ id, files }: { id: string; files: DecisionFile[] }) {
   // The clicked "View" button gets focus back on close (Safari does not focus a clicked button).
   const viewOpener = useRef<HTMLElement | null>(null);
   // v1.23: files removed by the storage cleanup are not in the panel.
-  const viewerFiles: ViewerFile[] = files.filter((f) => !f.removed).map((f) => ({
-    id: f.id,
-    name: f.originalName,
-    mime: f.mime,
-    load: () => decisionsApi.download(id, f.id),
-  }));
+  const viewerFiles: ViewerFile[] = files
+    .filter((f) => !f.removed)
+    .map((f) => ({
+      id: f.id,
+      name: f.originalName,
+      mime: f.mime,
+      load: () => decisionsApi.download(id, f.id),
+    }));
 
   async function onDownload(file: DecisionFile) {
     setActionError(null);

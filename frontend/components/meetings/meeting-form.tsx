@@ -308,8 +308,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
   }, [people, guests, organizer.id, form]);
 
   const fillHasValues = () =>
-    isEdit ||
-    formHasValues(form.getValues(), { people: people.length, guests: guests.length });
+    isEdit || formHasValues(form.getValues(), { people: people.length, guests: guests.length });
 
   function addPeople(list: FillPerson[]) {
     if (list.length === 0) return;
@@ -418,7 +417,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
       <form
         noValidate
         onSubmit={form.handleSubmit((values) => save.mutate(values))}
-        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
       >
         <div className="space-y-6">
           <Card>
@@ -465,7 +464,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
                 className={fillClass("agenda")}
                 {...form.register("agenda", { onChange: () => unmark("agenda") })}
               />
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Input
                   id="date"
                   type="date"
@@ -496,7 +495,7 @@ export function MeetingForm({ meeting, initialSlot }: Props) {
                   {...form.register("endTime", { onChange: () => unmark("endTime") })}
                 />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
                   id="room"
                   label={fillLabel("room", t.meetingForm.room)}

@@ -50,7 +50,7 @@ export function AdditionalChargesEditor({
               {field.needsReview && (
                 <p className="text-xs text-slate-700">{t.profile.chargeReviewHint}</p>
               )}
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Select
                   id={`charge-${index}-designation`}
                   label={t.profile.chargeDesignation}

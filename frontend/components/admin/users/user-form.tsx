@@ -153,7 +153,7 @@ export function UserForm({ user }: { user?: UserDetail }) {
           {!editing && <Alert tone="info">{t.admin.createNote}</Alert>}
           {save.isError && <ErrorAlert error={save.error} />}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               id="user-loginEmail"
               type="email"
@@ -186,7 +186,7 @@ export function UserForm({ user }: { user?: UserDetail }) {
             wingOptions={wingOptions(wings.data, user?.wing, names)}
           />
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               id="user-organizationBn"
               label={t.admin.organizationBn}

@@ -54,7 +54,7 @@ export function UserMenu({ minimal = false }: { minimal?: boolean }) {
         aria-haspopup="true"
         aria-label={names.of(user)}
         title={names.of(user)}
-        className="flex size-10 items-center justify-center overflow-hidden rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+        className="flex size-11 items-center justify-center overflow-hidden rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 sm:size-10"
         data-testid="user-menu-button"
       >
         {photo ? (

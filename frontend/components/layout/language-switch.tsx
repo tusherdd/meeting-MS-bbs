@@ -21,7 +21,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
       aria-label={t.language.switchAria}
       data-testid="language-switch"
       className={clsx(
-        "h-10 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50",
+        "h-11 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 sm:h-10",
         className,
       )}
     >

@@ -34,7 +34,7 @@ export function ProfileView() {
 
       <Card>
         <CardBody>
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <dt className="text-slate-600">{t.profile.nameBn}</dt>
               <dd className="font-semibold text-slate-900">{p.nameBn}</dd>

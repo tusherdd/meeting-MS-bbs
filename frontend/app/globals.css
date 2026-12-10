@@ -173,6 +173,25 @@ h4 {
   outline-offset: 0;
 }
 
+/*
+ * v1.27: date and time fields on phones. iOS Safari gives them a fixed natural width and ignores
+ * width: 100% when that is wider than the column, and centres the value; Chrome on Android also
+ * gives them a minimum width. They now shrink with their column and start on the left like every
+ * other field (desktop is unchanged: there the column is always wide enough).
+ */
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+input:is(
+    [type="date"],
+    [type="time"],
+    [type="datetime-local"],
+    [type="month"]
+  )::-webkit-date-and-time-value {
+  text-align: start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

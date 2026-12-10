@@ -223,7 +223,7 @@ export function GuestOfficers({
         </h3>
         <p className="text-xs text-slate-500">{m.guestsHint}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Input
           id="guest-name"
           label={m.guestName}

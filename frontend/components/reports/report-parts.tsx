@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { RoleBadge, StatusBadge } from "@/components/dashboard/meeting-badges";
@@ -96,6 +97,18 @@ export function MeetingsBarChart({
     unit === "day" ? formatPlainDay(label) : formatPlainMonth(label);
   // Label every bar when there are few; otherwise every few bars so the text does not overlap.
   const labelEvery = bars.length <= 12 ? 1 : bars.length <= 16 ? 2 : 5;
+  // v1.27: phones (below 640 px) have 7-8 px per day bar, so the labels there are not clipped to
+  // their bar (that showed "১১", "১৬" … as "১") but centred under it, and fewer of them are shown
+  // so they never overlap: at most about 7 day numbers or 4 month names.
+  const n = bars.length;
+  const phoneEvery =
+    unit === "day"
+      ? n <= 8
+        ? 1
+        : n <= 16
+          ? 3
+          : Math.max(5, Math.ceil(n / 7))
+      : Math.max(1, Math.ceil(n / 4));
 
   return (
     <figure className="space-y-2" data-testid="meetings-chart">
@@ -129,15 +142,31 @@ export function MeetingsBarChart({
               </li>
             ))}
           </ul>
-          <ul aria-hidden="true" className="flex gap-0.5 sm:gap-1">
-            {bars.map((bar, i) => (
-              <li
-                key={bar.key}
-                className="min-w-0 flex-1 truncate text-center text-xs text-slate-600"
-              >
-                {i % labelEvery === 0 ? shortLabel(bar.label) : ""}
-              </li>
-            ))}
+          <ul aria-hidden="true" className="flex gap-0.5 sm:gap-1" data-testid="chart-labels">
+            {bars.map((bar, i) => {
+              const onPhone = i % phoneEvery === 0;
+              const onDesktop = i % labelEvery === 0;
+              return (
+                <li
+                  key={bar.key}
+                  // From 640 px up exactly as before v1.27 (block, centred, truncated).
+                  className={clsx(
+                    "flex min-w-0 flex-1 whitespace-nowrap text-xs text-slate-600",
+                    "sm:block sm:truncate sm:text-center",
+                    // Phones: the first and last label stay inside the chart's edges.
+                    i === 0 ? "justify-start" : i === n - 1 ? "justify-end" : "justify-center",
+                  )}
+                >
+                  {(onPhone || onDesktop) && (
+                    <span
+                      className={clsx(!onPhone && "hidden sm:inline", !onDesktop && "sm:hidden")}
+                    >
+                      {shortLabel(bar.label)}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           <table className="sr-only">
             <caption>{title}</caption>
