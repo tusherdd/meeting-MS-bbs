@@ -485,6 +485,14 @@ pure rules in `notice-rules.ts`, `notices.service.ts`, `notices.controller.ts`.
   extraction; `docx.ts`, the macro check and `DECISION_FILE_MACRO`, `NOTICE_FILE_TOO_LARGE`, `ATTACHMENT_FILE_TOO_LARGE`
   were removed). **DOCX files stored before v1.22 stay downloadable** (always as an attachment, below). Images are
   re-encoded without EXIF. Original name sanitized; SHA-256 stored. Same upload rate limit as the minutes (30 per user per hour).
+- **Big photos (v1.27 part B, owner request 2026-12-10):** in the notice field (browser and app) a JPG / PNG over 5 MB is
+  not refused but made smaller in the browser first (`frontend/lib/image-shrink.ts`: canvas, long side ≤ 3000 px, EXIF
+  rotation applied, JPEG quality 0.85, then 0.75 / 0.65 only if still too large; the name becomes `<name>.jpg`), with
+  the status "ছবিটি ছোট করে আপলোড করা হচ্ছে" (owner's wording). A PDF over 5 MB is still refused with the usual
+  message. The other attachments keep the plain check.
+- **Camera scan (v1.27 part B):** inside the Android app 1.2.0+ the field shows "ক্যামেরা দিয়ে স্ক্যান করুন" /
+  "Scan with camera" next to the file input (§15); the scanned file then goes exactly the way of a chosen file
+  (same checks, upload, "নোটিশ থেকে পূরণ করুন", review cards).
 - **Permissions:** upload, replace and remove — **only the meeting's organizer** (not the chair, not admins unless they
   organize it): 403 `NOTICE_CHANGE_FORBIDDEN`. **Cancelled** meetings are frozen: 409 `NOTICE_CANCELLED` (upload,
   replace and remove). Download — the meeting's people and admins (others 403 `NOTICE_FORBIDDEN`, unknown meeting
@@ -1373,6 +1381,13 @@ page scrolls sideways at 360-412 px (grids get a one-column template on phones, 
 clipped); the notification panel spans the phone screen; 44 px touch targets on phones (header buttons, tabs, status
 chips, password "দেখুন"); the participant search row stacks at 1024-1279 px. Desktop (1280 px and up) unchanged. Tests
 `e2e/v127-mobile-overflow.spec.ts`, `e2e/v127-mobile-screens.spec.ts`. No backend change, no migration, no new message code.
+
+Release **v1.27** part B (2026-12-10, no tag): scan the meeting notice with the phone camera in the Android app (§15,
+app **1.2.0+3**): bridge handler `scanNotice` (Google Play services document scanner: edges, crop, deskew, up to 10
+pages; one page → JPEG, several → an image-only PDF; under 5 MB at ≈ 200–300 DPI) and the notice field's button
+"ক্যামেরা দিয়ে স্ক্যান করুন" (app 1.2.0+ only); the scan takes the path of a chosen file (no new OCR path). For
+everyone: a JPG / PNG notice over 5 MB is made smaller in the browser (§6.8). Backend: no code change, new tests for
+scanned multi-page PDFs and scanner JPEGs. No migration, no new permission.
 
 ## 13. Frontend (`frontend/`)
 
@@ -2277,10 +2292,27 @@ truth and website features are never re-built in Flutter. Details and commands: 
   - a tap (app closed, in the background or open) opens `data.url`: a path → BASE_URL + path; an absolute URL only if
     https on ALLOWED_HOSTS; anything else is ignored (`notificationTarget`, `lib/push/push_rules.dart`);
   - the user menu shows "পরীক্ষামূলক বিজ্ঞপ্তি পাঠান" only inside the app (`BBSMeetingApp` in the user agent).
+- **Notice scan (v1.27 part B, app 1.2.0+3):** `lib/scan/` + `lib/bridge/scan_notice_handler.dart`. Contract:
+  - bridge handler `scanNotice` (website: `frontend/lib/scan-bridge.ts`, button only when the user agent says
+    `BBSMeetingApp/1.2.0` or later) → `{ ok: true, fileName, mimeType, base64 }`, `{ ok: false, cancelled: true }` or
+    `{ ok: false, error: "unavailable" | "too_large" | "busy" | "failed" }` (the website shows one message:
+    "স্ক্যান করা যায়নি। আবার চেষ্টা করুন অথবা ফাইল বেছে নিন।");
+  - scanner: `google_mlkit_document_scanner` 0.7.2 (Google Play services
+    `play-services-mlkit-document-scanner` 16.0.0), mode full (edge detection, crop, deskew, clean-up filters), JPEG
+    pages, at most 10, no gallery import. Its camera screen runs inside Google Play services: **no CAMERA permission**
+    in the app. Needs Google Play services (the module is downloaded on first use); otherwise `unavailable`;
+  - size: every page is re-encoded natively (`MainActivity` channel `bd.gov.bbs.bbs_meeting/scan`, `encodeJpeg`, only
+    files in the app's own storage) at the first level that fits 5 000 000 bytes: long side 3508 px q85 (≈ 300 DPI
+    A4) → 3000 q80 → 2480 q75 → 2339 q65 (≈ 200 DPI); none fits → `too_large`. One page → `notice-scan-<date>-<time>.jpg`;
+    several → `.pdf` built in Dart (`buildJpegPdf`: one JPEG per page, DCTDecode, A4 wide), which the OCR reads through
+    the page images (§6.12; the first 2 pages carry the fields). The scanner's files are deleted afterwards;
+  - tests: `mobile/test/scan_rules_test.dart`, `frontend/tests/unit/scan-bridge.test.ts`, `image-shrink.test.ts`,
+    `frontend/e2e/v127-notice-scan.spec.ts` (bridge mocked), backend `text/pdf-pages-scan.spec.ts`,
+    `extractors/ocr-extractor.spec.ts`.
 - Publishing an APK: DEPLOY.md B14 (`deploy/windows/publish-apk.ps1`); versionCode must always increase.
 - Permissions: INTERNET, ACCESS_NETWORK_STATE, REQUEST_INSTALL_PACKAGES, POST_NOTIFICATIONS (v1.26; Android 13+ asks),
   storage only on Android 7–9 (maxSdkVersion 28).
-  No location, no CAMERA (the file chooser uses the camera app). No backup of app data (login cookies).
+  No location, no CAMERA (the file chooser uses the camera app; v1.27: the notice scanner runs in Google Play services). No backup of app data (login cookies).
 - Release signing from `mobile/android/key.properties` (git-ignored, like `*.jks` / `*.keystore`); without it the
   release build is signed with the debug key and warns.
 - The app's own screens are text-only (no icons). The BBS logo is used for the launcher icon and the splash screen

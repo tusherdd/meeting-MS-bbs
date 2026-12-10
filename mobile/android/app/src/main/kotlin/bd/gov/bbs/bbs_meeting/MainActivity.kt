@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -15,18 +17,24 @@ import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 /**
  * Native part of lib/downloads/download_service.dart:
  * - saveToDownloads: copy a temp file into the public Downloads folder
  *   (MediaStore on Android 10+, the folder itself with WRITE_EXTERNAL_STORAGE on 7-9).
  * - openUri: open a MediaStore file with another app (ACTION_VIEW).
+ * Native part of lib/scan/scan_service.dart (v1.27 part B):
+ * - encodeJpeg: a scanned page (a JPEG file in this app's own storage) scaled to a
+ *   long side and re-encoded as JPEG, returned as bytes.
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "bd.gov.bbs.bbs_meeting/downloads"
+    private val scanChannelName = "bd.gov.bbs.bbs_meeting/scan"
     private val storageRequestCode = 4711
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -59,6 +67,78 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, scanChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "encodeJpeg" -> {
+                        val source = call.argument<String>("path")?.let { File(it) }
+                        val maxLongSide = call.argument<Int>("maxLongSide") ?: 0
+                        val quality = call.argument<Int>("quality") ?: 0
+                        // Only the scanner's files in this app's own storage are read.
+                        if (source == null || !isInsideAppStorage(source) || maxLongSide < 500 || quality !in 30..95) {
+                            result.error("ARGS", "Invalid arguments", null)
+                        } else {
+                            io.execute {
+                                try {
+                                    val bytes = encodeJpeg(source, maxLongSide, quality)
+                                    main.post { result.success(bytes) }
+                                } catch (error: Throwable) {
+                                    // OutOfMemoryError included: the page is reported as failed.
+                                    main.post { result.error("ENCODE_FAILED", error.javaClass.simpleName, null) }
+                                }
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun isInsideAppStorage(file: File): Boolean {
+        val path = file.canonicalPath
+        return listOfNotNull(cacheDir, filesDir, externalCacheDir).any {
+            path.startsWith(it.canonicalPath + File.separator)
+        }
+    }
+
+    /**
+     * Decodes the page at most at twice the target size (inSampleSize), scales it so the long
+     * side is at most [maxLongSide] and compresses it as JPEG. The scanner's pages are already
+     * upright and cropped (no EXIF rotation needed).
+     */
+    private fun encodeJpeg(source: File, maxLongSide: Int, quality: Int): ByteArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.path, bounds)
+        val longSide = maxOf(bounds.outWidth, bounds.outHeight)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Not an image")
+        var sample = 1
+        while (longSide / (sample * 2) >= maxLongSide) sample *= 2
+        val decoded = BitmapFactory.decodeFile(
+            source.path,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            },
+        ) ?: throw IOException("Decode failed")
+        val scale = minOf(1.0, maxLongSide.toDouble() / maxOf(decoded.width, decoded.height))
+        val page = if (scale < 1.0) {
+            Bitmap.createScaledBitmap(
+                decoded,
+                maxOf(1, (decoded.width * scale).roundToInt()),
+                maxOf(1, (decoded.height * scale).roundToInt()),
+                true,
+            )
+        } else {
+            decoded
+        }
+        if (page !== decoded) decoded.recycle()
+        try {
+            val out = ByteArrayOutputStream()
+            if (!page.compress(Bitmap.CompressFormat.JPEG, quality, out)) throw IOException("Encode failed")
+            return out.toByteArray()
+        } finally {
+            page.recycle()
+        }
     }
 
     private fun isInsideCache(file: File): Boolean =

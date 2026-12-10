@@ -7,6 +7,7 @@ What the app adds around the website:
 - certificate pinning for the self-signed test server (`lib/security/`)
 - downloads and uploads that work inside a WebView (`lib/downloads/`, `lib/bridge/`)
 - back button, pull-to-refresh, the offline screen and the update check (`lib/update/`)
+- scanning a paper notice with the camera for the meeting form (v1.27, `lib/scan/`)
 
 Android only (minSdk 24 = Android 7.0; targetSdk = the latest supported by Flutter 3.50).
 No location permission.
@@ -114,7 +115,7 @@ for testing. Never give it to users: an update signed with the real key cannot i
 In `pubspec.yaml`:
 
 ```yaml
-version: 1.1.0+2      # <versionName>+<versionCode>  (v1.26: push notifications)
+version: 1.2.0+3      # <versionName>+<versionCode>  (v1.27: notice scan)
 ```
 
 - `versionName` (`1.0.1`) is shown to users and in the user agent (`BBSMeetingApp/1.0.1`).
@@ -211,6 +212,30 @@ Firebase Cloud Messaging; server side in `backend/src/modules/push/` (SPEC.md §
   a debug build read it in the WebView console (Chrome → `chrome://inspect`):
   `await window.flutter_inappwebview.callHandler('getPushToken')`. (That call also resets the daily throttle, like a
   logout, so the next page registers again.)
+
+## Notice scan (v1.27)
+
+The meeting form's notice field shows "ক্যামেরা দিয়ে স্ক্যান করুন" inside the app (1.2.0 and later). It calls the bridge
+handler `scanNotice` (`lib/bridge/scan_notice_handler.dart`), which opens the **Google Play services document
+scanner** (`google_mlkit_document_scanner` 0.7.2): automatic edges, crop, deskew, up to 10 pages. The app itself needs
+no CAMERA permission (the scanner screen belongs to Google Play services).
+
+- One page → JPEG, several pages → one PDF (one JPEG per page). Pages are re-encoded natively until the file is under
+  5 MB: 3508 px long side (≈ 300 DPI A4) first, at worst 2339 px (≈ 200 DPI) — `lib/scan/scan_rules.dart`.
+- The website then treats the file like a chosen one: "নোটিশ থেকে পূরণ করুন", upload when the meeting is saved.
+- Code: `lib/scan/scan_service.dart` (scanner + size steps), `lib/scan/scan_rules.dart` (pure: levels, PDF builder,
+  bridge payloads; `test/scan_rules_test.dart`), `MainActivity.kt` (`encodeJpeg`).
+
+**Test on the emulator:** use an image **with Google Play** (Play Store icon in the AVD list) and sign in to a Google
+account on it once, so Play services can download the scanner module. Extended controls → Camera: set the back camera
+to *VirtualScene* (or *Webcam0* and hold a printed notice to the laptop camera). Run the debug app, log in as an
+organiser → "নতুন সভা" → "ক্যামেরা দিয়ে স্ক্যান করুন" → take 1 page (JPEG) and then 2–3 pages (PDF) → the file name
+`notice-scan-….jpg/.pdf` appears in the field → "নোটিশ থেকে পূরণ করুন". Close the scanner once: nothing happens.
+An emulator without Google Play shows "স্ক্যান করা যায়নি…".
+
+**Test on a phone:** install the debug or release APK (1.2.0+3), make sure Google Play services is up to date, scan a
+printed test notice in normal room light. The size steps are visible in `flutter logs` of a debug build
+(`[BBS] scan: 3508px q85 → … bytes`).
 
 ## Icon and splash
 

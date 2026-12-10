@@ -476,6 +476,11 @@ const bnMessages = {
     createFailed: (reason: string) =>
       `সভা তৈরি হয়েছে, কিন্তু সভার নোটিশ Upload করা যায়নি: ${reason} সভা সম্পাদনা পাতা থেকে আবার Upload করুন।`,
     opening: "খোলা হচ্ছে…",
+    // v1.27 part B: scan in the Android app; big photos made smaller before the upload.
+    scan: "ক্যামেরা দিয়ে স্ক্যান করুন",
+    scanning: "স্ক্যান চলছে…",
+    scanFailed: "স্ক্যান করা যায়নি। আবার চেষ্টা করুন অথবা ফাইল বেছে নিন।",
+    shrinking: "ছবিটি ছোট করে আপলোড করা হচ্ছে",
   },
   /** v1.21 part 3: fill the meeting form from the notice (SPEC.md §6.12, §13.6). */
   noticeFill: {

@@ -11,6 +11,7 @@ import '../bridge/file_save_handler.dart';
 import '../bridge/js_bridge.dart';
 import '../bridge/page_file.dart';
 import '../bridge/push_token_handler.dart';
+import '../bridge/scan_notice_handler.dart';
 import '../config.dart';
 import '../debug_log.dart';
 import '../downloads/download_service.dart';
@@ -45,6 +46,7 @@ class _WebShellState extends State<WebShell> {
   late final JsBridge _bridge = JsBridge([
     FileSaveHandler(onFile: _onPageFile, onFailed: _showDownloadFailed),
     PushTokenHandler(), // v1.26: the website's logout
+    ScanNoticeHandler(), // v1.27: the notice field's camera scan
   ]);
   late final PullToRefreshController _pullToRefresh = PullToRefreshController(
     settings: PullToRefreshSettings(color: AppTheme.primary),

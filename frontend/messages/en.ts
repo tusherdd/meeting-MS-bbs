@@ -477,6 +477,11 @@ export const en: Messages = {
     createFailed: (reason: string) =>
       `The meeting was created, but the meeting notice could not be uploaded: ${reason} Upload it again from the edit page.`,
     opening: "Opening…",
+    // v1.27 part B: scan in the Android app; big photos made smaller before the upload.
+    scan: "Scan with camera",
+    scanning: "Scanning…",
+    scanFailed: "The scan did not work. Try again or choose a file.",
+    shrinking: "Making the photo smaller for the upload",
   },
   /** v1.21 part 3: fill the meeting form from the notice (SPEC.md §6.12, §13.6). */
   noticeFill: {
