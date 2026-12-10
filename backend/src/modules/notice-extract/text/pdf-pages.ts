@@ -33,8 +33,11 @@ function pdfjsDir(sub: string): string {
   return `${join(dirname(require.resolve('pdfjs-dist/package.json')), sub)}/`;
 }
 
-/** Only the first pages carry the fields (title … distribution list). */
-const MAX_PDF_PAGES = 2;
+/**
+ * Only the first pages carry the fields (title … distribution list). v1.27 part B: 3 (was 2) — a
+ * camera scan may put the distribution list on page 3. The OCR stops early on time (ocr-extractor.ts).
+ */
+export const MAX_PDF_PAGES = 3;
 /** Images smaller than this (logos, stamps, signatures) are not a scanned page. */
 const MIN_PAGE_IMAGE_PIXELS = 500_000;
 /** Upper bound for a decoded image (pdfjs refuses larger ones). */

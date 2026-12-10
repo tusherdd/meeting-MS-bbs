@@ -95,6 +95,7 @@ export class NoticeExtractService {
       const result = await this.reader.read({
         type: file.type,
         content: file.content,
+        startedAt: started,
       });
       meta = result.meta;
       const response = buildExtractResponse(

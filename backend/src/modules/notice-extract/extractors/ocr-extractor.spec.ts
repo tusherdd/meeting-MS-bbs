@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { processDecisionFile } from '../../decisions/decision-file';
 import type { OcrEngineService } from '../ocr/ocr-engine.service';
 import { fakeScanJpeg, scanPdf } from '../text/scan-pdf.fixture-spec';
-import { OcrExtractor } from './ocr-extractor';
+import { OCR_TIME_BUDGET_MS, OcrExtractor } from './ocr-extractor';
 
 /**
  * v1.27 part B (SPEC.md §6.12, §15): the files the Android app's camera scan produces go through the
@@ -32,7 +32,7 @@ function stubOcr(pages: string[]) {
 describe('OcrExtractor with scanned notices (v1.27)', () => {
   jest.setTimeout(30_000);
 
-  it('a multi-page scan PDF: each of the first two pages is OCR-read, the text joined in order', async () => {
+  it('a multi-page scan PDF: each of the first three pages is OCR-read, the text joined in order', async () => {
     const upload = await scanPdf([
       await fakeScanJpeg(1240, 1754),
       await fakeScanJpeg(1240, 1754),
@@ -43,13 +43,16 @@ describe('OcrExtractor with scanned notices (v1.27)', () => {
     expect(file.type).toBe('pdf');
     expect(file.content.equals(upload)).toBe(true);
 
-    const { extractor, recognize } = stubOcr([PAGE_1, PAGE_2]);
+    const { extractor, recognize } = stubOcr([PAGE_1, PAGE_2, '']);
     const result = await extractor.extract({
       type: 'pdf',
       content: file.content,
     });
 
-    expect(recognize).toHaveBeenCalledTimes(2);
+    expect(recognize).toHaveBeenCalledTimes(3);
+    expect(result.warnings.map((w) => w.code)).not.toContain(
+      'OCR_PAGES_SKIPPED',
+    );
     for (const [image] of recognize.mock.calls) {
       const meta = await sharp(image).metadata();
       expect([meta.width, meta.height]).toEqual([1240, 1754]);
@@ -99,5 +102,67 @@ describe('OcrExtractor with scanned notices (v1.27)', () => {
     const codes = result.warnings.map((w) => w.code);
     expect(codes).toContain('OCR_PAGE_FAILED');
     expect(result.fields.venue).toBe('সভাকক্ষ');
+  });
+
+  describe('time guard (v1.27): no new page after ~120 s', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('the budget is 120 s, well under the 180 s proxy timeout', () => {
+      expect(OCR_TIME_BUDGET_MS).toBe(120_000);
+    });
+
+    it('stops before page 3 when pages 1–2 used up the budget; warns and logs counts only', async () => {
+      const pdf = await scanPdf([
+        await fakeScanJpeg(1240, 1754),
+        await fakeScanJpeg(1240, 1754),
+        await fakeScanJpeg(1240, 1754),
+      ]);
+      let clock = 1_000_000;
+      jest.spyOn(Date, 'now').mockImplementation(() => clock);
+      const recognize = jest.fn((): Promise<string> => {
+        clock += 61_000; // each page takes 61 s
+        return Promise.resolve(
+          recognize.mock.calls.length === 1 ? PAGE_1 : PAGE_2,
+        );
+      });
+      const extractor = new OcrExtractor({
+        recognize,
+      } as unknown as OcrEngineService);
+      const warn = jest
+        .spyOn(
+          (extractor as unknown as { logger: { warn: () => void } }).logger,
+          'warn',
+        )
+        .mockImplementation(() => undefined);
+
+      const result = await extractor.extract({
+        type: 'pdf',
+        content: pdf,
+        startedAt: clock,
+      });
+
+      expect(recognize).toHaveBeenCalledTimes(2);
+      expect(result.warnings.map((w) => w.code)).toContain('OCR_PAGES_SKIPPED');
+      expect(result.fields.venue).toBe('সভাকক্ষ');
+      expect(warn).toHaveBeenCalledWith(
+        'OCR time budget used (122 s): read 2 page(s), skipped 1',
+      );
+    });
+
+    it('counts the time spent before the OCR (a failed AI attempt): only page 1 is read', async () => {
+      const pdf = await scanPdf([
+        await fakeScanJpeg(1240, 1754),
+        await fakeScanJpeg(1240, 1754),
+      ]);
+      const { extractor, recognize } = stubOcr([PAGE_1, PAGE_2]);
+      const result = await extractor.extract({
+        type: 'pdf',
+        content: pdf,
+        startedAt: Date.now() - OCR_TIME_BUDGET_MS,
+      });
+      // The first page is always read.
+      expect(recognize).toHaveBeenCalledTimes(1);
+      expect(result.warnings.map((w) => w.code)).toContain('OCR_PAGES_SKIPPED');
+    });
   });
 });

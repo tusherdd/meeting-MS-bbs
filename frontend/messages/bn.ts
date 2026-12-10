@@ -480,7 +480,7 @@ const bnMessages = {
     scan: "ক্যামেরা দিয়ে স্ক্যান করুন",
     scanning: "স্ক্যান চলছে…",
     scanFailed: "স্ক্যান করা যায়নি। আবার চেষ্টা করুন অথবা ফাইল বেছে নিন।",
-    shrinking: "ছবিটি ছোট করে আপলোড করা হচ্ছে",
+    shrinking: "ছবিটি ছোট করে Upload করা হচ্ছে",
   },
   /** v1.21 part 3: fill the meeting form from the notice (SPEC.md §6.12, §13.6). */
   noticeFill: {
@@ -569,6 +569,8 @@ const bnMessages = {
       TEXT_EMPTY: "ফাইল থেকে কোনো লেখা পড়া যায়নি।",
       OCR_USED: "ফাইলটি স্ক্যান করা ছবি; লেখা OCR দিয়ে পড়া হয়েছে। সব তথ্য যাচাই করে নিন।",
       OCR_PAGE_FAILED: "একটি পৃষ্ঠার লেখা পড়া যায়নি (সময় শেষ বা ত্রুটি)।",
+      // v1.27 part B: the OCR time guard stopped before the last pages.
+      OCR_PAGES_SKIPPED: "সময়সীমার কারণে নোটিশের পরের পৃষ্ঠা পড়া হয়নি; বাকি তথ্য হাতে পূরণ করুন।",
       AI_FALLBACK: "AI ব্যবহার করা যায়নি, নিজস্ব OCR দিয়ে পড়া হয়েছে।",
       DUPLICATE_OFFICER: "একই কর্মকর্তা বিতরণ তালিকায় একাধিকবার আছেন; একবার যোগ করা হয়েছে।",
     } as Record<string, string>,

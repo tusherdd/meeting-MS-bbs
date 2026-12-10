@@ -571,6 +571,8 @@ export const en: Messages = {
       TEXT_EMPTY: "No text could be read from the file.",
       OCR_USED: "The file is a scanned image; its text was read with OCR. Please check every detail.",
       OCR_PAGE_FAILED: "The text of one page could not be read (time limit or error).",
+      // v1.27 part B: the OCR time guard stopped before the last pages.
+      OCR_PAGES_SKIPPED: "The later pages of the notice were not read (time limit); fill in the rest by hand.",
       AI_FALLBACK: "AI could not be used; the notice was read with the local OCR.",
       DUPLICATE_OFFICER: "The same officer is in the distribution list more than once; added once.",
     } as Record<string, string>,

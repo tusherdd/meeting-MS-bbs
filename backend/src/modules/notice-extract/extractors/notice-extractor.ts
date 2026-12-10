@@ -8,6 +8,11 @@ import type {
 export interface NoticeFileInput {
   type: DecisionFileType;
   content: Buffer;
+  /**
+   * v1.27 part B: when the request's extraction started (Date.now()), so the OCR's time guard also
+   * counts a failed AI attempt before it. Missing = when the OCR starts.
+   */
+  startedAt?: number;
 }
 
 /**

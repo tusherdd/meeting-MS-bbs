@@ -488,7 +488,7 @@ pure rules in `notice-rules.ts`, `notices.service.ts`, `notices.controller.ts`.
 - **Big photos (v1.27 part B, owner request 2026-12-10):** in the notice field (browser and app) a JPG / PNG over 5 MB is
   not refused but made smaller in the browser first (`frontend/lib/image-shrink.ts`: canvas, long side ≤ 3000 px, EXIF
   rotation applied, JPEG quality 0.85, then 0.75 / 0.65 only if still too large; the name becomes `<name>.jpg`), with
-  the status "ছবিটি ছোট করে আপলোড করা হচ্ছে" (owner's wording). A PDF over 5 MB is still refused with the usual
+  the status "ছবিটি ছোট করে Upload করা হচ্ছে" (§13.12: "Upload" in English inside sentences). A PDF over 5 MB is still refused with the usual
   message. The other attachments keep the plain check.
 - **Camera scan (v1.27 part B):** inside the Android app 1.2.0+ the field shows "ক্যামেরা দিয়ে স্ক্যান করুন" /
   "Scan with camera" next to the file input (§15); the scanned file then goes exactly the way of a chosen file
@@ -671,7 +671,11 @@ the form UI. Module `modules/notice-extract/`.
     only in `.env`.
 - **Text (OcrExtractor):** PDF → the text layer (`pdfjs-dist`); when it has too little real
   Bangla Unicode (`text-quality.ts`: < 80 Bangla letters, < 40 % Bangla among letters, or no "সভা" — image-only scans,
-  Bijoy/SutonnyMJ text) page 1 (and 2) are OCR'd: the page's largest embedded image (≥ 0.5 MP, from the operator list,
+  Bijoy/SutonnyMJ text) pages 1–3 are OCR'd (v1.27 part B: was 1–2; **time guard**: no new page once the
+  extraction has used 120 s, counted from the request's start so a failed AI attempt counts too (`OCR_TIME_BUDGET_MS`,
+  `ocr-extractor.ts`); the first page is always read; skipped pages → warning `OCR_PAGES_SKIPPED` "সময়সীমার কারণে
+  নোটিশের পরের পৃষ্ঠা পড়া হয়নি; বাকি তথ্য হাতে পূরণ করুন।" and a log line with counts only — worst case ~120 s + one
+  page ≤ 60 s, under the 180 s proxy timeout): the page's largest embedded image (≥ 0.5 MP, from the operator list,
   decoded by pdfjs, PNG via sharp — CamScanner PDFs) or, only when there is none, the page rendered with
   `@napi-rs/canvas` (2000 px wide). JPEG / PNG → OCR directly.
 - **OCR** (`ocr/ocr-engine.service.ts`): `tesseract.js` worker, languages `ben+eng`, OEM 1 (LSTM), PSM 4 (single column),
@@ -2305,7 +2309,8 @@ truth and website features are never re-built in Flutter. Details and commands: 
     files in the app's own storage) at the first level that fits 5 000 000 bytes: long side 3508 px q85 (≈ 300 DPI
     A4) → 3000 q80 → 2480 q75 → 2339 q65 (≈ 200 DPI); none fits → `too_large`. One page → `notice-scan-<date>-<time>.jpg`;
     several → `.pdf` built in Dart (`buildJpegPdf`: one JPEG per page, DCTDecode, A4 wide), which the OCR reads through
-    the page images (§6.12; the first 2 pages carry the fields). The scanner's files are deleted afterwards;
+    the page images (§6.12; the first 3 pages are read). The scanner client copies its pages into
+    `cacheDir/mlkit_docscan_ui_client/` (checked in the library), which `encodeJpeg` accepts. The scanner's files are deleted afterwards;
   - tests: `mobile/test/scan_rules_test.dart`, `frontend/tests/unit/scan-bridge.test.ts`, `image-shrink.test.ts`,
     `frontend/e2e/v127-notice-scan.spec.ts` (bridge mocked), backend `text/pdf-pages-scan.spec.ts`,
     `extractors/ocr-extractor.spec.ts`.
